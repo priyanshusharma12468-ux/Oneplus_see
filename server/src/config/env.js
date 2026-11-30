@@ -1,0 +1,54 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+dotenv.config();
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  CORS_ORIGINS: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
+  SUPABASE_URL: z.string().url().optional().or(z.literal('')),
+  SUPABASE_ANON_KEY: z.string().optional().default(''),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
+  SUPABASE_STORAGE_BUCKET: z.string().default('osee-scans'),
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_MODEL_FAST: z.string().default('gemini-3.8-flash'),
+  GEMINI_MODEL_REASONING: z.string().default('gemini-3.8-flash'),
+  GEMINI_MODEL_FALLBACK: z.string().default('gemini-3.5-flash'),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(100),
+  AI_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(30),
+  PUBLIC_AI_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(5),
+  AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(25000),
+  AGENT_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+});
+
+function isPlaceholder(value) {
+  if (!value) return true;
+  return (
+    value.includes('your-project-ref') ||
+    value.includes('your-supabase-') ||
+    value.includes('your-gemini-api-key')
+  );
+}
+
+export function loadConfig(source = process.env) {
+  const parsed = envSchema.parse(source);
+  const corsOrigins = parsed.CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  return {
+    ...parsed,
+    corsOrigins,
+    isSupabaseConfigured: Boolean(
+      !isPlaceholder(parsed.SUPABASE_URL) &&
+        !isPlaceholder(parsed.SUPABASE_ANON_KEY) &&
+        !isPlaceholder(parsed.SUPABASE_SERVICE_ROLE_KEY)
+    ),
+    isGeminiConfigured: Boolean(!isPlaceholder(parsed.GEMINI_API_KEY)),
+  };
+}
+
+export const config = loadConfig();

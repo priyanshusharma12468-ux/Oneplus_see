@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import { AGENT_NAMES, SCAN_CATEGORIES } from '../config/constants.js';
+
+export const runAgentsSchema = z.object({
+  scanId: z.string().uuid('Invalid scan ID.').optional(),
+  prompt: z.string().trim().max(2000).optional().default(''),
+  agents: z
+    .array(
+      z.enum([
+        AGENT_NAMES.VISION,
+        AGENT_NAMES.OCR,
+        AGENT_NAMES.FOOD,
+        AGENT_NAMES.KNOWLEDGE,
+        AGENT_NAMES.RESEARCH,
+        AGENT_NAMES.CHAT,
+      ])
+    )
+    .min(1)
+    .max(5)
+    .optional(),
+});
+
+export const agentStatusQuerySchema = z.object({
+  jobId: z.string().trim().max(100).optional(),
+  scanId: z.string().uuid().optional(),
+});
+
+export const structuredAnalysisSchema = z.object({
+  success: z.literal(true),
+  scanId: z.string().min(1),
+  category: z.enum(SCAN_CATEGORIES),
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  details: z.array(
+    z.object({
+      label: z.string().min(1),
+      value: z.string().min(1),
+      kind: z.string().optional(),
+      isEstimate: z.boolean().optional(),
+    })
+  ),
+  agentsUsed: z.array(z.string()),
+  suggestedQuestions: z.array(z.string()),
+  confidence: z.number().min(0).max(1).nullable(),
+  sources: z.array(
+    z.object({
+      title: z.string(),
+      url: z.string().url().optional(),
+      origin: z.enum(['retrieved', 'model']).default('retrieved'),
+    })
+  ),
+});

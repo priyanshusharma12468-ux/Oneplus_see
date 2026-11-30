@@ -1,0 +1,23 @@
+import { Router } from 'express';
+import { scanController } from '../controllers/scan.controller.js';
+import { authMiddleware } from '../middleware/auth.middleware.js';
+import { publicAiRateLimiter } from '../middleware/rateLimit.middleware.js';
+import { uploadImageMiddleware } from '../middleware/upload.middleware.js';
+import { validate } from '../middleware/validate.middleware.js';
+import { listScansQuerySchema, scanIdParamSchema, scanRequestBodySchema } from '../schemas/scan.schema.js';
+
+const router = Router();
+
+router.post(
+  '/scan',
+  publicAiRateLimiter,
+  uploadImageMiddleware,
+  validate(scanRequestBodySchema),
+  scanController.createScan
+);
+
+router.get('/scans', authMiddleware, validate(listScansQuerySchema, 'query'), scanController.listScans);
+router.get('/scans/:id', authMiddleware, validate(scanIdParamSchema, 'params'), scanController.getScan);
+router.delete('/scans/:id', authMiddleware, validate(scanIdParamSchema, 'params'), scanController.deleteScan);
+
+export default router;

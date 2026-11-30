@@ -1,0 +1,77 @@
+:root {
+  /* Color Palette — Apple / Google Lens inspired crisp white & soft neutral surfaces */
+  --bg-page: #f8f9fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f4f6;
+  --bg-muted: #eef0f3;
+
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-tertiary: #6b7280;
+  --text-inverse: #ffffff;
+
+  --border-subtle: #e5e7eb;
+  --border-strong: #d1d5db;
+
+  /* Restrained accents */
+  --accent-primary: #111827;
+  --accent-primary-hover: #1f2937;
+  --accent-lens: #2563eb;
+  --accent-lens-soft: rgba(37, 99, 235, 0.08);
+  --accent-success: #059669;
+  --accent-success-soft: rgba(5, 150, 105, 0.09);
+  --accent-warning: #d97706;
+  --accent-warning-soft: rgba(217, 119, 6, 0.09);
+  --accent-danger: #dc2626;
+  --accent-danger-soft: rgba(220, 38, 38, 0.09);
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.05), 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-md: 0 8px 24px rgba(17, 24, 39, 0.06), 0 2px 6px rgba(17, 24, 39, 0.04);
+  --shadow-lg: 0 16px 40px rgba(17, 24, 39, 0.1), 0 4px 12px rgba(17, 24, 39, 0.05);
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Layout metrics */
+  --sidebar-width: 248px;
+  --sidebar-collapsed: 76px;
+  --topbar-height: 64px;
+  --bottom-nav-height: 68px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-theme='dark'] {
+  --bg-page: #0f1115;
+  --bg-surface: #161920;
+  --bg-subtle: #1e222b;
+  --bg-muted: #262b36;
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #b4bcc8;
+  --text-tertiary: #8a94a6;
+  --text-inverse: #111827;
+
+  --border-subtle: #262b36;
+  --border-strong: #373f4e;
+
+  --accent-primary: #f3f4f6;
+  --accent-primary-hover: #ffffff;
+  --accent-lens: #60a5fa;
+  --accent-lens-soft: rgba(96, 165, 250, 0.14);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.55);
+}

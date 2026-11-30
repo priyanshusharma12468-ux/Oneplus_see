@@ -1,0 +1,182 @@
+import { GoogleGenAI } from '@google/genai';
+import { MODEL_PRICING_PER_MILLION } from '../config/constants.js';
+import { config } from '../config/env.js';
+import { ApiError } from '../utils/apiError.js';
+
+function estimateCostUsd(model, inputTokens = 0, outputTokens = 0) {
+  const pricing = MODEL_PRICING_PER_MILLION[model] || MODEL_PRICING_PER_MILLION['gemini-2.5-flash'];
+  const cost =
+    (inputTokens / 1_000_000) * pricing.input +
+    (outputTokens / 1_000_000) * pricing.output;
+  return Number(cost.toFixed(6));
+}
+
+function safeParseJson(rawText) {
+  if (!rawText || typeof rawText !== 'string') return null;
+  const trimmed = rawText.trim();
+  const unwrapped = trimmed
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(unwrapped);
+  } catch {
+    return null;
+  }
+}
+
+function extractGroundingSources(response) {
+  const chunks = response?.candidates?.[0]?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks)) return [];
+  const seen = new Set();
+  const sources = [];
+  for (const chunk of chunks) {
+    const web = chunk?.web;
+    if (web?.uri && !seen.has(web.uri)) {
+      seen.add(web.uri);
+      sources.push({
+        title: web.title || web.uri,
+        url: web.uri,
+        origin: 'retrieved',
+      });
+    }
+  }
+  return sources;
+}
+
+function isTemporaryUnavailableError(error) {
+  return (
+    error?.status === 503 ||
+    error?.statusCode === 503 ||
+    error?.code === 503 ||
+    /503|UNAVAILABLE|high demand/i.test(error?.message || '')
+  );
+}
+
+export class GeminiAIProvider {
+  constructor(apiKey = config.GEMINI_API_KEY) {
+    this.apiKey = apiKey;
+    this.client = apiKey ? new GoogleGenAI({ apiKey }) : null;
+  }
+
+  get name() {
+    return 'gemini';
+  }
+
+  isConfigured() {
+    return Boolean(this.client);
+  }
+
+  async generate({
+    model = config.GEMINI_MODEL_FAST,
+    systemInstruction,
+    prompt,
+    image,
+    history = [],
+    responseMimeType = 'application/json',
+    temperature = 0.2,
+    useSearchGrounding = false,
+  }) {
+    if (!this.client) {
+      throw new ApiError(
+        503,
+        'AI_PROVIDER_NOT_CONFIGURED',
+        'Gemini API key is not configured on the backend.'
+      );
+    }
+
+    const parts = [];
+    if (image?.buffer && image?.mimeType) {
+      parts.push({
+        inlineData: {
+          mimeType: image.mimeType,
+          data: image.buffer.toString('base64'),
+        },
+      });
+    }
+    if (prompt) {
+      parts.push({ text: prompt });
+    }
+
+    const contents = [
+      ...history.map((msg) => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: msg.content }],
+      })),
+      { role: 'user', parts },
+    ];
+
+    const generationConfig = {
+      systemInstruction,
+      temperature,
+    };
+
+    if (useSearchGrounding) {
+      generationConfig.tools = [{ googleSearch: {} }];
+    } else if (responseMimeType) {
+      generationConfig.responseMimeType = responseMimeType;
+    }
+
+    let responseModel = model;
+    let response;
+    try {
+      response = await this.client.models.generateContent({
+        model: responseModel,
+        contents,
+        config: generationConfig,
+      });
+    } catch (error) {
+      if (
+        !isTemporaryUnavailableError(error) ||
+        !config.GEMINI_MODEL_FALLBACK ||
+        config.GEMINI_MODEL_FALLBACK === model
+      ) {
+        throw error;
+      }
+
+      responseModel = config.GEMINI_MODEL_FALLBACK;
+      try {
+        response = await this.client.models.generateContent({
+          model: responseModel,
+          contents,
+          config: generationConfig,
+        });
+      } catch (fallbackError) {
+        if (isTemporaryUnavailableError(fallbackError)) {
+          throw new ApiError(
+            503,
+            'AI_PROVIDER_UNAVAILABLE',
+            'Gemini is temporarily busy. Please try again in a few moments.'
+          );
+        }
+        throw fallbackError;
+      }
+    }
+
+    const text = response?.text || '';
+    const inputTokens = response?.usageMetadata?.promptTokenCount || 0;
+    const outputTokens = response?.usageMetadata?.candidatesTokenCount || 0;
+
+    return {
+      text,
+      parsedJson: safeParseJson(text),
+      usage: {
+        inputTokens,
+        outputTokens,
+        estimatedCostUsd: estimateCostUsd(responseModel, inputTokens, outputTokens),
+      },
+      groundingSources: extractGroundingSources(response),
+    };
+  }
+}
+
+let activeProvider = new GeminiAIProvider();
+
+export function getAIProvider() {
+  return activeProvider;
+}
+
+export function setAIProvider(provider) {
+  activeProvider = provider;
+}

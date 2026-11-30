@@ -1,0 +1,220 @@
+/* Mobile-first responsive shell */
+.app-shell {
+  display: flex;
+  min-height: 100dvh;
+  width: 100%;
+  background: var(--bg-page);
+}
+
+.app-sidebar {
+  display: none;
+}
+
+.app-main-wrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: calc(var(--topbar-height) + var(--safe-top));
+  padding: var(--safe-top) 16px 0;
+  background: var(--bg-page);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.app-body-grid {
+  flex: 1;
+  display: flex;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.app-content {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 16px calc(var(--bottom-nav-height) + var(--safe-bottom) + 28px);
+}
+
+.app-context-panel {
+  display: none;
+}
+
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  height: calc(var(--bottom-nav-height) + var(--safe-bottom));
+  padding: 6px 12px calc(6px + var(--safe-bottom));
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: 0 -4px 20px rgba(17, 24, 39, 0.05);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.bottom-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.bottom-nav-item.active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.bottom-nav-scan {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.bottom-nav-scan.active {
+  color: var(--text-inverse);
+}
+
+/* Page layout helpers */
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.page-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+/* Tablet breakpoint (>= 640px) */
+@media (min-width: 640px) {
+  .app-navbar {
+    padding-inline: 24px;
+  }
+
+  .app-content {
+    padding: 24px 24px calc(var(--bottom-nav-height) + var(--safe-bottom) + 32px);
+  }
+
+  .grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page-title {
+    font-size: 28px;
+  }
+}
+
+/* Desktop breakpoint (>= 960px) */
+@media (min-width: 960px) {
+  .bottom-nav {
+    display: none;
+  }
+
+  .app-sidebar {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    width: var(--sidebar-width);
+    flex-shrink: 0;
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border-subtle);
+    padding: 18px 14px;
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 35;
+  }
+
+  .app-sidebar.collapsed {
+    width: var(--sidebar-collapsed);
+    padding-inline: 10px;
+  }
+
+  .app-content {
+    padding: 28px 32px 48px;
+  }
+
+  .grid-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Optional contextual right panel on wide desktop (>= 1240px) */
+@media (min-width: 1240px) {
+  .app-context-panel {
+    display: block;
+    width: 300px;
+    flex-shrink: 0;
+    padding: 28px 24px 28px 0;
+  }
+}
