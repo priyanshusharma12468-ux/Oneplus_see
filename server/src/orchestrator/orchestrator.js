@@ -85,7 +85,11 @@ export class AIOrchestrator {
       if (res.data) {
         context.shared[name === AGENT_NAMES.VISION ? 'vision' : name] = res.data;
         agentsUsed.push(name);
-      } else if (name === AGENT_NAMES.VISION && res.error?.code === 'AI_PROVIDER_NOT_CONFIGURED') {
+      } else if (
+        name === AGENT_NAMES.VISION &&
+        (res.error?.code === 'AI_PROVIDER_NOT_CONFIGURED' ||
+          res.error?.code === 'AI_PROVIDER_AUTH_ERROR')
+      ) {
         throw res.error;
       }
     }

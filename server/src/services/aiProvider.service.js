@@ -54,6 +54,32 @@ function extractGroundingSources(response) {
   return sources;
 }
 
+function isAuthError(error) {
+  return (
+    error?.status === 401 ||
+    error?.statusCode === 401 ||
+    error?.status === 403 ||
+    error?.statusCode === 403 ||
+    /PERMISSION_DENIED|API_KEY_INVALID|reported as leaked|API key not valid/i.test(error?.message || '')
+  );
+}
+
+function toAuthApiError(error) {
+  const rawMessage = String(error?.message || '');
+  if (/reported as leaked/i.test(rawMessage)) {
+    return new ApiError(
+      502,
+      'AI_PROVIDER_AUTH_ERROR',
+      'Gemini API key was reported as leaked and blocked by Google. Generate a fresh key in Google AI Studio and update Vercel Environment Variables.'
+    );
+  }
+  return new ApiError(
+    502,
+    'AI_PROVIDER_AUTH_ERROR',
+    'Gemini API key is invalid or lacks permission. Verify GEMINI_API_KEY in backend environment variables.'
+  );
+}
+
 function isTemporaryUnavailableError(error) {
   return (
     error?.status === 503 ||
@@ -159,6 +185,9 @@ export class GeminiAIProvider {
         config: generationConfig,
       });
     } catch (error) {
+      if (isAuthError(error)) {
+        throw toAuthApiError(error);
+      }
       if (
         !isTemporaryUnavailableError(error) ||
         !config.GEMINI_MODEL_FALLBACK ||
@@ -175,6 +204,9 @@ export class GeminiAIProvider {
           config: generationConfig,
         });
       } catch (fallbackError) {
+        if (isAuthError(fallbackError)) {
+          throw toAuthApiError(fallbackError);
+        }
         if (isTemporaryUnavailableError(fallbackError)) {
           throw new ApiError(
             503,
