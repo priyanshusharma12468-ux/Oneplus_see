@@ -34,6 +34,7 @@ import { useImageUpload } from '../hooks/useImageUpload.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { scanService } from '../services/scanService.js';
 import { MOTION_EASE } from '../utils/motion.js';
+import { upsertLocalScan } from '../utils/localScans.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage } from '../utils/qrDecoder.js';
 
@@ -273,6 +274,7 @@ export default function ScannerPage() {
               ? TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || null
               : null,
         };
+        upsertLocalScan(enrichedResult);
         navigate(`/results/${result.scanId}`, { state: { scan: enrichedResult } });
       } catch (err) {
         if (err.code !== 'ABORTED') {

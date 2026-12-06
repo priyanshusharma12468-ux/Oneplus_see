@@ -3,6 +3,12 @@ import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
 import {
+  clearLocalScans,
+  loadLocalScans,
+  removeLocalScan,
+  upsertLocalScan,
+} from '../utils/localScans.js';
+import {
   clearAllScanCollections,
   loadScanCollections,
   removeScanFromAllCollections,
@@ -51,23 +57,32 @@ export function useScans({ autoFetch = true } = {}) {
           scanService.listScans({ search, category }),
           libraryService.listSaved().catch(() => ({ savedItems: [] })),
         ]);
-        const rawScans = scansRes.scans || [];
+        const rawScans = [...(scansRes.scans || []), ...loadLocalScans()];
         const deletedIds = readDeletedIds();
         const seenIds = new Set();
-        const liveScans = rawScans.filter((item) => {
-          const key = item.id || item.scanId;
-          if (!key || deletedIds.has(key) || seenIds.has(key)) return false;
-          seenIds.add(key);
-          return true;
-        });
+        const liveScans = rawScans
+          .filter((item) => {
+            const key = item.id || item.scanId;
+            if (!key || deletedIds.has(key) || seenIds.has(key)) return false;
+            seenIds.add(key);
+            return true;
+          })
+          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        for (const remoteItem of scansRes.scans || []) {
+          const key = remoteItem.id || remoteItem.scanId;
+          if (key && !deletedIds.has(key)) {
+            upsertLocalScan(remoteItem);
+          }
+        }
         setScans(liveScans.length > 0 ? liveScans : showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
         const activeSaved = (savedRes.savedItems || []).filter((item) => !deletedIds.has(item.scan_id));
         setSavedItems(activeSaved);
         setCollections(loadScanCollections());
       } catch (err) {
-        // Fallback smoothly to sample UI previews if backend isn't reachable yet
-        setScans(showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
-        setError(err.message || null);
+        const deletedIds = readDeletedIds();
+        const cached = loadLocalScans().filter((item) => !deletedIds.has(item.id || item.scanId));
+        setScans(cached.length > 0 ? cached : showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
+        setError(cached.length > 0 ? null : err.message || null);
       } finally {
         setLoading(false);
       }
@@ -100,6 +115,7 @@ export function useScans({ autoFetch = true } = {}) {
       }
     }
     recordDeletedId(scanId);
+    removeLocalScan(scanId);
     setCollections(removeScanFromAllCollections(scanId));
     setScans((prev) => prev.filter((item) => item.id !== scanId && item.scanId !== scanId));
     setSavedItems((prev) => prev.filter((item) => item.scan_id !== scanId));
@@ -119,6 +135,7 @@ export function useScans({ autoFetch = true } = {}) {
         recordDeletedId(id);
       })
     );
+    clearLocalScans();
     setCollections(clearAllScanCollections());
     setScans([]);
     setSavedItems([]);

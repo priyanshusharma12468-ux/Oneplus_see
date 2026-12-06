@@ -46,6 +46,7 @@ import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
 import { generateScanPdfFile } from '../utils/exportScanPdf.js';
+import { upsertLocalScan } from '../utils/localScans.js';
 import { MOTION_EASE } from '../utils/motion.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage, extractSafeHttpUrl } from '../utils/qrDecoder.js';
@@ -1245,6 +1246,7 @@ export default function ResultsPage() {
                     category: isCode || qrInfo ? 'code' : nextResult.category,
                     detectedQr: qrInfo || null,
                   };
+                  upsertLocalScan(enriched);
                   setCropperOpen(false);
                   navigate(`/results/${nextResult.scanId}`, { state: { scan: enriched } });
                 } catch (err) {
