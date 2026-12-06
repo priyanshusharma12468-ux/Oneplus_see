@@ -125,6 +125,10 @@ export const scanController = {
 
       return res.status(201).json(responsePayload);
     } catch (err) {
+      if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
+      }
       eventBus.failJob(jobId, err);
 
       if (wantsStream && res.headersSent) {

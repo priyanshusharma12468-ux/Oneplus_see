@@ -55,11 +55,15 @@ export const scanService = {
     if (!response.ok || !contentType.includes('text/event-stream') || !response.body) {
       const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
       if (!response.ok) {
+        const statusHint =
+          response.status === 413
+            ? 'Image is too large to upload (max 4.5 MB on Vercel). Try cropping a smaller region or taking a lighter photo.'
+            : null;
         throw new ApiClientError(
-          data?.error?.message || `Scan failed with status ${response.status}.`,
+          data?.error?.message || statusHint || `Scan failed with status ${response.status}.`,
           {
             status: response.status,
-            code: data?.error?.code || 'SCAN_FAILED',
+            code: data?.error?.code || (response.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'SCAN_FAILED'),
             details: data?.error?.details || null,
           }
         );
@@ -87,13 +91,13 @@ export const scanService = {
         } else if (parsed.event === 'complete') {
           finalResult = parsed.data;
         } else if (parsed.event === 'error') {
-          throw new ApiClientError(
-            parsed.data?.error?.message || 'Image analysis failed.',
-            {
-              status: 500,
-              code: parsed.data?.error?.code || 'SCAN_FAILED',
-            }
-          );
+          const errorCode = parsed.data?.error?.code || parsed.data?.code || 'SCAN_FAILED';
+          const errorMessage =
+            parsed.data?.error?.message || parsed.data?.message || 'Image analysis failed.';
+          throw new ApiClientError(errorMessage, {
+            status: errorCode === 'AI_PROVIDER_NOT_CONFIGURED' ? 503 : 500,
+            code: errorCode,
+          });
         }
       }
     }
