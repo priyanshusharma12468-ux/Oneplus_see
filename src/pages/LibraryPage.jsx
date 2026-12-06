@@ -14,10 +14,11 @@ export default function LibraryPage() {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
   const { notify } = useNotifications();
-  const { scans, loading, error, deleteScan } = useScans();
+  const { scans, loading, error, deleteScan, clearAllScans } = useScans();
 
   const [search, setSearch] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const filtered = useMemo(() => {
@@ -32,12 +33,18 @@ export default function LibraryPage() {
   }, [scans, search]);
 
   const confirmDelete = async () => {
-    if (!pendingDelete || deleting) return;
+    if ((!pendingDelete && !confirmClearAll) || deleting) return;
     setDeleting(true);
     try {
-      await deleteScan(pendingDelete.id);
-      notify({ title: 'Removed from history', type: 'info' });
-      setPendingDelete(null);
+      if (confirmClearAll) {
+        await clearAllScans();
+        notify({ title: 'History cleared', type: 'info' });
+        setConfirmClearAll(false);
+      } else if (pendingDelete) {
+        await deleteScan(pendingDelete.id || pendingDelete.scanId);
+        notify({ title: 'Removed from history', type: 'info' });
+        setPendingDelete(null);
+      }
     } catch (err) {
       notify({ title: 'Delete failed', message: err.message, type: 'error' });
     } finally {
@@ -67,9 +74,24 @@ export default function LibraryPage() {
           <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em' }}>History</h1>
         </div>
         {scans.length > 0 && (
-          <span style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
-            {scans.length} {scans.length === 1 ? 'scan' : 'scans'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
+              {scans.length} {scans.length === 1 ? 'scan' : 'scans'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{
+                padding: '4px 10px',
+                minHeight: 28,
+                fontSize: 12.5,
+                color: '#ef4444',
+              }}
+              onClick={() => setConfirmClearAll(true)}
+            >
+              Clear all
+            </button>
+          </div>
         )}
       </header>
 
@@ -203,15 +225,22 @@ export default function LibraryPage() {
       )}
 
       <Modal
-        open={Boolean(pendingDelete)}
-        onClose={() => !deleting && setPendingDelete(null)}
-        title="Delete Scan?"
+        open={Boolean(pendingDelete) || confirmClearAll}
+        onClose={() => {
+          if (deleting) return;
+          setPendingDelete(null);
+          setConfirmClearAll(false);
+        }}
+        title={confirmClearAll ? 'Clear All History?' : 'Delete Scan?'}
         footer={
           <>
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setPendingDelete(null)}
+              onClick={() => {
+                setPendingDelete(null);
+                setConfirmClearAll(false);
+              }}
               disabled={deleting}
             >
               Cancel
@@ -222,13 +251,19 @@ export default function LibraryPage() {
               onClick={confirmDelete}
               disabled={deleting}
             >
-              {deleting ? 'Deleting...' : 'Delete'}
+              {deleting ? 'Deleting...' : confirmClearAll ? 'Clear All' : 'Delete'}
             </button>
           </>
         }
       >
         <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-          Remove <strong>{pendingDelete?.title}</strong> from your scan history?
+          {confirmClearAll ? (
+            'Remove all scans from your history?'
+          ) : (
+            <>
+              Remove <strong>{pendingDelete?.title}</strong> from your scan history?
+            </>
+          )}
         </p>
       </Modal>
     </motion.div>
