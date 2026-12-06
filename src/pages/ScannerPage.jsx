@@ -27,9 +27,9 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BottomSheet } from '../components/BottomSheet.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
+import { Modal } from '../components/Modal.jsx';
 import { useCamera } from '../hooks/useCamera.js';
 import { useImageUpload } from '../hooks/useImageUpload.js';
 import { useNotifications } from '../hooks/useNotifications.js';
@@ -1039,11 +1039,11 @@ export default function ScannerPage() {
           )}
         </AnimatePresence>
 
-        {/* Interactive Translation Pair Picker Sheet */}
-        <BottomSheet
+        {/* Compact Interactive Translation Pair Modal */}
+        <Modal
           open={translateSheetOpen}
           onClose={() => setTranslateSheetOpen(false)}
-          title="Select Translation Language"
+          title="Translation Language"
         >
           <div className="osee-lang-grid">
             {SCANNER_TRANSLATE_PAIRS.map((pair) => {
@@ -1060,12 +1060,12 @@ export default function ScannerPage() {
                 >
                   <span
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 10,
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
                       background: active ? '#7c3aed' : 'var(--bg-surface)',
                       color: active ? '#ffffff' : 'var(--text-primary)',
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: 750,
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1076,10 +1076,19 @@ export default function ScannerPage() {
                     {pair.code}
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)' }}>
+                    <div
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 650,
+                        color: 'var(--text-primary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       {pair.label}
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                       {pair.nativeTo}
                     </div>
                   </div>
@@ -1087,7 +1096,7 @@ export default function ScannerPage() {
               );
             })}
           </div>
-        </BottomSheet>
+        </Modal>
 
         {/* Live Bluish-Purple Device Boundary Glow While Analyzing */}
         <GeminiEdgeGlow active={analyzing && initialPrefs.edgeGlowEnabled !== false} />

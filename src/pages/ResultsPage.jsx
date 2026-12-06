@@ -456,7 +456,7 @@ export default function ResultsPage() {
   if (fetchError || !scan) {
     return (
       <div className="osee-desktop-stage">
-        <div className="osee-mobile-viewport" style={{ background: '#f8f9fa', padding: 20, justifyContent: 'center' }}>
+        <div className="osee-mobile-viewport" style={{ background: 'var(--bg-page)', padding: 20, justifyContent: 'center' }}>
           <EmptyState
             icon={Info}
             title="Analysis not available"
@@ -910,8 +910,8 @@ export default function ResultsPage() {
                       alignItems: 'center',
                       gap: 4,
                       fontSize: 12,
-                      fontWeight: 600,
-                      color: '#6d28d9',
+                      fontWeight: 650,
+                      color: '#5b21b6',
                     }}
                   >
                     <span>All languages</span>
@@ -1156,8 +1156,8 @@ export default function ResultsPage() {
           </button>
         </div>
 
-        {/* All Languages Translation Picker Sheet */}
-        <BottomSheet
+        {/* Compact All Languages Translation Modal */}
+        <Modal
           open={translateSheetOpen}
           onClose={() => setTranslateSheetOpen(false)}
           title="Translate to Language"
@@ -1178,12 +1178,12 @@ export default function ResultsPage() {
                 >
                   <span
                     style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 10,
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
                       background: lang.bg,
                       color: lang.color,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: 750,
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1194,19 +1194,28 @@ export default function ResultsPage() {
                     {lang.code}
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text-primary)' }}>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 650,
+                        color: 'var(--text-primary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       {lang.id}
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                       {lang.native}
                     </div>
                   </div>
-                  {active && <Check size={15} color="#7c3aed" />}
+                  {active && <Check size={14} color="#7c3aed" />}
                 </button>
               );
             })}
           </div>
-        </BottomSheet>
+        </Modal>
 
         {/* Share PDF & Summary Bottom Sheet */}
         <BottomSheet

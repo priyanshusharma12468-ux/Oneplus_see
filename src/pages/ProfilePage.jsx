@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BottomSheet } from '../components/BottomSheet.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { useTheme } from '../context/themeContextValue.js';
 import { useNotifications } from '../hooks/useNotifications.js';
@@ -795,13 +794,13 @@ export default function ProfilePage() {
         </button>
       </div>
 
-      {/* Default Lens Visual BottomSheet Picker */}
-      <BottomSheet
+      {/* Default Lens Compact Modal Picker */}
+      <Modal
         open={lensSheetOpen}
         onClose={() => setLensSheetOpen(false)}
-        title="Choose Default Lens"
+        title="Default Lens"
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
           {PROFILE_LENS_CHOICES.map((option) => {
             const Icon = option.icon;
             const active = prefs.defaultMode === option.id;
@@ -815,12 +814,12 @@ export default function ProfilePage() {
                   setLensSheetOpen(false);
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <span
                     style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 12,
+                      width: 32,
+                      height: 32,
+                      borderRadius: 10,
                       background: option.badgeBg,
                       color: '#ffffff',
                       display: 'inline-flex',
@@ -829,13 +828,20 @@ export default function ProfilePage() {
                       flexShrink: 0,
                     }}
                   >
-                    <Icon size={18} />
+                    <Icon size={15} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 14.5, fontWeight: 650, color: 'var(--text-primary)' }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text-primary)' }}>
                       {option.label}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        color: 'var(--text-secondary)',
+                        lineHeight: 1.3,
+                        marginTop: 1,
+                      }}
+                    >
                       {option.description}
                     </div>
                   </div>
@@ -843,8 +849,8 @@ export default function ProfilePage() {
                 {active && (
                   <span
                     style={{
-                      width: 24,
-                      height: 24,
+                      width: 21,
+                      height: 21,
                       borderRadius: 9999,
                       background: 'var(--accent-lens)',
                       color: '#ffffff',
@@ -854,20 +860,20 @@ export default function ProfilePage() {
                       flexShrink: 0,
                     }}
                   >
-                    <Check size={14} />
+                    <Check size={12} />
                   </span>
                 )}
               </button>
             );
           })}
         </div>
-      </BottomSheet>
+      </Modal>
 
-      {/* Preferred Language Visual Grid BottomSheet */}
-      <BottomSheet
+      {/* Preferred Language Compact Modal Grid */}
+      <Modal
         open={languageSheetOpen}
         onClose={() => setLanguageSheetOpen(false)}
-        title="Preferred Translate Language"
+        title="Translate Target"
       >
         <div className="osee-lang-grid">
           {LANGUAGE_OPTIONS.map((lang) => {
@@ -884,12 +890,12 @@ export default function ProfilePage() {
               >
                 <span
                   style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 10,
+                    width: 28,
+                    height: 28,
+                    borderRadius: 8,
                     background: lang.bg,
                     color: lang.color,
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: 750,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -900,19 +906,28 @@ export default function ProfilePage() {
                   {lang.code}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text-primary)' }}>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 650,
+                      color: 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {lang.id}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                     {lang.native}
                   </div>
                 </div>
-                {active && <Check size={15} color="#7c3aed" />}
+                {active && <Check size={14} color="#7c3aed" />}
               </button>
             );
           })}
         </div>
-      </BottomSheet>
+      </Modal>
 
       <Modal
         open={clearModalOpen}
