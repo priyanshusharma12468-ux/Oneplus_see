@@ -46,7 +46,7 @@ import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
 import { generateScanPdfFile } from '../utils/exportScanPdf.js';
-import { upsertLocalScan } from '../utils/localScans.js';
+import { loadLocalScans, upsertLocalScan } from '../utils/localScans.js';
 import { MOTION_EASE } from '../utils/motion.js';
 import { LANGUAGE_OPTIONS } from '../utils/oseeOptions.js';
 import { loadUserPreferences } from '../utils/preferences.js';
@@ -256,7 +256,10 @@ export default function ResultsPage() {
   const { notify } = useNotifications();
 
   const sampleMatch = id ? SAMPLE_LIBRARY_PREVIEWS.find((item) => item.id === id) : null;
-  const initialScan = location.state?.scan || sampleMatch || null;
+  const localMatch = id
+    ? loadLocalScans().find((item) => item.id === id || item.scanId === id)
+    : null;
+  const initialScan = location.state?.scan || localMatch || sampleMatch || null;
   const needsRemoteFetch = Boolean(id && !initialScan);
 
   const [fetchedScan, setFetchedScan] = useState(null);
