@@ -1,107 +1,42 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { FolderOpen, LayoutGrid, List, Search } from 'lucide-react';
+import { ArrowLeft, Clock, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ScanButton } from '../components/ScanButton.jsx';
-import { ScanCard } from '../components/ScanCard.jsx';
 import { SkeletonLoader } from '../components/SkeletonLoader.jsx';
-import { useAuth } from '../context/authContextValue.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { useScans } from '../hooks/useScans.js';
 import { pageVariants } from '../utils/motion.js';
 
-const CATEGORIES = ['all', 'object', 'product', 'document', 'food', 'landmark', 'general'];
-
 export default function LibraryPage() {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
-  const { isAuthenticated, guestPreview } = useAuth();
   const { notify } = useNotifications();
-  const {
-    scans,
-    savedItems,
-    loading,
-    error,
-    showSamples,
-    setShowSamples,
-    deleteScan,
-    saveScan,
-    removeSaved,
-  } = useScans();
+  const { scans, loading, error, deleteScan } = useScans();
 
-  const [tab, setTab] = useState('all'); // all | saved
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
-  const [layout, setLayout] = useState('grid');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const savedScanIds = useMemo(
-    () => new Set(savedItems.map((item) => item.scan_id)),
-    [savedItems]
-  );
-
-  const savedScansFormatted = useMemo(
-    () =>
-      savedItems.map((item) => {
-        const result = item.scans?.scan_results?.[0] || {};
-        return {
-          id: item.scan_id,
-          scanId: item.scan_id,
-          savedId: item.id,
-          category: result.category || 'general',
-          title: result.title || 'Saved Scan',
-          summary: result.summary || '',
-          details: result.details || [],
-          agentsUsed: result.agents_used || [],
-          suggestedQuestions: result.suggested_questions || [],
-          sources: result.sources || [],
-          imageUrl: item.imageUrl || null,
-          createdAt: item.created_at,
-        };
-      }),
-    [savedItems]
-  );
-
-  const activeList = tab === 'saved' ? savedScansFormatted : scans;
-
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return activeList.filter((item) => {
-      const matchesCategory =
-        category === 'all' || (item.category || '').toLowerCase() === category;
-      const matchesSearch =
-        !needle ||
+    if (!needle) return scans;
+    return scans.filter(
+      (item) =>
         (item.title || '').toLowerCase().includes(needle) ||
         (item.summary || '').toLowerCase().includes(needle) ||
-        (item.category || '').toLowerCase().includes(needle);
-      return matchesCategory && matchesSearch;
-    });
-  }, [activeList, search, category]);
-
-  const handleToggleSave = async (scan) => {
-    try {
-      const existing = savedItems.find((item) => item.scan_id === scan.id);
-      if (existing) {
-        await removeSaved(existing.id);
-        notify({ title: 'Removed from saved', type: 'info' });
-      } else {
-        await saveScan({ scanId: scan.id });
-        notify({ title: 'Saved to library', type: 'success' });
-      }
-    } catch (err) {
-      notify({ title: 'Could not update saved item', message: err.message, type: 'error' });
-    }
-  };
+        (item.category || '').toLowerCase().includes(needle)
+    );
+  }, [scans, search]);
 
   const confirmDelete = async () => {
     if (!pendingDelete || deleting) return;
     setDeleting(true);
     try {
       await deleteScan(pendingDelete.id);
-      notify({ title: 'Scan deleted', type: 'info' });
+      notify({ title: 'Removed from history', type: 'info' });
       setPendingDelete(null);
     } catch (err) {
       notify({ title: 'Delete failed', message: err.message, type: 'error' });
@@ -112,34 +47,34 @@ export default function LibraryPage() {
 
   return (
     <motion.div
-      className="page-stack"
+      style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       variants={prefersReducedMotion ? undefined : pageVariants}
       initial={prefersReducedMotion ? false : 'initial'}
       animate="animate"
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
-      <header className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <h1 className="page-title">Library</h1>
-            <p className="page-subtitle">Search and manage your visual scans and saved items.</p>
-          </div>
-          {!isAuthenticated && guestPreview && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ minHeight: 36, fontSize: 12.5 }}
-              onClick={() => setShowSamples((v) => !v)}
-            >
-              {showSamples ? 'Hide Samples' : 'Show Samples'}
-            </button>
-          )}
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            style={{ width: 34, height: 34, minHeight: 34 }}
+            onClick={() => navigate('/')}
+            aria-label="Back to Scan"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em' }}>History</h1>
         </div>
+        {scans.length > 0 && (
+          <span style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
+            {scans.length} {scans.length === 1 ? 'scan' : 'scans'}
+          </span>
+        )}
       </header>
 
-      {/* Search + Layout Controls */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '1 1 240px' }}>
+      {scans.length > 0 && (
+        <div style={{ position: 'relative' }}>
           <Search
             size={16}
             color="var(--text-tertiary)"
@@ -148,104 +83,121 @@ export default function LibraryPage() {
           <input
             type="search"
             className="input-field"
-            style={{ paddingLeft: 40 }}
-            placeholder="Search scans, categories, or summaries..."
+            style={{ paddingLeft: 40, borderRadius: 16 }}
+            placeholder="Search history..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search library"
+            aria-label="Search scan history"
           />
         </div>
-
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button
-            type="button"
-            className={`btn ${tab === 'all' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setTab('all')}
-            style={{ minHeight: 40, padding: '0 14px' }}
-          >
-            All ({scans.length})
-          </button>
-          <button
-            type="button"
-            className={`btn ${tab === 'saved' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setTab('saved')}
-            style={{ minHeight: 40, padding: '0 14px' }}
-          >
-            Saved ({savedScansFormatted.length})
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', gap: 4 }}>
-          <button
-            type="button"
-            className={`btn btn-icon ${layout === 'grid' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setLayout('grid')}
-            aria-label="Grid layout"
-          >
-            <LayoutGrid size={16} />
-          </button>
-          <button
-            type="button"
-            className={`btn btn-icon ${layout === 'list' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setLayout('list')}
-            aria-label="List layout"
-          >
-            <List size={16} />
-          </button>
-        </div>
-      </div>
-
-      {/* Category Filter Pills */}
-      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategory(cat)}
-            className={`btn ${category === cat ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5, textTransform: 'capitalize' }}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+      )}
 
       {loading && <SkeletonLoader count={3} />}
 
       {!loading && error && (
-        <EmptyState icon={FolderOpen} title="Unable to load library" description={error} />
+        <EmptyState icon={Clock} title="Could not load history" description={error} />
       )}
 
       {!loading && !error && filtered.length === 0 && (
         <EmptyState
-          icon={FolderOpen}
-          title={search || category !== 'all' ? 'No matching scans' : 'Your library is empty'}
+          icon={Clock}
+          title={search ? 'No matching scans' : 'No scan history yet'}
           description={
-            search || category !== 'all'
-              ? 'Try clearing your search query or switching category filters.'
-              : 'Capture or upload an image in the Scanner to build your personal visual archive.'
+            search
+              ? 'Try another search keyword.'
+              : 'Capture or upload a photo in Scan to see your OSee results here.'
           }
-          action={
-            <ScanButton onClick={() => navigate('/scan')}>Scan an Image</ScanButton>
-          }
+          action={<ScanButton onClick={() => navigate('/')}>Open Scan</ScanButton>}
         />
       )}
 
       {!loading && !error && filtered.length > 0 && (
-        <div
-          className={layout === 'grid' ? 'grid-cards' : ''}
-          style={layout === 'list' ? { display: 'flex', flexDirection: 'column', gap: 10 } : undefined}
-        >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {filtered.map((scan) => (
-            <ScanCard
+            <div
               key={scan.id}
-              scan={scan}
-              layout={layout}
-              isSaved={savedScanIds.has(scan.id)}
-              onOpen={(item) => navigate(`/results/${item.id}`, { state: { scan: item } })}
-              onToggleSave={handleToggleSave}
-              onDelete={(item) => setPendingDelete(item)}
-            />
+              className="card"
+              style={{
+                padding: 12,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                borderRadius: 18,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => navigate(`/results/${scan.id}`, { state: { scan } })}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  textAlign: 'left',
+                }}
+              >
+                {scan.imageUrl ? (
+                  <img
+                    src={scan.imageUrl}
+                    alt={scan.title}
+                    style={{
+                      width: 58,
+                      height: 58,
+                      borderRadius: 14,
+                      objectFit: 'cover',
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: 58,
+                      height: 58,
+                      borderRadius: 14,
+                      background: 'var(--bg-subtle)',
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: 15,
+                      fontWeight: 650,
+                      color: 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {scan.title}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12.5,
+                      color: 'var(--text-secondary)',
+                      marginTop: 2,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {scan.summary}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon"
+                aria-label={`Delete ${scan.title}`}
+                onClick={() => setPendingDelete(scan)}
+                style={{ width: 36, height: 36, minHeight: 36, color: 'var(--text-tertiary)' }}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           ))}
         </div>
       )}
@@ -270,14 +222,13 @@ export default function LibraryPage() {
               onClick={confirmDelete}
               disabled={deleting}
             >
-              {deleting ? 'Deleting...' : 'Delete permanently'}
+              {deleting ? 'Deleting...' : 'Delete'}
             </button>
           </>
         }
       >
         <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-          This permanently removes <strong>{pendingDelete?.title}</strong> and its stored image from
-          private storage.
+          Remove <strong>{pendingDelete?.title}</strong> from your scan history?
         </p>
       </Modal>
     </motion.div>

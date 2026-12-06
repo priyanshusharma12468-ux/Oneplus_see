@@ -1,9 +1,14 @@
 import { z } from 'zod';
 
+const optionalUuidField = z.preprocess(
+  (v) => (v === '' || v === 'null' || v === undefined ? null : v),
+  z.string().uuid().optional().nullable()
+);
+
 export const chatRequestSchema = z.object({
-  conversationId: z.string().uuid().optional().nullable(),
-  scanId: z.string().uuid().optional().nullable(),
-  message: z.string().trim().min(1, 'Message cannot be empty.').max(4000),
+  conversationId: optionalUuidField,
+  scanId: optionalUuidField,
+  message: z.string().trim().max(4000).optional().default(''),
 });
 
 export const conversationIdParamSchema = z.object({

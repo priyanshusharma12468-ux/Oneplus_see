@@ -1,4 +1,20 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000').replace(/\/+$/, '');
+const configuredApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const isLocalConfiguredUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredApiBaseUrl);
+
+const API_BASE_URL = (() => {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+    if (!isLocalHost) {
+      // On Vercel or mobile LAN access, ignore any localhost VITE_API_BASE_URL and use same-origin /api unless an external URL is set
+      if (configuredApiBaseUrl && !isLocalConfiguredUrl) {
+        return configuredApiBaseUrl;
+      }
+      return '';
+    }
+  }
+  return configuredApiBaseUrl || 'http://localhost:4000';
+})();
 
 export class ApiClientError extends Error {
   constructor(message, { status = 500, code = 'API_ERROR', details = null } = {}) {

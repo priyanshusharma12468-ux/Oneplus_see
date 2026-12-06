@@ -60,6 +60,13 @@ export function selectFollowUpAgents({ visionData, prompt = '', mode = 'auto', a
   const selected = new Set(alreadyPlanned);
 
   if (visionData) {
+    // Explicit "Object encyclopedia" mode stays fast and crisp (VisionAgent alone unless user asked for text/specs)
+    if (mode === 'vision') {
+      if (OCR_KEYWORDS.test(prompt)) selected.add(AGENT_NAMES.OCR);
+      if (RESEARCH_KEYWORDS.test(prompt)) selected.add(AGENT_NAMES.RESEARCH);
+      return Array.from(selected);
+    }
+
     if (visionData.visibleTextPresent || visionData.category === 'document') {
       selected.add(AGENT_NAMES.OCR);
     }
@@ -76,11 +83,19 @@ export function selectFollowUpAgents({ visionData, prompt = '', mode = 'auto', a
     if (
       mode === 'auto' &&
       !selected.has(AGENT_NAMES.FOOD) &&
-      (visionData.category === 'object' ||
-        visionData.category === 'landmark' ||
-        visionData.category === 'plant' ||
-        visionData.category === 'animal' ||
-        visionData.category === 'general')
+      (!Array.isArray(visionData.details) || visionData.details.length < 3) &&
+      [
+        'object',
+        'landmark',
+        'plant',
+        'animal',
+        'medicine',
+        'electronics',
+        'book',
+        'fashion',
+        'vehicle',
+        'general',
+      ].includes(visionData.category)
     ) {
       selected.add(AGENT_NAMES.KNOWLEDGE);
     }

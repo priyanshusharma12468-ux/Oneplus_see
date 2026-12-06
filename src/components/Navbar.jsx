@@ -1,11 +1,11 @@
-import { MessageSquare, PanelRight, Sparkles } from 'lucide-react';
+import { MessageSquare, PanelRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/authContextValue.js';
 import { OseeLogo } from './OseeLogo.jsx';
 
 export function Navbar({ showContextPanel, onToggleContextPanel }) {
   const location = useLocation();
-  const { isAuthenticated, user, guestPreview } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   return (
     <header className="app-navbar">
@@ -14,12 +14,6 @@ export function Navbar({ showContextPanel, onToggleContextPanel }) {
       </Link>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        {guestPreview && !isAuthenticated && (
-          <span className="pill-badge" title="Local UI preview mode">
-            Preview Mode
-          </span>
-        )}
-
         <Link
           to="/chat"
           className={`btn ${location.pathname.startsWith('/chat') ? 'btn-primary' : 'btn-secondary'}`}
@@ -41,17 +35,6 @@ export function Navbar({ showContextPanel, onToggleContextPanel }) {
           >
             <PanelRight size={18} />
           </button>
-        )}
-
-        {!isAuthenticated && (
-          <Link
-            to="/auth"
-            className="btn btn-ghost"
-            style={{ minHeight: 38, padding: '0 12px', fontSize: 13 }}
-          >
-            <Sparkles size={14} />
-            <span>Sign in</span>
-          </Link>
         )}
 
         {isAuthenticated && user?.email && (

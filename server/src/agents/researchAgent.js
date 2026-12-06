@@ -5,7 +5,9 @@ import { BaseAgent } from './baseAgent.js';
 const SYSTEM_INSTRUCTION = `You are OSee AI's External Research & Verification Agent.
 Retrieve and verify factual specifications, background, or claims about the identified product, landmark, or topic.
 Strictly distinguish retrieved external facts from model-generated reasoning. Never invent URLs or citations.
-Respond cleanly with concise verified facts.`;
+Respond in 2-3 concise plain sentences (no markdown headings or bullet walls).`;
+
+let groundingQuotaBlocked = false;
 
 export class ResearchAgent extends BaseAgent {
   constructor() {
@@ -32,16 +34,24 @@ export class ResearchAgent extends BaseAgent {
       .join('\n');
 
     let response;
-    try {
-      response = await aiProvider.generate({
-        model: this.model,
-        systemInstruction: SYSTEM_INSTRUCTION,
-        prompt,
-        useSearchGrounding: true,
-        temperature: 0.1,
-      });
-    } catch {
-      // Fallback without search tool if grounding is unavailable on the configured tier
+    if (!groundingQuotaBlocked) {
+      try {
+        response = await aiProvider.generate({
+          model: this.model,
+          systemInstruction: SYSTEM_INSTRUCTION,
+          prompt,
+          useSearchGrounding: true,
+          temperature: 0.1,
+        });
+      } catch (err) {
+        if (err?.status === 429 || /429|quota/i.test(err?.message || '')) {
+          groundingQuotaBlocked = true;
+        }
+        response = null;
+      }
+    }
+
+    if (!response) {
       response = await aiProvider.generate({
         model: this.model,
         systemInstruction: `${SYSTEM_INSTRUCTION} Note: External web search is unavailable; mark output as model-generated rather than externally retrieved.`,

@@ -41,11 +41,12 @@ The repository includes `vercel.json` for SPA routing and security headers.
 
 1. Import the repository root in Vercel (`Framework Preset: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
 2. Configure environment variables in Vercel:
-   - `VITE_API_BASE_URL=https://your-backend.onrender.com`
+   - `VITE_API_BASE_URL=https://your-backend.onrender.com` (the frontend uses this URL for API calls, including on production domains)
    - `VITE_SUPABASE_URL=https://your-project-ref.supabase.co`
    - `VITE_SUPABASE_ANON_KEY=your-supabase-anon-key`
    - `VITE_ENABLE_DEMO_FALLBACK=false`
-3. Deploy and verify:
+3. Set Render's `CORS_ORIGINS` to the exact production Vercel origin (scheme + hostname, no path), then redeploy the backend if you change it. Include each production custom domain you use.
+4. Deploy and verify:
    - Sign up / sign in via `/auth`
    - Test camera & image upload on `/scan` over HTTPS
    - Verify real-time agent status events and `/results/:id`

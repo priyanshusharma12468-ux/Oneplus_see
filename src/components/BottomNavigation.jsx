@@ -1,24 +1,21 @@
-import { FolderOpen, Home, ScanLine, User } from 'lucide-react';
+import { Clock, ScanLine, User } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/scan', label: 'Scan', icon: ScanLine, isScan: true },
-  { to: '/library', label: 'Library', icon: FolderOpen },
+  { to: '/', label: 'Scan', icon: ScanLine, end: true },
+  { to: '/history', label: 'History', icon: Clock },
   { to: '/profile', label: 'Profile', icon: User },
 ];
 
 export function BottomNavigation() {
   return (
-    <nav className="bottom-nav" aria-label="Mobile navigation">
-      {NAV_ITEMS.map(({ to, label, icon: Icon, end, isScan }) => (
+    <nav className="osee-minimal-nav" aria-label="Main navigation">
+      {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}
           end={end}
-          className={({ isActive }) =>
-            `bottom-nav-item ${isScan ? 'bottom-nav-scan' : ''} ${isActive ? 'active' : ''}`
-          }
+          className={({ isActive }) => `osee-minimal-nav-item ${isActive ? 'active' : ''}`}
         >
           <Icon size={20} strokeWidth={2} />
           <span>{label}</span>

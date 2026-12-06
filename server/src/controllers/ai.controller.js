@@ -1,70 +1,115 @@
+// DB-bypass mode: keeps conversations and messages in memory and sends directly to Gemini ChatAgent.
 import crypto from 'node:crypto';
+import { config } from '../config/env.js';
 import { orchestrator } from '../orchestrator/orchestrator.js';
+import { getAIProvider } from '../services/aiProvider.service.js';
 import { eventBus } from '../services/eventBus.service.js';
-import { downloadScanImageBuffer } from '../services/storage.service.js';
-import { dbService } from '../services/supabaseDb.service.js';
+import { memoryStore } from '../services/memoryStore.service.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
+import { validateUploadedImage } from '../utils/imageValidation.js';
 
 export const aiController = {
+  async translate(req, res, next) {
+    try {
+      const { text, sourceLanguage = 'auto', targetLanguage = 'Hindi' } = req.body || {};
+      if (!text || typeof text !== 'string' || !text.trim()) {
+        throw new ApiError(400, 'TEXT_REQUIRED', 'Provide text to translate.');
+      }
+      const aiProvider = getAIProvider();
+      const response = await aiProvider.generate({
+        model: config.GEMINI_MODEL_FALLBACK || config.GEMINI_MODEL_FAST,
+        systemInstruction:
+          'You are OSee AI Translator. Translate text accurately and naturally into the requested target language using its native script (for Hindi use Devanagari script). Return valid JSON: {"translatedText":"string","detectedLanguage":"string","targetLanguage":"string"}',
+        prompt: `Translate from ${sourceLanguage} to ${targetLanguage}:\n\n${text.slice(0, 4000)}`,
+        responseMimeType: 'application/json',
+        temperature: 0.1,
+      });
+
+      const parsed = response.parsedJson || {};
+      return sendSuccess(res, {
+        translatedText: parsed.translatedText || response.text || '',
+        detectedLanguage: parsed.detectedLanguage || sourceLanguage,
+        targetLanguage: parsed.targetLanguage || targetLanguage,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   async chat(req, res, next) {
     try {
-      const userId = req.user.id;
-      const { conversationId, scanId, message } = req.body;
+      const userId = req.user?.id || 'guest';
+      const { conversationId, scanId, message: rawMessage } = req.body;
+      const trimmedMessage = (rawMessage || '').trim();
 
-      let conversation;
-      if (conversationId) {
-        conversation = await dbService.getConversation(userId, conversationId);
-      } else {
-        conversation = await dbService.createConversation({
-          userId,
-          scanId: scanId || null,
-          title: message.slice(0, 60),
-        });
+      let attachedImage = null;
+      let attachedImageDataUrl = null;
+      if (req.file) {
+        const validated = validateUploadedImage(req.file, config.MAX_UPLOAD_BYTES);
+        attachedImage = { buffer: req.file.buffer, mimeType: validated.mimeType };
+        attachedImageDataUrl = `data:${validated.mimeType};base64,${req.file.buffer.toString('base64')}`;
       }
 
-      const existingMessages = await dbService.listMessages(userId, conversation.id);
+      if (!trimmedMessage && !attachedImage) {
+        throw new ApiError(400, 'MESSAGE_REQUIRED', 'Please enter a message or attach a photo.');
+      }
+
+      const message = trimmedMessage || 'Describe and explain what is in this attached photo.';
+
+      let conversation = conversationId ? memoryStore.conversations.get(conversationId) : null;
+      if (!conversation) {
+        const id = conversationId || crypto.randomUUID();
+        conversation = {
+          id,
+          user_id: userId,
+          scan_id: scanId || null,
+          title: message.slice(0, 60),
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        memoryStore.conversations.set(id, conversation);
+        memoryStore.messages.set(id, []);
+      }
+
+      const existingMessages = memoryStore.messages.get(conversation.id) || [];
       const effectiveScanId = scanId || conversation.scan_id;
 
       let scanContext = null;
-      let image = null;
+      let image = attachedImage;
       if (effectiveScanId) {
-        const scan = await dbService.getScanById(userId, effectiveScanId);
-        const latestResult = Array.isArray(scan.scan_results) ? scan.scan_results[0] : null;
-        if (latestResult) {
+        const scan = memoryStore.scans.get(effectiveScanId);
+        if (scan?.result) {
           scanContext = {
             scanId: scan.id,
-            title: latestResult.title,
-            category: latestResult.category,
-            summary: latestResult.summary,
-            details: latestResult.details || [],
+            title: scan.result.title,
+            category: scan.result.category,
+            summary: scan.result.summary,
+            details: scan.result.details || [],
           };
-        }
-        // Attach image bytes on the first turn of a scan-linked chat so visual follow-ups stay grounded
-        if (existingMessages.length === 0 && scan.storage_path) {
-          try {
-            const buffer = await downloadScanImageBuffer(userId, scan.storage_path);
-            image = { buffer, mimeType: scan.mime_type };
-          } catch {
-            image = null;
+          if (!image && existingMessages.length === 0 && scan.rawBuffer) {
+            image = { buffer: scan.rawBuffer, mimeType: scan.mimeType };
           }
         }
       }
 
-      const userMessage = await dbService.createMessage({
-        conversationId: conversation.id,
-        userId,
+      const userMessage = {
+        id: crypto.randomUUID(),
+        conversation_id: conversation.id,
+        user_id: userId,
         role: 'user',
         content: message,
-        attachmentScanId: effectiveScanId || null,
-      });
+        imageUrl: attachedImageDataUrl,
+        attachment_scan_id: effectiveScanId || null,
+        created_at: new Date().toISOString(),
+      };
 
       const history = existingMessages.slice(-12).map((m) => ({
         role: m.role,
         content: m.content,
       }));
 
-      const { reply, suggestedQuestions, logEntry } = await orchestrator.runChat({
+      const { reply, suggestedQuestions } = await orchestrator.runChat({
         userId,
         conversationId: conversation.id,
         scanContext,
@@ -73,16 +118,20 @@ export const aiController = {
         image,
       });
 
-      const assistantMessage = await dbService.createMessage({
-        conversationId: conversation.id,
-        userId,
+      const assistantMessage = {
+        id: crypto.randomUUID(),
+        conversation_id: conversation.id,
+        user_id: userId,
         role: 'assistant',
         content: reply,
-        attachmentScanId: effectiveScanId || null,
+        attachment_scan_id: effectiveScanId || null,
         metadata: { suggestedQuestions },
-      });
+        created_at: new Date().toISOString(),
+      };
 
-      await dbService.createAgentLogs([logEntry]);
+      const nextList = [...existingMessages, userMessage, assistantMessage];
+      memoryStore.messages.set(conversation.id, nextList);
+      conversation.updated_at = assistantMessage.created_at;
 
       return sendSuccess(res, {
         conversationId: conversation.id,
@@ -97,7 +146,10 @@ export const aiController = {
 
   async listConversations(req, res, next) {
     try {
-      const conversations = await dbService.listConversations(req.user.id);
+      const userId = req.user?.id || 'guest';
+      const conversations = [...memoryStore.conversations.values()]
+        .filter((c) => c.user_id === userId)
+        .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
       return sendSuccess(res, { conversations });
     } catch (err) {
       return next(err);
@@ -106,8 +158,11 @@ export const aiController = {
 
   async getConversationMessages(req, res, next) {
     try {
-      const conversation = await dbService.getConversation(req.user.id, req.params.id);
-      const messages = await dbService.listMessages(req.user.id, conversation.id);
+      const conversation = memoryStore.conversations.get(req.params.id);
+      if (!conversation) {
+        throw new ApiError(404, 'NOT_FOUND', 'Conversation not found.');
+      }
+      const messages = memoryStore.messages.get(conversation.id) || [];
       return sendSuccess(res, { conversation, messages });
     } catch (err) {
       return next(err);
@@ -116,15 +171,16 @@ export const aiController = {
 
   async runAgents(req, res, next) {
     try {
-      const userId = req.user.id;
+      const userId = req.user?.id || 'guest';
       const { scanId, prompt, agents } = req.body;
-
       if (!scanId) {
         throw new ApiError(400, 'SCAN_ID_REQUIRED', 'A valid scanId is required to run agents.');
       }
+      const scan = memoryStore.scans.get(scanId);
+      if (!scan?.rawBuffer) {
+        throw new ApiError(404, 'NOT_FOUND', 'Scan not found in active memory.');
+      }
 
-      const scan = await dbService.getScanById(userId, scanId);
-      const buffer = await downloadScanImageBuffer(userId, scan.storage_path);
       const jobId = crypto.randomUUID();
       eventBus.createJob({ jobId, userId, scanId });
 
@@ -132,27 +188,13 @@ export const aiController = {
         scanId,
         userId,
         jobId,
-        image: { buffer, mimeType: scan.mime_type },
+        image: { buffer: scan.rawBuffer, mimeType: scan.mimeType },
         prompt,
         explicitAgents: agents || null,
       });
 
-      await dbService.createScanResult({
-        scanId,
-        userId,
-        category: result.category,
-        title: result.title,
-        summary: result.summary,
-        details: result.details,
-        agentsUsed: result.agentsUsed,
-        suggestedQuestions: result.suggestedQuestions,
-        confidence: result.confidence,
-        sources: result.sources,
-      });
-
-      if (logs.length) {
-        await dbService.createAgentLogs(logs);
-      }
+      scan.result = result;
+      scan.logs = logs;
 
       return sendSuccess(res, { jobId, ...result });
     } catch (err) {
@@ -162,26 +204,18 @@ export const aiController = {
 
   async getAgentStatus(req, res, next) {
     try {
-      const { jobId, scanId } = req.query;
+      const userId = req.user?.id || 'guest';
+      const { jobId } = req.query;
       if (jobId) {
-        const job = eventBus.getJob(jobId, req.user.id);
+        const job = eventBus.getJob(jobId, userId);
         if (!job) {
           throw new ApiError(404, 'JOB_NOT_FOUND', 'Execution job not found.');
         }
         return sendSuccess(res, { job });
       }
-
-      const activeJobs = eventBus.getRecentJobsForUser(req.user.id, 10);
-      let persistedLogs = [];
-      try {
-        persistedLogs = await dbService.listAgentLogs(req.user.id, { scanId, limit: 25 });
-      } catch {
-        persistedLogs = [];
-      }
-
       return sendSuccess(res, {
-        jobs: activeJobs,
-        logs: persistedLogs,
+        jobs: eventBus.getRecentJobsForUser(userId, 10),
+        logs: [],
       });
     } catch (err) {
       return next(err);
@@ -189,8 +223,9 @@ export const aiController = {
   },
 
   streamJobEvents(req, res, next) {
+    const userId = req.user?.id || 'guest';
     const { jobId } = req.params;
-    const job = eventBus.getJob(jobId, req.user.id);
+    const job = eventBus.getJob(jobId, userId);
     if (!job) {
       return next(new ApiError(404, 'JOB_NOT_FOUND', 'Execution job not found.'));
     }

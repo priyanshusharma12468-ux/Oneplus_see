@@ -58,20 +58,39 @@ export class AIOrchestrator {
     const collectedSources = [];
     const agentOptions = aiProvider ? { aiProvider } : {};
 
-    // Step 1: Run Vision Agent first unless explicitly omitted
+    // Step 1: Run Vision Agent (and if user explicitly chose food/ocr, run that primary specialist in parallel!)
     const runVisionFirst = !explicitAgents || explicitAgents.includes(AGENT_NAMES.VISION);
+    const parallelPrimary =
+      !explicitAgents && (mode === 'food' || mode === 'ocr')
+        ? primaryAgents.filter((name) => name !== AGENT_NAMES.VISION)
+        : [];
+
+    const initialRuns = [];
     if (runVisionFirst) {
-      const visionResult = await this.agents[AGENT_NAMES.VISION].run(context, agentOptions);
-      logs.push(visionResult.logEntry);
-      if (visionResult.data) {
-        context.shared.vision = visionResult.data;
-        agentsUsed.push(AGENT_NAMES.VISION);
-      } else if (visionResult.error?.code === 'AI_PROVIDER_NOT_CONFIGURED') {
-        throw visionResult.error;
+      initialRuns.push({ name: AGENT_NAMES.VISION, promise: this.agents[AGENT_NAMES.VISION].run(context, agentOptions) });
+    }
+    for (const agentName of parallelPrimary) {
+      const agent = this.agents[agentName];
+      if (agent) {
+        initialRuns.push({ name: agentName, promise: agent.run(context, agentOptions) });
       }
     }
 
-    // Step 2: Determine controlled secondary agents
+    const initialResults = await Promise.all(
+      initialRuns.map(async ({ name, promise }) => ({ name, res: await promise }))
+    );
+
+    for (const { name, res } of initialResults) {
+      logs.push(res.logEntry);
+      if (res.data) {
+        context.shared[name === AGENT_NAMES.VISION ? 'vision' : name] = res.data;
+        agentsUsed.push(name);
+      } else if (name === AGENT_NAMES.VISION && res.error?.code === 'AI_PROVIDER_NOT_CONFIGURED') {
+        throw res.error;
+      }
+    }
+
+    // Step 2: Determine controlled secondary agents (skip already-completed agents)
     const plannedAgents = explicitAgents
       ? explicitAgents.filter((name) => name !== AGENT_NAMES.VISION && name !== AGENT_NAMES.CHAT)
       : selectFollowUpAgents({
@@ -79,15 +98,27 @@ export class AIOrchestrator {
           prompt,
           mode,
           alreadyPlanned: primaryAgents,
-        }).filter((name) => name !== AGENT_NAMES.VISION && name !== AGENT_NAMES.CHAT);
+        }).filter(
+          (name) =>
+            name !== AGENT_NAMES.VISION &&
+            name !== AGENT_NAMES.CHAT &&
+            !parallelPrimary.includes(name)
+        );
 
-    // Execute secondary agents (max 3 secondary agents per scan to cap latency/cost)
-    const boundedAgents = plannedAgents.slice(0, 3);
-    for (const agentName of boundedAgents) {
+    // Execute secondary agents in parallel (max 3 secondary agents per scan to cap latency/cost)
+    const boundedAgents = plannedAgents.slice(0, 3).filter((agentName) => {
       const agent = this.agents[agentName];
-      if (!agent || context.visitedAgents.has(agentName)) continue;
+      return Boolean(agent) && !context.visitedAgents.has(agentName);
+    });
 
-      const res = await agent.run(context, agentOptions);
+    const secondaryResults = await Promise.all(
+      boundedAgents.map(async (agentName) => ({
+        agentName,
+        res: await this.agents[agentName].run(context, agentOptions),
+      }))
+    );
+
+    for (const { agentName, res } of secondaryResults) {
       logs.push(res.logEntry);
       if (res.data) {
         context.shared[agentName] = res.data;
@@ -118,6 +149,7 @@ export class AIOrchestrator {
 
     const payload = this.#buildStructuredResponse({
       scanId,
+      mode,
       shared: context.shared,
       agentsUsed,
       sources: collectedSources,
@@ -187,22 +219,33 @@ export class AIOrchestrator {
     };
   }
 
-  #buildStructuredResponse({ scanId, shared, agentsUsed, sources }) {
+  #buildStructuredResponse({ scanId, mode = 'auto', shared, agentsUsed, sources }) {
     const vision = shared.vision || {};
     const ocr = shared[AGENT_NAMES.OCR];
     const food = shared[AGENT_NAMES.FOOD];
     const knowledge = shared[AGENT_NAMES.KNOWLEDGE];
     const research = shared[AGENT_NAMES.RESEARCH];
 
-    const category = SCAN_CATEGORIES.includes(vision.category) ? vision.category : 'general';
+    const category =
+      mode === 'food' && food
+        ? 'food'
+        : SCAN_CATEGORIES.includes(vision.category)
+        ? vision.category
+        : 'general';
     const title = food?.dishName || vision.title || 'Visual Analysis';
 
     const summaryParts = [];
-    if (vision.summary) summaryParts.push(vision.summary);
-    if (food?.summary) summaryParts.push(food.summary);
-    if (knowledge?.explanation) summaryParts.push(knowledge.explanation);
-    if (research?.verifiedSummary) summaryParts.push(research.verifiedSummary);
-    if (ocr?.summary && !vision.summary) summaryParts.push(ocr.summary);
+    if (vision.summary) {
+      summaryParts.push(vision.summary);
+    } else if (food?.summary) {
+      summaryParts.push(food.summary);
+    } else if (ocr?.summary) {
+      summaryParts.push(ocr.summary);
+    }
+    if (knowledge?.explanation && !vision.summary) summaryParts.push(knowledge.explanation);
+    if (research?.verifiedSummary && mode === 'product') {
+      summaryParts.push(research.verifiedSummary.replace(/[#*`>-]+/g, ' ').replace(/\s+/g, ' ').trim());
+    }
 
     const details = [];
     if (Array.isArray(vision.details)) {
@@ -264,6 +307,26 @@ export class AIOrchestrator {
     ];
     const suggestedQuestions = Array.from(new Set(questionPool)).slice(0, 4);
 
+    const nutritionProfile = food
+      ? {
+          caloriesValue:
+            food.caloriesPer100g ||
+            food.approximateNutrition?.caloriesRange?.match(/\d+(?:-\d+)?/)?.[0] ||
+            '~',
+          caloriesUnit: food.caloriesUnit || 'kcal/100 g',
+          ingredients: food.estimatedIngredients || [],
+          levels: food.nutritionLevels || [],
+          highlights: food.highlights || [],
+          healthTips: food.healthTips?.length ? food.healthTips : food.dietaryNotes || [],
+        }
+      : null;
+
+    const safetyPrecautions = Array.isArray(vision.safetyPrecautions)
+      ? vision.safetyPrecautions
+      : [];
+
+    const practicalTips = Array.isArray(vision.practicalTips) ? vision.practicalTips : [];
+
     return {
       success: true,
       scanId,
@@ -275,6 +338,9 @@ export class AIOrchestrator {
       suggestedQuestions,
       confidence: typeof vision.confidence === 'number' ? vision.confidence : null,
       sources,
+      nutritionProfile,
+      safetyPrecautions,
+      practicalTips,
     };
   }
 }

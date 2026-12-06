@@ -1,248 +1,356 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Bell, LogOut, Monitor, Moon, Shield, Sun, User } from 'lucide-react';
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  Monitor,
+  Moon,
+  Pencil,
+  ScanLine,
+  Sparkles,
+  Sun,
+  Trash2,
+  Zap,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '../components/Modal.jsx';
-import { useAuth } from '../context/authContextValue.js';
 import { useTheme } from '../context/themeContextValue.js';
 import { useNotifications } from '../hooks/useNotifications.js';
+import { useScans } from '../hooks/useScans.js';
 import { pageVariants } from '../utils/motion.js';
+import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
+
+const DEFAULT_MODES = [
+  { id: 'vision', label: 'Object encyclopedia' },
+  { id: 'food', label: 'Nutrition analysis' },
+  { id: 'ocr', label: 'Scan documents' },
+  { id: 'auto', label: 'Auto detect' },
+];
+
+function getInitials(name) {
+  const parts = (name || 'OSee').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return (parts[0] || 'OS').slice(0, 2).toUpperCase();
+}
 
 export default function ProfilePage() {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
-  const { user, profile, isAuthenticated, signOut, updatePreferences } = useAuth();
   const { theme, setTheme } = useTheme();
   const { notify } = useNotifications();
+  const { scans, deleteScan } = useScans();
 
-  const [fullName, setFullName] = useState(
-    profile?.full_name || user?.user_metadata?.full_name || ''
-  );
-  const [notificationsEnabled, setNotificationsEnabled] = useState(
-    profile?.preferences?.notifications ?? true
-  );
-  const [saveHistory, setSaveHistory] = useState(profile?.preferences?.saveHistory ?? true);
-  const [saving, setSaving] = useState(false);
-  const [signOutModalOpen, setSignOutModalOpen] = useState(false);
+  const [prefs, setPrefs] = useState(() => loadUserPreferences());
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(prefs.displayName);
+  const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
-  const handleSaveProfile = async (e) => {
+  const updatePref = (patch, toastTitle = null) => {
+    const next = saveUserPreferences(patch);
+    setPrefs(next);
+    if (toastTitle) {
+      notify({ title: toastTitle, type: 'success' });
+    }
+  };
+
+  const handleSaveName = (e) => {
     e.preventDefault();
-    if (!isAuthenticated) {
-      notify({ title: 'Updated locally', message: 'Sign in to sync profile settings.', type: 'info' });
-      return;
-    }
+    const cleaned = nameDraft.trim() || 'OSee User';
+    setNameDraft(cleaned);
+    updatePref({ displayName: cleaned }, 'Profile updated');
+    setEditingName(false);
+  };
 
-    setSaving(true);
+  const handleClearHistory = async () => {
+    if (clearing) return;
+    setClearing(true);
     try {
-      await updatePreferences({
-        full_name: fullName.trim() || undefined,
-        preferences: {
-          theme,
-          notifications: notificationsEnabled,
-          saveHistory,
-        },
-      });
-      notify({ title: 'Preferences saved', type: 'success' });
-    } catch (err) {
-      notify({ title: 'Could not save preferences', message: err.message, type: 'error' });
+      await Promise.all(scans.map((s) => deleteScan(s.id).catch(() => {})));
+      setClearModalOpen(false);
+      notify({ title: 'Scan history cleared', type: 'info' });
     } finally {
-      setSaving(false);
+      setClearing(false);
     }
-  };
-
-  const handleThemeChange = async (nextTheme) => {
-    setTheme(nextTheme);
-    if (isAuthenticated) {
-      try {
-        await updatePreferences({ preferences: { theme: nextTheme } });
-      } catch {
-        // Local theme already applied
-      }
-    }
-  };
-
-  const handleConfirmSignOut = async () => {
-    await signOut();
-    setSignOutModalOpen(false);
-    notify({ title: 'Signed out', type: 'info' });
-    navigate('/auth');
   };
 
   return (
     <motion.div
-      className="page-stack"
-      style={{ maxWidth: 720 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       variants={prefersReducedMotion ? undefined : pageVariants}
       initial={prefersReducedMotion ? false : 'initial'}
       animate="animate"
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
-      <header className="page-header">
-        <h1 className="page-title">Profile & Settings</h1>
-        <p className="page-subtitle">Manage your account, appearance, notifications, and privacy.</p>
+      {/* Top Header */}
+      <header style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon"
+          style={{ width: 34, height: 34, minHeight: 34 }}
+          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+          aria-label="Go back"
+        >
+          <ArrowLeft size={18} />
+        </button>
+        <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em' }}>Profile</h1>
       </header>
 
-      {/* Account Card */}
-      <form
-        onSubmit={handleSaveProfile}
-        className="card"
-        style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}
-      >
+      {/* Hero Identity & Session Overview Card */}
+      <section className="card" style={{ padding: 18, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: '9999px',
-              background: 'var(--bg-subtle)',
-              border: '1px solid var(--border-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <User size={22} color="var(--text-primary)" />
+          <div className="osee-avatar-ring">
+            <div className="osee-avatar-inner">{getInitials(prefs.displayName)}</div>
           </div>
-          <div>
-            <div style={{ fontWeight: 650, fontSize: 16 }}>
-              {fullName || user?.email || 'Local Preview User'}
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              {user?.email || 'Not signed in'}
+
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {editingName ? (
+              <form onSubmit={handleSaveName} style={{ display: 'flex', gap: 6 }}>
+                <input
+                  type="text"
+                  autoFocus
+                  className="input-field"
+                  style={{ minHeight: 36, padding: '0 10px', borderRadius: 10, fontSize: 14 }}
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  maxLength={40}
+                  aria-label="Display name"
+                />
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-icon"
+                  style={{ width: 36, height: 36, minHeight: 36, borderRadius: 10 }}
+                  aria-label="Save name"
+                >
+                  <Check size={15} />
+                </button>
+              </form>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span
+                  style={{
+                    fontWeight: 700,
+                    fontSize: 17,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {prefs.displayName}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditingName(true)}
+                  aria-label="Edit display name"
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: 9999,
+                    background: 'var(--bg-subtle)',
+                    color: 'var(--text-secondary)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Pencil size={12} />
+                </button>
+              </div>
+            )}
+            <div style={{ fontSize: 12.5, color: 'var(--text-tertiary)', marginTop: 2 }}>
+              OSee Visual Intelligence
             </div>
           </div>
         </div>
 
-        <div>
-          <label htmlFor="profile-name" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-            Display Name
-          </label>
-          <input
-            id="profile-name"
-            type="text"
-            className="input-field"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="Your name"
-          />
+        {/* Compact Stats Strip */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 8,
+            paddingTop: 12,
+            borderTop: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="osee-profile-stat">
+            <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>Session Scans</span>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>{scans.length}</span>
+          </div>
+          <div className="osee-profile-stat">
+            <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>AI Engine</span>
+            <span style={{ fontSize: 13.5, fontWeight: 650, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Sparkles size={13} color="var(--accent-lens)" />
+              Gemini Vision
+            </span>
+          </div>
         </div>
+      </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Saving...' : 'Save Account Preferences'}
-          </button>
+      {/* Appearance Segment */}
+      <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-tertiary)', paddingInline: 2 }}>
+          Appearance
         </div>
-      </form>
-
-      {/* Theme Preferences */}
-      <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>Theme Preference</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+        <div className="osee-segmented">
           {[
             { id: 'light', label: 'Light', icon: Sun },
             { id: 'dark', label: 'Dark', icon: Moon },
-            { id: 'system', label: 'System', icon: Monitor },
+            { id: 'system', label: 'Auto', icon: Monitor },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
-              onClick={() => handleThemeChange(id)}
-              className={`btn ${theme === id ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setTheme(id)}
+              className={`osee-segmented-btn ${theme === id ? 'active' : ''}`}
             >
-              <Icon size={15} />
+              <Icon size={14} />
               <span>{label}</span>
             </button>
           ))}
         </div>
       </section>
 
-      {/* Notifications & Privacy */}
-      <section className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Scanner Preferences Grouped Card */}
+      <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-tertiary)', paddingInline: 2 }}>
+          Scanner Preferences
+        </div>
+
+        {/* Default Lens Mode */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Bell size={18} color="var(--text-secondary)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="osee-setting-icon">
+              <ScanLine size={16} />
+            </div>
             <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>Toast & Scan Alerts</div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
-                Show completion and status alerts inside the workspace.
-              </div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>Default Lens</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Mode on launch</div>
             </div>
           </div>
-          <input
-            type="checkbox"
-            checked={notificationsEnabled}
-            onChange={(e) => setNotificationsEnabled(e.target.checked)}
-            aria-label="Enable notifications"
-            style={{ width: 18, height: 18 }}
-          />
+
+          <select
+            value={prefs.defaultMode}
+            onChange={(e) => updatePref({ defaultMode: e.target.value }, 'Default lens updated')}
+            aria-label="Default lens mode"
+            className="input-field"
+            style={{ width: 'auto', minHeight: 36, padding: '0 10px', borderRadius: 10, fontSize: 13 }}
+          >
+            {DEFAULT_MODES.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div
-          style={{
-            borderTop: '1px solid var(--border-subtle)',
-            paddingTop: 16,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Shield size={18} color="var(--text-secondary)" />
+        <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+        {/* Auto-start Camera */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="osee-setting-icon">
+              <Camera size={16} />
+            </div>
             <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>Private Scan History</div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
-                Store scan images in private user-scoped buckets protected by RLS.
-              </div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>Auto-open Camera</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Start viewfinder on launch</div>
             </div>
           </div>
-          <input
-            type="checkbox"
-            checked={saveHistory}
-            onChange={(e) => setSaveHistory(e.target.checked)}
-            aria-label="Enable private scan history"
-            style={{ width: 18, height: 18 }}
-          />
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.autoStartCamera}
+            aria-label="Toggle auto-open camera"
+            className={`osee-switch ${prefs.autoStartCamera ? 'on' : ''}`}
+            onClick={() => updatePref({ autoStartCamera: !prefs.autoStartCamera })}
+          >
+            <span className="osee-switch-thumb" />
+          </button>
+        </div>
+
+        <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+        {/* Instant Scan on Upload */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="osee-setting-icon">
+              <Zap size={16} />
+            </div>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>Instant Scan</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Analyze immediately on photo pick</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.autoScanUpload}
+            aria-label="Toggle instant scan on upload"
+            className={`osee-switch ${prefs.autoScanUpload ? 'on' : ''}`}
+            onClick={() => updatePref({ autoScanUpload: !prefs.autoScanUpload })}
+          >
+            <span className="osee-switch-thumb" />
+          </button>
         </div>
       </section>
 
-      {/* Sign Out */}
-      <section className="card" style={{ padding: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <div>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>
-            {isAuthenticated ? 'Sign Out' : 'Exit Preview'}
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
-            End your current session on this device.
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn btn-danger"
-          onClick={() => setSignOutModalOpen(true)}
-        >
-          <LogOut size={15} />
-          <span>{isAuthenticated ? 'Sign out' : 'Leave preview'}</span>
-        </button>
-      </section>
+      {/* Clear History Action */}
+      <button
+        type="button"
+        className="card"
+        disabled={scans.length === 0}
+        onClick={() => setClearModalOpen(true)}
+        style={{
+          padding: '14px 16px',
+          borderRadius: 20,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          color: scans.length > 0 ? 'var(--accent-danger)' : 'var(--text-tertiary)',
+          opacity: scans.length > 0 ? 1 : 0.65,
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600 }}>
+          <Trash2 size={16} />
+          <span>Clear Scan History</span>
+        </span>
+        <span style={{ fontSize: 12.5 }}>{scans.length} items</span>
+      </button>
 
       <Modal
-        open={signOutModalOpen}
-        onClose={() => setSignOutModalOpen(false)}
-        title="Sign out of OSee AI?"
+        open={clearModalOpen}
+        onClose={() => !clearing && setClearModalOpen(false)}
+        title="Clear all scan history?"
         footer={
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setSignOutModalOpen(false)}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setClearModalOpen(false)}
+              disabled={clearing}
+            >
               Cancel
             </button>
-            <button type="button" className="btn btn-danger" onClick={handleConfirmSignOut}>
-              Sign out
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={handleClearHistory}
+              disabled={clearing}
+            >
+              {clearing ? 'Clearing...' : 'Clear all'}
             </button>
           </>
         }
       >
         <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-          Your saved scans and conversation history remain safely stored in your account.
+          This removes all {scans.length} scans from your current session history.
         </p>
       </Modal>
     </motion.div>

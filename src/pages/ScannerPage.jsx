@@ -1,28 +1,179 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { AlertCircle, Camera, CameraOff, FlipHorizontal, Sparkles, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  ArrowLeft,
+  ArrowUp,
+  BookOpen,
+  Box,
+  Camera,
+  ChevronRight,
+  Clock,
+  Cpu,
+  Crop,
+  FileText,
+  FlipHorizontal,
+  Image as ImageIcon,
+  Languages,
+  LayoutGrid,
+  Leaf,
+  Loader2,
+  Package,
+  Pill,
+  QrCode,
+  Settings,
+  Shirt,
+  Sparkles,
+  Utensils,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ImagePreview } from '../components/ImagePreview.jsx';
-import { UploadArea } from '../components/UploadArea.jsx';
+import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
+import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
 import { useCamera } from '../hooks/useCamera.js';
 import { useImageUpload } from '../hooks/useImageUpload.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { scanService } from '../services/scanService.js';
-import { pageVariants } from '../utils/motion.js';
+import { MOTION_EASE } from '../utils/motion.js';
+import { loadUserPreferences } from '../utils/preferences.js';
+import { decodeQrFromImage } from '../utils/qrDecoder.js';
 
-const SCAN_MODES = [
-  { id: 'auto', label: 'Auto Detect' },
-  { id: 'vision', label: 'Object' },
-  { id: 'ocr', label: 'Text / OCR' },
-  { id: 'food', label: 'Food' },
-  { id: 'product', label: 'Product Specs' },
+const TRANSLATE_PAIRS = [
+  { id: 'en-hi', label: 'English → Hindi', from: 'English', to: 'Hindi (Devanagari script)' },
+  { id: 'hi-en', label: 'Hindi → English', from: 'Hindi', to: 'English' },
+  { id: 'auto-hi', label: 'Auto → Hindi', from: 'any language', to: 'Hindi (Devanagari script)' },
+  { id: 'auto-en', label: 'Auto → English', from: 'any language', to: 'English' },
+  { id: 'en-es', label: 'English → Spanish', from: 'English', to: 'Spanish' },
+  { id: 'en-fr', label: 'English → French', from: 'English', to: 'French' },
 ];
+
+const OSEE_MODES = [
+  {
+    id: 'vision',
+    label: 'Object encyclopedia',
+    backendMode: 'vision',
+    defaultPrompt: '',
+    icon: Leaf,
+    badgeBg: 'linear-gradient(135deg, #4ade80, #16a34a)',
+  },
+  {
+    id: 'food',
+    label: 'Nutrition analysis',
+    backendMode: 'food',
+    defaultPrompt: '',
+    icon: Utensils,
+    badgeBg: 'linear-gradient(135deg, #fb923c, #ea580c)',
+  },
+  {
+    id: 'ocr',
+    label: 'Scan documents',
+    backendMode: 'ocr',
+    defaultPrompt: 'Extract and structure all visible document text cleanly.',
+    icon: FileText,
+    badgeBg: 'linear-gradient(135deg, #38bdf8, #0284c7)',
+  },
+  {
+    id: 'translate',
+    label: 'Translate',
+    backendMode: 'ocr',
+    defaultPrompt: 'Translate all visible text cleanly and preserve structure.',
+    icon: Languages,
+    badgeBg: 'linear-gradient(135deg, #a78bfa, #7c3aed)',
+  },
+  {
+    id: 'code',
+    label: 'Scan code',
+    backendMode: 'ocr',
+    defaultPrompt: 'Read and decode any QR code, barcode, serial number, or label visible.',
+    icon: QrCode,
+    badgeBg: 'linear-gradient(135deg, #2dd4bf, #0d9488)',
+  },
+  {
+    id: 'auto',
+    label: 'Auto detect',
+    backendMode: 'auto',
+    defaultPrompt: '',
+    icon: Sparkles,
+    badgeBg: 'linear-gradient(135deg, #60a5fa, #2563eb)',
+  },
+  {
+    id: 'product',
+    label: 'Product specs',
+    backendMode: 'product',
+    defaultPrompt: '',
+    icon: Package,
+    badgeBg: 'linear-gradient(135deg, #f472b6, #db2777)',
+  },
+  {
+    id: 'medicine',
+    label: 'Medicine & Health',
+    backendMode: 'vision',
+    defaultPrompt:
+      'Identify this medicine or health item, active ingredients visible, primary use, storage, and safety precautions.',
+    icon: Pill,
+    badgeBg: 'linear-gradient(135deg, #2dd4bf, #0f766e)',
+  },
+  {
+    id: 'electronics',
+    label: 'Tech & Gadgets',
+    backendMode: 'vision',
+    defaultPrompt:
+      'Identify this tech device or hardware, ports/features visible, and usage or power tips.',
+    icon: Cpu,
+    badgeBg: 'linear-gradient(135deg, #60a5fa, #1d4ed8)',
+  },
+  {
+    id: 'book',
+    label: 'Books & Media',
+    backendMode: 'vision',
+    defaultPrompt:
+      'Identify this book, print, or artwork, author/creator if visible, genre, and concise context.',
+    icon: BookOpen,
+    badgeBg: 'linear-gradient(135deg, #c084fc, #7e22ce)',
+  },
+  {
+    id: 'fashion',
+    label: 'Style & Apparel',
+    backendMode: 'vision',
+    defaultPrompt:
+      'Identify this apparel, footwear, or accessory item, material, style, and care instructions.',
+    icon: Shirt,
+    badgeBg: 'linear-gradient(135deg, #fb7185, #be123c)',
+  },
+];
+
+function ScanDocumentBadgeIcon() {
+  return (
+    <svg width="58" height="58" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M16 24V18C16 14.6863 18.6863 12 22 12H26" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M48 24V18C48 14.6863 45.3137 12 42 12H38" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M16 40V46C16 49.3137 18.6863 52 22 52H26" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M48 40V46C48 49.3137 45.3137 52 42 52H38" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+      <rect
+        x="23"
+        y="19"
+        width="18"
+        height="26"
+        rx="4"
+        fill="rgba(255,255,255,0.22)"
+        stroke="rgba(255,255,255,0.65)"
+        strokeWidth="1.8"
+      />
+      <line x1="27" y1="26" x2="37" y2="26" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.8" />
+      <line x1="27" y1="38" x2="35" y2="38" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+      <line x1="12" y1="32" x2="52" y2="32" stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export default function ScannerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
   const { notify } = useNotifications();
+  const fileInputRef = useRef(null);
+  const nativeCameraInputRef = useRef(null);
+  const abortControllerRef = useRef(null);
+  const scanInFlightRef = useRef(false);
 
   const {
     videoRef,
@@ -35,6 +186,103 @@ export default function ScannerPage() {
     capturePhoto,
   } = useCamera();
 
+  const [initialPrefs] = useState(() => loadUserPreferences());
+  const [mode, setMode] = useState(searchParams.get('mode') || initialPrefs.defaultMode || 'vision');
+  const [translatePairId, setTranslatePairId] = useState('en-hi');
+  const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
+  const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [toolsOverlayOpen, setToolsOverlayOpen] = useState(false);
+  const [cropBeforeScan, setCropBeforeScan] = useState(false);
+  const [cropperOpen, setCropperOpen] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [stageLabel, setStageLabel] = useState('Understanding image...');
+  const [analysisError, setAnalysisError] = useState('');
+
+  const modeRef = useRef(mode);
+  const promptRef = useRef(prompt);
+  const cropBeforeScanRef = useRef(cropBeforeScan);
+  const translatePairRef = useRef(translatePairId);
+  useEffect(() => {
+    modeRef.current = mode;
+    promptRef.current = prompt;
+    cropBeforeScanRef.current = cropBeforeScan;
+    translatePairRef.current = translatePairId;
+  }, [mode, prompt, cropBeforeScan, translatePairId]);
+
+  const activeTranslatePair =
+    TRANSLATE_PAIRS.find((p) => p.id === translatePairId) || TRANSLATE_PAIRS[0];
+
+  const runAnalysisOnFile = useCallback(
+    async (targetFile) => {
+      if (!targetFile || scanInFlightRef.current) return;
+      scanInFlightRef.current = true;
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      const selectedModeConfig =
+        OSEE_MODES.find((m) => m.id === modeRef.current) || OSEE_MODES[0];
+
+      let effectivePrompt = promptRef.current.trim() || selectedModeConfig.defaultPrompt || '';
+      if (modeRef.current === 'translate' && !promptRef.current.trim()) {
+        const pair =
+          TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || TRANSLATE_PAIRS[0];
+        effectivePrompt = `Extract all visible text and translate it accurately from ${pair.from} to ${pair.to}. Put the complete translated text inside extractedText and summarize clearly.`;
+      }
+
+      setAnalyzing(true);
+      setStageLabel('Understanding image...');
+      setAnalysisError('');
+      setModeMenuOpen(false);
+      setToolsOverlayOpen(false);
+      stopCamera();
+
+      try {
+        // Run local jsQR / BarcodeDetector in parallel with Gemini so QR URLs decode cleanly
+        const qrPromise = decodeQrFromImage(targetFile).catch(() => null);
+        const analysisPromise = scanService.analyzeImage({
+          file: targetFile,
+          prompt: effectivePrompt,
+          mode: selectedModeConfig.backendMode,
+          signal: controller.signal,
+          onStage: (evt) => {
+            if (evt?.message) {
+              setStageLabel(evt.message);
+            } else if (evt?.stage) {
+              setStageLabel(`${evt.stage}...`);
+            }
+          },
+        });
+
+        const [qrInfo, result] = await Promise.all([qrPromise, analysisPromise]);
+        const enrichedResult = {
+          ...result,
+          category: modeRef.current === 'code' || qrInfo ? 'code' : result.category,
+          detectedQr: qrInfo || null,
+          translationMeta:
+            modeRef.current === 'translate'
+              ? TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || null
+              : null,
+        };
+        navigate(`/results/${result.scanId}`, { state: { scan: enrichedResult } });
+      } catch (err) {
+        if (err.code !== 'ABORTED') {
+          const message = err.message || 'Image analysis failed.';
+          setAnalysisError(message);
+          notify({ title: 'Analysis failed', message, type: 'error' });
+        }
+      } finally {
+        scanInFlightRef.current = false;
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        setAnalyzing(false);
+      }
+    },
+    [navigate, notify, stopCamera]
+  );
+
   const {
     file,
     previewUrl,
@@ -44,277 +292,774 @@ export default function ScannerPage() {
     clearImage,
     handleInputChange,
     dragHandlers,
-  } = useImageUpload();
+  } = useImageUpload({
+    onFileReady: (readyFile) => {
+      stopCamera();
+      if (cropBeforeScanRef.current) {
+        setCropperOpen(true);
+        return;
+      }
+      if (initialPrefs.autoScanUpload) {
+        runAnalysisOnFile(readyFile);
+      }
+    },
+  });
 
-  const [mode, setMode] = useState(searchParams.get('mode') || 'auto');
-  const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
-  const [analyzing, setAnalyzing] = useState(false);
-  const [analysisError, setAnalysisError] = useState('');
-  const abortControllerRef = useRef(null);
+  const activeMode = OSEE_MODES.find((m) => m.id === mode) || OSEE_MODES[0];
+  const ActiveModeIcon = activeMode.icon;
 
   useEffect(() => {
-    if (searchParams.get('camera') === '1' && !previewUrl) {
+    if (searchParams.get('upload') === '1') {
+      fileInputRef.current?.click();
+    } else if (
+      initialPrefs.autoStartCamera &&
+      !previewUrl &&
+      navigator?.mediaDevices?.getUserMedia
+    ) {
       startCamera();
     }
-    return () => abortControllerRef.current?.abort();
-  }, [searchParams, previewUrl, startCamera]);
+    return () => {
+      abortControllerRef.current?.abort();
+      stopCamera();
+    };
+  }, [searchParams, previewUrl, startCamera, stopCamera, initialPrefs.autoStartCamera]);
 
-  const handleCapture = async () => {
-    const captured = await capturePhoto();
-    if (captured) {
-      await selectFile(captured);
-      notify({ title: 'Photo captured', type: 'success' });
+  const handleSelectToolMode = (nextModeId) => {
+    setMode(nextModeId);
+    modeRef.current = nextModeId;
+    setToolsOverlayOpen(false);
+    if (file) {
+      runAnalysisOnFile(file);
     }
   };
 
-  const handleRetake = () => {
-    clearImage();
-    setAnalysisError('');
-    startCamera();
-  };
-
-  const handleRemove = () => {
-    clearImage();
-    setAnalysisError('');
-  };
-
-  const handleAnalyze = async () => {
-    if (!file || analyzing) return;
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    setAnalyzing(true);
-    setAnalysisError('');
-
-    try {
-      const result = await scanService.analyzeImage({
-        file,
-        prompt,
-        mode,
-        signal: controller.signal,
-      });
-      notify({ title: 'Analysis complete', message: result.title, type: 'success' });
-      navigate(`/results/${result.scanId}`, { state: { scan: result } });
-    } catch (err) {
-      if (err.code !== 'ABORTED') {
-        setAnalysisError(err.message || 'Image analysis failed.');
-        notify({ title: 'Analysis failed', message: err.message, type: 'error' });
+  const handleShutterPress = async () => {
+    if (analyzing) return;
+    if (file) {
+      await runAnalysisOnFile(file);
+      return;
+    }
+    if (cameraActive) {
+      const captured = await capturePhoto();
+      if (captured) {
+        const optimized = await selectFile(captured);
+        if (optimized) {
+          if (cropBeforeScanRef.current || !initialPrefs.autoScanUpload) {
+            // Pause on captured photo so user can either tap "Select specific part" or "Scan photo"
+            if (cropBeforeScanRef.current) {
+              setCropperOpen(true);
+            }
+            return;
+          }
+          await runAnalysisOnFile(optimized);
+        }
       }
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
-      setAnalyzing(false);
+      return;
+    }
+    const started = await startCamera(undefined, null, { immediate: true });
+    if (!started) {
+      nativeCameraInputRef.current?.click();
     }
   };
 
-  const handleCancelAnalysis = () => {
-    abortControllerRef.current?.abort();
+  const handleAskSubmit = async (e) => {
+    e?.preventDefault();
+    if (analyzing) return;
+    const trimmed = prompt.trim();
+    if (!trimmed) {
+      setShowPromptBar(false);
+      return;
+    }
+
+    if (file) {
+      await runAnalysisOnFile(file);
+      return;
+    }
+    if (cameraActive) {
+      const captured = await capturePhoto();
+      if (captured) {
+        const optimized = await selectFile(captured);
+        if (optimized) {
+          await runAnalysisOnFile(optimized);
+          return;
+        }
+      }
+    }
+    setShowPromptBar(false);
+    navigate(`/chat?q=${encodeURIComponent(trimmed)}&auto=1`);
+  };
+
+  const handleTopLeftAction = () => {
+    if (analyzing) {
+      abortControllerRef.current?.abort();
+      clearImage();
+      startCamera();
+      return;
+    }
+    if (previewUrl) {
+      clearImage();
+      setAnalysisError('');
+      startCamera();
+      return;
+    }
+    navigate('/history');
   };
 
   return (
-    <motion.div
-      className="page-stack"
-      variants={prefersReducedMotion ? undefined : pageVariants}
-      initial={prefersReducedMotion ? false : 'initial'}
-      animate="animate"
-      exit={prefersReducedMotion ? undefined : 'exit'}
-    >
-      <header className="page-header">
-        <h1 className="page-title">Visual Scanner</h1>
-        <p className="page-subtitle">
-          Capture a frame or drop an image for Gemini-based analysis.
-        </p>
-      </header>
-
-      {/* Mode chips */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} role="group" aria-label="Scan mode">
-        {SCAN_MODES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setMode(item.id)}
-            className={`btn ${mode === item.id ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ minHeight: 36, padding: '0 14px', fontSize: 13 }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Camera or Preview Stage */}
-      {previewUrl ? (
-        <ImagePreview
-          src={previewUrl}
-          scanning={analyzing}
-          onRetake={handleRetake}
-          onRemove={handleRemove}
+    <div className="osee-desktop-stage">
+      <div className="osee-mobile-viewport" {...dragHandlers} aria-label="OSee Visual Scanner">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+          onChange={handleInputChange}
+          style={{ display: 'none' }}
+          aria-label="Choose image from gallery"
         />
-      ) : (
-        <div className="scanner-stage">
-          <video
-            ref={videoRef}
-            className="scanner-video"
-            playsInline
-            muted
-            autoPlay
-            style={{ display: cameraActive ? 'block' : 'none' }}
+        <input
+          ref={nativeCameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleInputChange}
+          style={{ display: 'none' }}
+          aria-label="Take photo with device camera"
+        />
+
+        {/* Full-Bleed Camera Feed or Selected Photo */}
+        <video
+          ref={videoRef}
+          className="osee-camera-feed"
+          playsInline
+          muted
+          autoPlay
+          style={{ display: cameraActive && !previewUrl ? 'block' : 'none' }}
+        />
+
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt="Selected scan target"
+            className="osee-camera-feed"
+            style={{ objectFit: 'contain', background: '#0c0e13' }}
           />
-          <div className="scanner-corner tl" />
-          <div className="scanner-corner tr" />
-          <div className="scanner-corner bl" />
-          <div className="scanner-corner br" />
+        )}
 
-          {!cameraActive && (
-            <div
-              style={{
-                padding: 24,
-                textAlign: 'center',
-                color: '#f3f4f6',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 12,
-                maxWidth: 340,
+        {!cameraActive && !previewUrl && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'radial-gradient(circle at 50% 35%, #2a2c26 0%, #15171c 68%, #0c0d11 100%)',
+            }}
+          />
+        )}
+
+        {/* Top Overlay Bar: History/Retake | Crop + Ask + Flip */}
+        <div className="osee-camera-topbar">
+          <button
+            type="button"
+            className="osee-glass-pill osee-glass-pill--dark"
+            onClick={handleTopLeftAction}
+            style={{ padding: '0 14px', fontSize: 13 }}
+          >
+            {analyzing ? (
+              <span>Cancel</span>
+            ) : previewUrl ? (
+              <span>Retake</span>
+            ) : (
+              <>
+                <Clock size={14} />
+                <span>History</span>
+              </>
+            )}
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="osee-glass-pill osee-glass-pill--dark"
+              onClick={() => {
+                if (previewUrl) {
+                  setCropperOpen(true);
+                } else {
+                  setCropBeforeScan((v) => !v);
+                }
               }}
+              style={{
+                padding: '0 12px',
+                fontSize: 13,
+                background:
+                  cropBeforeScan || cropperOpen ? 'rgba(255, 255, 255, 0.92)' : undefined,
+                color: cropBeforeScan || cropperOpen ? '#111827' : undefined,
+              }}
+              aria-pressed={cropBeforeScan}
+              aria-label="Select specific part of image"
             >
-              <div
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: '9999px',
-                  background: 'rgba(255,255,255,0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {cameraError ? <CameraOff size={22} /> : <Camera size={22} />}
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 500 }}>
-                {cameraError || 'Enable live camera preview or upload an image below'}
-              </div>
+              <Crop size={13} />
+              <span>{previewUrl ? 'Select part' : cropBeforeScan ? 'Crop on' : 'Crop'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="osee-glass-pill osee-glass-pill--dark"
+              onClick={() => setShowPromptBar((v) => !v)}
+              style={{ padding: '0 13px', fontSize: 13 }}
+            >
+              <Sparkles size={13} />
+              <span>{prompt ? 'Focus set' : 'Ask'}</span>
+            </button>
+
+            {cameraActive && !previewUrl && (
               <button
                 type="button"
-                className="btn btn-secondary"
-                onClick={() => startCamera()}
-                disabled={cameraStarting}
-              >
-                <Camera size={16} />
-                <span>{cameraStarting ? 'Starting camera...' : 'Open Camera'}</span>
-              </button>
-            </div>
-          )}
-
-          {cameraActive && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 18,
-                left: 0,
-                right: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 16,
-              }}
-            >
-              <button
-                type="button"
+                className="osee-glass-circle"
+                style={{ width: 38, height: 38 }}
                 onClick={switchCamera}
-                className="btn btn-secondary btn-icon"
                 aria-label="Switch camera"
               >
-                <FlipHorizontal size={18} />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCapture}
-                aria-label="Capture photo"
-                style={{
-                  width: 62,
-                  height: 62,
-                  borderRadius: '9999px',
-                  background: '#ffffff',
-                  border: '4px solid rgba(255,255,255,0.38)',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
-                }}
-              />
-
-              <button
-                type="button"
-                onClick={stopCamera}
-                className="btn btn-secondary btn-icon"
-                aria-label="Stop camera"
-              >
-                <X size={18} />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Upload / Drag-and-Drop */}
-      {!previewUrl && (
-        <UploadArea
-          onFileInputChange={handleInputChange}
-          dragHandlers={dragHandlers}
-          isDragging={isDragging}
-          error={uploadError}
-          disabled={analyzing}
-        />
-      )}
-
-      {/* Optional Prompt + Analyze Controls */}
-      {previewUrl && (
-        <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <label htmlFor="scan-prompt-input" style={{ fontSize: 13, fontWeight: 600 }}>
-            Focus question (optional)
-          </label>
-          <input
-            id="scan-prompt-input"
-            type="text"
-            className="input-field"
-            placeholder="e.g. Extract the serial number, estimate calories, or identify this plant"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            disabled={analyzing}
-          />
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end' }}>
-            {analyzing ? (
-              <button type="button" className="btn btn-secondary" onClick={handleCancelAnalysis}>
-                Cancel
-              </button>
-            ) : (
-              <button type="button" className="btn btn-primary" onClick={handleAnalyze}>
-                <Sparkles size={16} />
-                <span>Analyze with Gemini</span>
+                <FlipHorizontal size={16} />
               </button>
             )}
           </div>
         </div>
-      )}
 
-      {analysisError && (
-        <div
-          role="alert"
-          className="card"
-          style={{
-            padding: 16,
-            borderColor: 'rgba(220, 38, 38, 0.35)',
-            background: 'var(--accent-danger-soft)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 10,
-          }}
-        >
-          <AlertCircle size={18} color="var(--accent-danger)" style={{ flexShrink: 0, marginTop: 2 }} />
-          <div style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>{analysisError}</div>
+        {/* Mobile-First Ask Bar */}
+        <AnimatePresence>
+          {showPromptBar && (
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.16, ease: MOTION_EASE }}
+              style={{ position: 'relative', zIndex: 14, padding: '0 16px' }}
+            >
+              <form
+                onSubmit={handleAskSubmit}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '5px 6px',
+                  borderRadius: 9999,
+                  background: 'rgba(22, 24, 30, 0.82)',
+                  backdropFilter: 'blur(22px)',
+                  WebkitBackdropFilter: 'blur(22px)',
+                  border: '1px solid rgba(255, 255, 255, 0.24)',
+                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowPromptBar(false)}
+                  aria-label="Close Ask bar"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 9999,
+                    background: 'rgba(255, 255, 255, 0.12)',
+                    color: '#ffffff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ArrowLeft size={15} />
+                </button>
+
+                <input
+                  type="text"
+                  enterKeyHint="send"
+                  autoFocus
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder={
+                    cameraActive || previewUrl
+                      ? 'Ask about what you are scanning...'
+                      : 'Ask OSee AI anything...'
+                  }
+                  disabled={analyzing}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    color: '#ffffff',
+                    fontSize: 14,
+                    paddingInline: 4,
+                  }}
+                />
+
+                {prompt && (
+                  <button
+                    type="button"
+                    onClick={() => setPrompt('')}
+                    aria-label="Clear prompt"
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 9999,
+                      color: 'rgba(255, 255, 255, 0.7)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={analyzing || !prompt.trim()}
+                  aria-label={cameraActive || previewUrl ? 'Scan with question' : 'Send question'}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 9999,
+                    background: prompt.trim() ? '#ffffff' : 'rgba(255, 255, 255, 0.2)',
+                    color: prompt.trim() ? '#111827' : 'rgba(255, 255, 255, 0.5)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ArrowUp size={16} strokeWidth={2.4} />
+                </button>
+              </form>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Center Reticle Viewfinder */}
+        <div className="osee-reticle-stage">
+          <div className="osee-reticle-corner tl" />
+          <div className="osee-reticle-corner tr" />
+          <div className="osee-reticle-corner bl" />
+          <div className="osee-reticle-corner br" />
+
+          {analyzing && (
+            <div
+              className="osee-glass-pill osee-glass-pill--dark"
+              style={{ padding: '10px 18px', gap: 10, zIndex: 10 }}
+            >
+              <Loader2 size={16} className="spin-icon" />
+              <span>{stageLabel}</span>
+            </div>
+          )}
+
+          {!cameraActive && !previewUrl && !analyzing && (
+            <div
+              style={{
+                padding: 22,
+                textAlign: 'center',
+                color: '#ffffff',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 12,
+                maxWidth: 280,
+              }}
+            >
+              <div
+                style={{
+                  width: 54,
+                  height: 54,
+                  borderRadius: 9999,
+                  background: isDragging ? 'rgba(96, 165, 250, 0.35)' : 'rgba(255, 255, 255, 0.14)',
+                  backdropFilter: 'blur(12px)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                }}
+              >
+                <Camera size={24} />
+              </div>
+              <p style={{ fontSize: 13.5, color: 'rgba(255,255,255,0.86)', lineHeight: 1.45 }}>
+                {cameraError ||
+                  uploadError ||
+                  (isDragging
+                    ? 'Drop photo here to scan with Gemini'
+                    : 'Choose a photo or enable camera to scan')}
+              </p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="osee-glass-pill osee-glass-pill--dark"
+                  onClick={async () => {
+                    const ok = await startCamera(undefined, null, { immediate: true });
+                    if (!ok) {
+                      nativeCameraInputRef.current?.click();
+                    }
+                  }}
+                  disabled={cameraStarting}
+                  style={{ fontSize: 13 }}
+                >
+                  <Camera size={14} />
+                  <span>{cameraStarting ? 'Starting...' : 'Camera'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="osee-glass-pill"
+                  onClick={() => fileInputRef.current?.click()}
+                  style={{ fontSize: 13, background: 'rgba(255, 255, 255, 0.92)', color: '#111827' }}
+                >
+                  <ImageIcon size={14} />
+                  <span>Choose Photo</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {analysisError && !analyzing && (
+            <div
+              role="alert"
+              style={{
+                position: 'absolute',
+                bottom: 12,
+                left: 12,
+                right: 12,
+                padding: '10px 14px',
+                borderRadius: 14,
+                background: 'rgba(220, 38, 38, 0.9)',
+                color: '#ffffff',
+                fontSize: 12.5,
+                textAlign: 'center',
+                backdropFilter: 'blur(12px)',
+              }}
+            >
+              {analysisError}
+            </div>
+          )}
         </div>
-      )}
 
-    </motion.div>
+        {/* Bottom Action Controls */}
+        <div className="osee-camera-bottom" style={{ gap: 14 }}>
+          {/* When photo is captured/chosen: crystal-clear Select Part + Scan Photo pills */}
+          {previewUrl && !analyzing && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="osee-glass-pill osee-glass-pill--dark"
+                onClick={() => setCropperOpen(true)}
+                style={{ fontSize: 13, padding: '0 14px' }}
+              >
+                <Crop size={14} />
+                <span>Select specific part</span>
+              </button>
+              <button
+                type="button"
+                className="osee-glass-pill"
+                onClick={() => runAnalysisOnFile(file)}
+                style={{
+                  fontSize: 13,
+                  padding: '0 15px',
+                  background: '#ffffff',
+                  color: '#111827',
+                  fontWeight: 650,
+                }}
+              >
+                <Sparkles size={14} />
+                <span>Scan full photo</span>
+              </button>
+            </div>
+          )}
+
+          {/* Language Pair Picker when Translate Mode is selected */}
+          {mode === 'translate' && !analyzing && (
+            <div
+              style={{
+                display: 'flex',
+                gap: 6,
+                overflowX: 'auto',
+                maxWidth: '100%',
+                scrollbarWidth: 'none',
+                padding: '2px 4px',
+              }}
+            >
+              {TRANSLATE_PAIRS.map((pair) => {
+                const active = pair.id === translatePairId;
+                return (
+                  <button
+                    key={pair.id}
+                    type="button"
+                    onClick={() => setTranslatePairId(pair.id)}
+                    style={{
+                      whiteSpace: 'nowrap',
+                      padding: '5px 11px',
+                      borderRadius: 9999,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: active ? '#ffffff' : 'rgba(255, 255, 255, 0.18)',
+                      color: active ? '#111827' : '#ffffff',
+                      border: '1px solid rgba(255, 255, 255, 0.25)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {pair.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Mode Menu Popover */}
+          <AnimatePresence>
+            {modeMenuOpen && (
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.96 }}
+                transition={{ duration: 0.16, ease: MOTION_EASE }}
+                style={{
+                  width: '100%',
+                  maxWidth: 300,
+                  maxHeight: '46dvh',
+                  overflowY: 'auto',
+                  scrollbarWidth: 'none',
+                  padding: 8,
+                  borderRadius: 22,
+                  background: 'rgba(28, 28, 34, 0.86)',
+                  backdropFilter: 'blur(24px)',
+                  WebkitBackdropFilter: 'blur(24px)',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                {OSEE_MODES.map((item) => {
+                  const Icon = item.icon;
+                  const active = item.id === mode;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setMode(item.id);
+                        setModeMenuOpen(false);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '8px 12px',
+                        borderRadius: 14,
+                        background: active ? 'rgba(255, 255, 255, 0.18)' : 'transparent',
+                        color: '#ffffff',
+                        fontSize: 13.5,
+                        fontWeight: active ? 600 : 500,
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span className="osee-mode-thumb" style={{ background: item.badgeBg }}>
+                        <Icon size={13} />
+                      </span>
+                      <span style={{ flex: 1 }}>{item.label}</span>
+                      {active && (
+                        <span
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: 9999,
+                            background: '#4ade80',
+                          }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <button
+            type="button"
+            className="osee-mode-pill"
+            onClick={() => setModeMenuOpen((v) => !v)}
+            aria-expanded={modeMenuOpen}
+          >
+            <span className="osee-mode-thumb" style={{ background: activeMode.badgeBg }}>
+              <ActiveModeIcon size={13} />
+            </span>
+            <span>
+              {mode === 'translate' ? `Translate (${activeTranslatePair.label})` : activeMode.label}
+            </span>
+            <ChevronRight size={15} style={{ opacity: 0.85 }} />
+          </button>
+
+          <div className="osee-shutter-row">
+            <button
+              type="button"
+              className="osee-glass-circle"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={analyzing}
+              aria-label="Upload photo from gallery"
+            >
+              <ImageIcon size={20} />
+            </button>
+
+            <button
+              type="button"
+              className="osee-shutter-ring"
+              onClick={handleShutterPress}
+              disabled={analyzing}
+              aria-label={
+                previewUrl ? 'Analyze selected image' : cameraActive ? 'Capture photo' : 'Open camera'
+              }
+            >
+              <span className="osee-shutter-inner">
+                {analyzing ? (
+                  <Loader2 size={24} className="spin-icon" />
+                ) : previewUrl ? (
+                  <Sparkles size={24} />
+                ) : null}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="osee-glass-circle"
+              onClick={() => {
+                setModeMenuOpen(false);
+                setToolsOverlayOpen(true);
+              }}
+              disabled={analyzing}
+              aria-label="More OSee scan modes"
+            >
+              <LayoutGrid size={20} />
+            </button>
+          </div>
+        </div>
+
+        {/* Exact ColorOS 4-Dots Frosted Overlay */}
+        <AnimatePresence>
+          {toolsOverlayOpen && (
+            <motion.div
+              className="osee-tools-overlay"
+              initial={prefersReducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+              transition={{ duration: 0.18, ease: MOTION_EASE }}
+            >
+              <motion.button
+                type="button"
+                className="osee-tools-hero-card"
+                initial={prefersReducedMotion ? false : { y: 18, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.2, ease: MOTION_EASE }}
+                onClick={() => handleSelectToolMode('ocr')}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 18.5, fontWeight: 650, letterSpacing: '-0.015em' }}>
+                    Scan documents
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12.5,
+                      color: 'rgba(255, 255, 255, 0.72)',
+                      marginTop: 4,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Snap HD scans and extract text cleanly...
+                  </div>
+                </div>
+                <ScanDocumentBadgeIcon />
+              </motion.button>
+
+              <motion.div
+                className="osee-tools-grid-3"
+                initial={prefersReducedMotion ? false : { y: 22, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.24, ease: MOTION_EASE }}
+              >
+                <button
+                  type="button"
+                  className="osee-tools-tile"
+                  onClick={() => handleSelectToolMode('vision')}
+                >
+                  <Box size={24} strokeWidth={1.9} />
+                  <span>
+                    Recognise
+                    <br />
+                    objects
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="osee-tools-tile"
+                  onClick={() => handleSelectToolMode('translate')}
+                >
+                  <Languages size={24} strokeWidth={1.9} />
+                  <span>Translate</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="osee-tools-tile"
+                  onClick={() => handleSelectToolMode('code')}
+                >
+                  <QrCode size={24} strokeWidth={1.9} />
+                  <span>Scan code</span>
+                </button>
+              </motion.div>
+
+              <div className="osee-tools-footer">
+                <button
+                  type="button"
+                  className="osee-tools-gear-btn"
+                  onClick={() => {
+                    setToolsOverlayOpen(false);
+                    navigate('/profile');
+                  }}
+                  aria-label="Open Profile & Settings"
+                >
+                  <Settings size={22} />
+                </button>
+
+                <button
+                  type="button"
+                  className="osee-tools-close-btn"
+                  onClick={() => setToolsOverlayOpen(false)}
+                  aria-label="Close scan modes"
+                >
+                  <X size={24} strokeWidth={2.2} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Interactive Image Region Selector */}
+        <AnimatePresence>
+          {cropperOpen && previewUrl && (
+            <ImageRegionSelector
+              imageSrc={previewUrl}
+              busy={analyzing}
+              stageLabel={stageLabel}
+              onCancel={() => setCropperOpen(false)}
+              onConfirmCrop={async (croppedFile) => {
+                setCropperOpen(false);
+                await selectFile(croppedFile);
+                await runAnalysisOnFile(croppedFile);
+              }}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Live Bluish-Purple Device Boundary Glow While Analyzing */}
+        <GeminiEdgeGlow active={analyzing} />
+      </div>
+    </div>
   );
 }

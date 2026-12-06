@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useAuth } from '../context/authContextValue.js';
 import { chatService } from '../services/chatService.js';
 
 export function useChat({ initialConversationId = null, initialScanId = null } = {}) {
-  const { isAuthenticated } = useAuth();
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(initialConversationId);
   const [attachedScanId, setAttachedScanId] = useState(initialScanId);
@@ -18,36 +16,32 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
   const [error, setError] = useState(null);
 
   const loadConversations = useCallback(async () => {
-    if (!isAuthenticated) return;
     setLoadingHistory(true);
     try {
       const res = await chatService.listConversations();
       setConversations(res.conversations || []);
-    } catch (err) {
-      setError(err.message || 'Unable to load conversation history.');
+    } catch {
+      setConversations([]);
     } finally {
       setLoadingHistory(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
-  const loadConversationMessages = useCallback(
-    async (conversationId) => {
-      if (!isAuthenticated || !conversationId) return;
-      setLoadingHistory(true);
-      setError(null);
-      try {
-        const res = await chatService.getConversationMessages(conversationId);
-        setActiveConversationId(conversationId);
-        setAttachedScanId(res.conversation?.scan_id || null);
-        setMessages(res.messages || []);
-      } catch (err) {
-        setError(err.message || 'Unable to load messages.');
-      } finally {
-        setLoadingHistory(false);
-      }
-    },
-    [isAuthenticated]
-  );
+  const loadConversationMessages = useCallback(async (conversationId) => {
+    if (!conversationId) return;
+    setLoadingHistory(true);
+    setError(null);
+    try {
+      const res = await chatService.getConversationMessages(conversationId);
+      setActiveConversationId(conversationId);
+      setAttachedScanId(res.conversation?.scan_id || null);
+      setMessages(res.messages || []);
+    } catch (err) {
+      setError(err.message || 'Unable to load messages.');
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -73,15 +67,16 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
   }, []);
 
   const sendMessage = useCallback(
-    async (text) => {
-      const trimmed = text.trim();
-      if (!trimmed || sending) return null;
+    async (text, imageFile = null, imagePreviewUrl = null) => {
+      const trimmed = (text || '').trim();
+      if ((!trimmed && !imageFile) || sending) return null;
 
       setError(null);
       const optimisticUser = {
         id: `temp-${Date.now()}`,
         role: 'user',
-        content: trimmed,
+        content: trimmed || 'Describe and explain what is in this attached photo.',
+        imageUrl: imagePreviewUrl || null,
         created_at: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, optimisticUser]);
@@ -92,6 +87,7 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
           conversationId: activeConversationId,
           scanId: attachedScanId,
           message: trimmed,
+          imageFile,
         });
 
         setActiveConversationId(res.conversationId);

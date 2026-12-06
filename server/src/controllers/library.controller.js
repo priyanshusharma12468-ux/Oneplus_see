@@ -1,22 +1,42 @@
-import { createSignedScanUrl } from '../services/storage.service.js';
-import { dbService } from '../services/supabaseDb.service.js';
+// DB-bypass mode: stores saved bookmarks in memory.
+import crypto from 'node:crypto';
+import { memoryStore } from '../services/memoryStore.service.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 
 export const libraryController = {
   async saveItem(req, res, next) {
     try {
+      const userId = req.user?.id || 'guest';
       const { scanId, scanResultId, notes, tags } = req.body;
-      // Verify scan ownership before saving
-      await dbService.getScanById(req.user.id, scanId);
+      const scan = memoryStore.scans.get(scanId);
 
-      const saved = await dbService.saveItem({
-        userId: req.user.id,
-        scanId,
-        scanResultId,
-        notes,
-        tags,
-      });
+      const saved = {
+        id: crypto.randomUUID(),
+        user_id: userId,
+        scan_id: scanId,
+        scan_result_id: scanResultId || null,
+        notes: notes || null,
+        tags: tags || [],
+        created_at: new Date().toISOString(),
+        imageUrl: scan?.imageData || null,
+        scans: scan
+          ? {
+              scan_results: [
+                {
+                  category: scan.result?.category,
+                  title: scan.result?.title,
+                  summary: scan.result?.summary,
+                  details: scan.result?.details,
+                  agents_used: scan.result?.agentsUsed,
+                  suggested_questions: scan.result?.suggestedQuestions,
+                  sources: scan.result?.sources,
+                },
+              ],
+            }
+          : null,
+      };
 
+      memoryStore.savedItems.set(saved.id, saved);
       return sendSuccess(res, { savedItem: saved }, 201);
     } catch (err) {
       return next(err);
@@ -25,25 +45,11 @@ export const libraryController = {
 
   async listSaved(req, res, next) {
     try {
-      const rows = await dbService.listSavedItems(req.user.id);
-      const items = await Promise.all(
-        rows.map(async (item) => {
-          let imageUrl = null;
-          if (item.scans?.storage_path) {
-            try {
-              imageUrl = await createSignedScanUrl(req.user.id, item.scans.storage_path);
-            } catch {
-              imageUrl = null;
-            }
-          }
-          return {
-            ...item,
-            imageUrl,
-          };
-        })
-      );
-
-      return sendSuccess(res, { savedItems: items });
+      const userId = req.user?.id || 'guest';
+      const savedItems = [...memoryStore.savedItems.values()]
+        .filter((item) => item.user_id === userId)
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      return sendSuccess(res, { savedItems });
     } catch (err) {
       return next(err);
     }
@@ -51,7 +57,7 @@ export const libraryController = {
 
   async deleteSaved(req, res, next) {
     try {
-      await dbService.deleteSavedItem(req.user.id, req.params.id);
+      memoryStore.savedItems.delete(req.params.id);
       return sendSuccess(res, { deletedId: req.params.id });
     } catch (err) {
       return next(err);

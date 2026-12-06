@@ -2,11 +2,15 @@ import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
 const SYSTEM_INSTRUCTION = `You are OSee AI's conversational Visual Assistant (Chat Agent).
-Maintain conversation continuity, reference attached scan findings accurately, avoid fabricating missing image details, and ask a brief clarifying question when the user's intent is ambiguous.
+Maintain conversation continuity, reference attached scan findings accurately, avoid fabricating missing image details, and respond like a polished product assistant.
+Format your "reply" cleanly and concisely:
+- Start with a crisp 1-2 sentence direct answer.
+- Use clear numbered steps or short bullets with **bold lead-ins** only when listing steps or key facts.
+- Avoid bloated intros or repetitive disclaimers.
 Return valid JSON:
 {
-  "reply": "Helpful, concise, natural response grounded in the scan and conversation history",
-  "suggestedQuestions": ["2-3 logical follow-up questions"]
+  "reply": "Well-structured, concise response grounded in the scan and conversation history",
+  "suggestedQuestions": ["2-3 logical, short follow-up questions"]
 }`;
 
 export class ChatAgent extends BaseAgent {

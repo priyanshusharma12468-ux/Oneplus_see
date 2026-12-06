@@ -1,26 +1,34 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { History, Image as ImageIcon, Plus, Send, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  History,
+  Image as ImageIcon,
+  ImagePlus,
+  Plus,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet.jsx';
 import { ChatMessage } from '../components/ChatMessage.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { TypingIndicator } from '../components/TypingIndicator.jsx';
-import { useAuth } from '../context/authContextValue.js';
 import { useChat } from '../hooks/useChat.js';
-import { useNotifications } from '../hooks/useNotifications.js';
+import { useImageUpload } from '../hooks/useImageUpload.js';
 import { scanService } from '../services/scanService.js';
 import { pageVariants } from '../utils/motion.js';
 
 export default function ChatPage() {
+  const navigate = useNavigate();
   const { conversationId } = useParams();
   const [searchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
-  const { isAuthenticated } = useAuth();
-  const { notify } = useNotifications();
 
   const initialScanId = searchParams.get('scanId');
   const initialQuestion = searchParams.get('q') || '';
+  const autoSend = searchParams.get('auto') === '1';
 
   const {
     conversations,
@@ -38,19 +46,37 @@ export default function ChatPage() {
     initialScanId,
   });
 
-  const [draft, setDraft] = useState(initialQuestion);
+  const [draft, setDraft] = useState(autoSend ? '' : initialQuestion);
   const [fetchedScan, setFetchedScan] = useState(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const autoSentRef = useRef(false);
 
-  const attachedScan = attachedScanId && isAuthenticated ? fetchedScan : null;
+  const {
+    file: attachedFile,
+    previewUrl: attachedPreviewUrl,
+    error: attachError,
+    clearImage: clearAttachedImage,
+    handleInputChange: handleAttachInputChange,
+    dragHandlers,
+  } = useImageUpload();
+
+  const attachedScan = attachedScanId ? fetchedScan : null;
+
+  useEffect(() => {
+    if (autoSend && initialQuestion && !autoSentRef.current) {
+      autoSentRef.current = true;
+      sendMessage(initialQuestion);
+    }
+  }, [autoSend, initialQuestion, sendMessage]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }, [messages, sending, prefersReducedMotion]);
 
   useEffect(() => {
-    if (!attachedScanId || !isAuthenticated) return undefined;
+    if (!attachedScanId) return undefined;
     let active = true;
     scanService
       .getScan(attachedScanId)
@@ -63,22 +89,17 @@ export default function ChatPage() {
     return () => {
       active = false;
     };
-  }, [attachedScanId, isAuthenticated]);
+  }, [attachedScanId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!draft.trim()) return;
-    if (!isAuthenticated) {
-      notify({
-        title: 'Sign in required',
-        message: 'Connect your Supabase account to chat with the AI assistant.',
-        type: 'warning',
-      });
-      return;
-    }
+    if ((!draft.trim() && !attachedFile) || sending) return;
     const text = draft;
+    const photoFile = attachedFile;
+    const photoUrl = attachedPreviewUrl;
     setDraft('');
-    await sendMessage(text);
+    clearAttachedImage();
+    await sendMessage(text, photoFile, photoUrl);
   };
 
   const renderHistoryList = (onPicked) => (
@@ -123,26 +144,34 @@ export default function ChatPage() {
 
   return (
     <motion.div
-      className="page-stack"
-      style={{ maxWidth: 1060 }}
+      style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}
       variants={prefersReducedMotion ? undefined : pageVariants}
       initial={prefersReducedMotion ? false : 'initial'}
       animate="animate"
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div>
-          <h1 className="page-title">AI Assistant</h1>
-          <p className="page-subtitle">Ask visual questions or follow up on any scan.</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            style={{ width: 34, height: 34, minHeight: 34 }}
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            aria-label="Go back"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em' }}>Ask OSee</h1>
         </div>
 
         <button
           type="button"
           className="btn btn-secondary"
+          style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5, borderRadius: 9999 }}
           onClick={() => setHistorySheetOpen(true)}
         >
-          <History size={16} />
-          <span>History</span>
+          <History size={14} />
+          <span>Chats</span>
         </button>
       </div>
 
@@ -156,33 +185,48 @@ export default function ChatPage() {
         </aside>
 
         {/* Active Chat Panel */}
-        <section className="card chat-panel" aria-label="Chat thread">
+        <section
+          className="card chat-panel"
+          style={{ borderRadius: 22 }}
+          aria-label="Chat thread"
+          {...dragHandlers}
+        >
           {attachedScan && (
-            <div
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/results/${attachedScan.scanId || attachedScan.id}`, {
+                  state: { scan: attachedScan },
+                })
+              }
               style={{
                 padding: '10px 14px',
                 borderBottom: '1px solid var(--border-subtle)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 12,
+                gap: 10,
                 background: 'var(--bg-subtle)',
+                textAlign: 'left',
               }}
             >
               {attachedScan.imageUrl ? (
                 <img
                   src={attachedScan.imageUrl}
                   alt={attachedScan.title}
-                  style={{ width: 42, height: 42, borderRadius: 8, objectFit: 'cover' }}
+                  style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
                 />
               ) : (
-                <ImageIcon size={20} color="var(--text-tertiary)" />
+                <ImageIcon size={18} color="var(--text-tertiary)" />
               )}
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Attached scan context</div>
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 500 }}>
+                  Scan context
+                </div>
                 <div
                   style={{
                     fontSize: 13.5,
-                    fontWeight: 600,
+                    fontWeight: 650,
+                    color: 'var(--text-primary)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
@@ -191,19 +235,25 @@ export default function ChatPage() {
                   {attachedScan.title}
                 </div>
               </div>
-            </div>
+              <span
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  color: 'var(--accent-lens)',
+                  flexShrink: 0,
+                }}
+              >
+                View
+              </span>
+            </button>
           )}
 
           <div className="chat-messages">
             {messages.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
-                title="Start a visual conversation"
-                description={
-                  isAuthenticated
-                    ? 'Ask about an attached scan or pick a suggested question below.'
-                    : 'Sign in with Supabase to chat with OSee AI’s multi-turn Chat Agent.'
-                }
+                title="Ask anything about your scan"
+                description="Tap a suggested prompt below or type your own question."
               />
             ) : (
               messages.map((msg) => <ChatMessage key={msg.id} message={msg} />)
@@ -228,24 +278,17 @@ export default function ChatPage() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Suggested Prompts */}
+          {/* Suggested Prompts — Hidden Scrollbar Horizontal Strip */}
           {suggestedQuestions.length > 0 && (
-            <div
-              style={{
-                padding: '8px 14px',
-                display: 'flex',
-                gap: 8,
-                overflowX: 'auto',
-                borderTop: '1px solid var(--border-subtle)',
-              }}
-            >
+            <div className="osee-prompt-strip">
               {suggestedQuestions.map((q) => (
                 <button
                   key={q}
                   type="button"
-                  className="pill-badge"
-                  style={{ whiteSpace: 'nowrap', cursor: 'pointer', minHeight: 32 }}
-                  onClick={() => setDraft(q)}
+                  className="osee-prompt-chip"
+                  onClick={() => {
+                    if (!sending) sendMessage(q);
+                  }}
                 >
                   {q}
                 </button>
@@ -253,7 +296,69 @@ export default function ChatPage() {
             </div>
           )}
 
+          {/* Attached Photo Preview Chip */}
+          {(attachedPreviewUrl || attachError) && (
+            <div
+              style={{
+                padding: '8px 12px',
+                borderTop: '1px solid var(--border-subtle)',
+                background: 'var(--bg-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              {attachedPreviewUrl ? (
+                <>
+                  <img
+                    src={attachedPreviewUrl}
+                    alt="Attached preview"
+                    style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Photo attached
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>
+                      Ask a question or tap send
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearAttachedImage}
+                    className="btn btn-ghost btn-icon"
+                    style={{ width: 30, height: 30, minHeight: 30 }}
+                    aria-label="Remove attached photo"
+                  >
+                    <X size={15} />
+                  </button>
+                </>
+              ) : (
+                <div style={{ fontSize: 12.5, color: 'var(--accent-danger)' }}>{attachError}</div>
+              )}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="chat-composer">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+              onChange={handleAttachInputChange}
+              style={{ display: 'none' }}
+              aria-label="Attach photo to chat"
+            />
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={sending}
+              aria-label="Attach photo"
+              title="Attach photo"
+              style={{ width: 40, height: 40, minHeight: 40, borderRadius: 9999, flexShrink: 0 }}
+            >
+              <ImagePlus size={18} />
+            </button>
             <label htmlFor="chat-message-input" className="sr-only">
               Message OSee AI
             </label>
@@ -261,7 +366,8 @@ export default function ChatPage() {
               id="chat-message-input"
               type="text"
               className="input-field"
-              placeholder="Ask a follow-up question..."
+              style={{ borderRadius: 9999, paddingInline: 16, minHeight: 42 }}
+              placeholder={attachedFile ? 'Ask about this photo...' : 'Ask a follow-up...'}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               disabled={sending}
@@ -269,11 +375,11 @@ export default function ChatPage() {
             <button
               type="submit"
               className="btn btn-primary btn-icon"
-              disabled={sending || !draft.trim()}
+              disabled={sending || (!draft.trim() && !attachedFile)}
               aria-label="Send message"
-              style={{ width: 44, height: 44, minHeight: 44, flexShrink: 0 }}
+              style={{ width: 42, height: 42, minHeight: 42, borderRadius: 9999, flexShrink: 0 }}
             >
-              <Send size={17} />
+              <Send size={16} />
             </button>
           </form>
         </section>

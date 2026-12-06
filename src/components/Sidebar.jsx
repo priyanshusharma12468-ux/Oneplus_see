@@ -11,11 +11,11 @@ import { NavLink } from 'react-router-dom';
 import { OseeLogo } from './OseeLogo.jsx';
 
 const SIDEBAR_ITEMS = [
-  { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/scan', label: 'Scanner', icon: ScanLine },
+  { to: '/scan', label: 'OSee Scanner', icon: ScanLine },
+  { to: '/home', label: 'Overview', icon: Home },
   { to: '/chat', label: 'AI Chat', icon: MessageSquare },
   { to: '/library', label: 'Library', icon: FolderOpen },
-  { to: '/profile', label: 'Profile & Settings', icon: User },
+  { to: '/profile', label: 'Settings', icon: User },
 ];
 
 export function Sidebar({ collapsed, onToggleCollapse }) {

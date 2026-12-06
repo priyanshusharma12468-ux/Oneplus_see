@@ -22,6 +22,15 @@ function safeParseJson(rawText) {
   try {
     return JSON.parse(unwrapped);
   } catch {
+    const start = unwrapped.indexOf('{');
+    const end = unwrapped.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(unwrapped.slice(start, end + 1));
+      } catch {
+        return null;
+      }
+    }
     return null;
   }
 }
@@ -50,8 +59,31 @@ function isTemporaryUnavailableError(error) {
     error?.status === 503 ||
     error?.statusCode === 503 ||
     error?.code === 503 ||
-    /503|UNAVAILABLE|high demand/i.test(error?.message || '')
+    error?.status === 429 ||
+    error?.statusCode === 429 ||
+    error?.status === 404 ||
+    error?.statusCode === 404 ||
+    error?.code === 'MODEL_TIMEOUT' ||
+    /503|429|UNAVAILABLE|high demand|RESOURCE_EXHAUSTED|NOT_FOUND/i.test(error?.message || '')
   );
+}
+
+async function generateWithTimeout(client, params, timeoutMs = 14000) {
+  let timer;
+  try {
+    return await Promise.race([
+      client.models.generateContent(params),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const err = new Error('Gemini model call timed out.');
+          err.code = 'MODEL_TIMEOUT';
+          reject(err);
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export class GeminiAIProvider {
@@ -121,7 +153,7 @@ export class GeminiAIProvider {
     let responseModel = model;
     let response;
     try {
-      response = await this.client.models.generateContent({
+      response = await generateWithTimeout(this.client, {
         model: responseModel,
         contents,
         config: generationConfig,
@@ -137,7 +169,7 @@ export class GeminiAIProvider {
 
       responseModel = config.GEMINI_MODEL_FALLBACK;
       try {
-        response = await this.client.models.generateContent({
+        response = await generateWithTimeout(this.client, {
           model: responseModel,
           contents,
           config: generationConfig,

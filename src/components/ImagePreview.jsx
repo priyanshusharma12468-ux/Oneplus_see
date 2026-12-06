@@ -29,15 +29,6 @@ export function ImagePreview({
       <div className="scanner-corner bl" />
       <div className="scanner-corner br" />
 
-      {scanning && !prefersReducedMotion && (
-        <motion.div
-          className="scanner-laser-line"
-          initial={{ top: '12%' }}
-          animate={{ top: ['12%', '86%', '12%'] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      )}
-
       {(onRetake || onRemove) && !scanning && (
         <div
           style={{

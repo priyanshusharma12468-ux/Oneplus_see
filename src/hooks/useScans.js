@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useAuth } from '../context/authContextValue.js';
 import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
 
 export function useScans({ autoFetch = true } = {}) {
-  const { isAuthenticated, guestPreview } = useAuth();
   const [scans, setScans] = useState([]);
   const [savedItems, setSavedItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -14,13 +12,6 @@ export function useScans({ autoFetch = true } = {}) {
 
   const fetchScans = useCallback(
     async ({ search = '', category = '' } = {}) => {
-      if (!isAuthenticated) {
-        setScans(guestPreview && showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
-        setSavedItems([]);
-        setLoading(false);
-        return;
-      }
-
       setLoading(true);
       setError(null);
       try {
@@ -28,15 +19,25 @@ export function useScans({ autoFetch = true } = {}) {
           scanService.listScans({ search, category }),
           libraryService.listSaved().catch(() => ({ savedItems: [] })),
         ]);
-        setScans(scansRes.scans || []);
+        const rawScans = scansRes.scans || [];
+        const seenIds = new Set();
+        const liveScans = rawScans.filter((item) => {
+          const key = item.id || item.scanId;
+          if (!key || seenIds.has(key)) return false;
+          seenIds.add(key);
+          return true;
+        });
+        setScans(liveScans.length > 0 ? liveScans : showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
         setSavedItems(savedRes.savedItems || []);
       } catch (err) {
-        setError(err.message || 'Unable to load scan history.');
+        // Fallback smoothly to sample UI previews if backend isn't reachable yet
+        setScans(showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
+        setError(err.message || null);
       } finally {
         setLoading(false);
       }
     },
-    [isAuthenticated, guestPreview, showSamples]
+    [showSamples]
   );
 
   useEffect(() => {

@@ -35,13 +35,13 @@ export function validateImageFile(file) {
  * Compresses/resizes large JPEG/PNG/WebP images client-side before upload
  * so mobile connections stay fast while preserving detail for vision agents.
  */
-export async function optimizeImageForUpload(file, { maxDimension = 1600, quality = 0.86 } = {}) {
+export async function optimizeImageForUpload(file, { maxDimension = 1200, quality = 0.84 } = {}) {
   const mime = (file.type || '').toLowerCase();
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
     return file;
   }
-  // Skip small files (< 750 KB)
-  if (file.size <= 750 * 1024) {
+  // Skip small files (< 250 KB)
+  if (file.size <= 250 * 1024) {
     return file;
   }
 

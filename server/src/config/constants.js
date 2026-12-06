@@ -22,6 +22,12 @@ export const SCAN_CATEGORIES = [
   'landmark',
   'plant',
   'animal',
+  'medicine',
+  'electronics',
+  'book',
+  'fashion',
+  'vehicle',
+  'code',
   'general',
 ];
 
@@ -46,6 +52,7 @@ export const EXECUTION_STAGES = {
 export const MODEL_PRICING_PER_MILLION = {
   'gemini-2.5-flash': { input: 0.15, output: 0.6 },
   'gemini-2.5-pro': { input: 1.25, output: 10.0 },
+  'gemini-3.5-flash': { input: 0.15, output: 0.6 },
+  'gemini-3.5-flash-lite': { input: 0.075, output: 0.3 },
   'gemini-3.8-flash': { input: 0.15, output: 0.6 },
-  'gemini-3.5-flash': { input: 0.075, output: 0.3 },
 };

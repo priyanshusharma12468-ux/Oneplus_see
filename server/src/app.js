@@ -8,6 +8,22 @@ import { requestLoggerMiddleware } from './middleware/requestLogger.middleware.j
 import apiRoutes from './routes/index.js';
 import { ApiError } from './utils/apiError.js';
 
+const LAN_DEV_ORIGIN_RE =
+  /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.local)(:\d+)?$/i;
+
+function isAllowedVercelOrigin(origin) {
+  if (process.env.VERCEL !== '1') return false;
+  if (origin === 'https://osee-ai-jade.vercel.app') return true;
+  if (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`) return true;
+  if (
+    process.env.VERCEL_PROJECT_PRODUCTION_URL &&
+    origin === `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function createApp() {
   const app = express();
 
@@ -19,6 +35,12 @@ export function createApp() {
       origin(origin, callback) {
         if (!origin) return callback(null, true);
         if (config.corsOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        if (config.NODE_ENV === 'development' && LAN_DEV_ORIGIN_RE.test(origin)) {
+          return callback(null, true);
+        }
+        if (isAllowedVercelOrigin(origin)) {
           return callback(null, true);
         }
         return callback(new ApiError(403, 'CORS_FORBIDDEN', `Origin ${origin} is not allowed by CORS.`));

@@ -48,7 +48,14 @@ export class BaseAgent {
               err?.code === 'AI_PROVIDER_NOT_CONFIGURED' ||
               err?.code === 'AI_PROVIDER_UNAVAILABLE' ||
               err?.code === 'TIMEOUT_ERROR' ||
+              err?.code === 'MODEL_TIMEOUT' ||
+              err?.status === 400 ||
+              err?.status === 404 ||
+              err?.status === 429 ||
+              err?.status === 503 ||
               err?.statusCode === 400 ||
+              err?.statusCode === 404 ||
+              err?.statusCode === 429 ||
               err?.statusCode === 503
             ) {
               return false;

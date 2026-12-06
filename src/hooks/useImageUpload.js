@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 
-export function useImageUpload() {
+export function useImageUpload({ onFileReady } = {}) {
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [error, setError] = useState(null);
@@ -30,7 +30,7 @@ export function useImageUpload() {
       const validation = validateImageFile(candidateFile);
       if (!validation.valid) {
         setError(validation.error);
-        return false;
+        return null;
       }
 
       const optimized = await optimizeImageForUpload(candidateFile);
@@ -40,7 +40,7 @@ export function useImageUpload() {
       const nextUrl = URL.createObjectURL(optimized);
       setFile(optimized);
       setPreviewUrl(nextUrl);
-      return true;
+      return optimized;
     },
     [previewUrl]
   );
@@ -48,12 +48,15 @@ export function useImageUpload() {
   const handleInputChange = useCallback(
     async (event) => {
       const selected = event.target.files?.[0];
-      if (selected) {
-        await selectFile(selected);
-      }
       event.target.value = '';
+      if (!selected) return null;
+      const optimized = await selectFile(selected);
+      if (optimized && onFileReady) {
+        onFileReady(optimized);
+      }
+      return optimized;
     },
-    [selectFile]
+    [selectFile, onFileReady]
   );
 
   const dragHandlers = {
@@ -73,7 +76,10 @@ export function useImageUpload() {
       setIsDragging(false);
       const dropped = e.dataTransfer?.files?.[0];
       if (dropped) {
-        await selectFile(dropped);
+        const optimized = await selectFile(dropped);
+        if (optimized && onFileReady) {
+          onFileReady(optimized);
+        }
       }
     },
   };

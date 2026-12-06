@@ -1,18 +1,111 @@
-import { apiFetch } from './apiClient.js';
+import { ApiClientError, apiFetch, getApiBaseUrl } from './apiClient.js';
+
+function parseSseChunk(rawEvent) {
+  let eventName = 'message';
+  const dataLines = [];
+  for (const line of rawEvent.split(/\r?\n/)) {
+    if (line.startsWith('event:')) {
+      eventName = line.slice(6).trim();
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice(5).trim());
+    }
+  }
+  if (!dataLines.length) return null;
+  try {
+    return { event: eventName, data: JSON.parse(dataLines.join('\n')) };
+  } catch {
+    return null;
+  }
+}
 
 export const scanService = {
   async analyzeImage({ file, prompt = '', mode = 'auto', onStage, signal }) {
-    void onStage;
     const formData = new FormData();
     formData.append('image', file);
     formData.append('prompt', prompt);
     formData.append('mode', mode);
 
-    return apiFetch('/api/scan', {
-      method: 'POST',
-      body: formData,
-      signal,
-    });
+    if (typeof onStage !== 'function') {
+      return apiFetch('/api/scan', {
+        method: 'POST',
+        body: formData,
+        signal,
+      });
+    }
+
+    let response;
+    try {
+      response = await fetch(`${getApiBaseUrl()}/api/scan?stream=true`, {
+        method: 'POST',
+        headers: { Accept: 'text/event-stream' },
+        body: formData,
+        signal,
+      });
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        throw new ApiClientError('Analysis was cancelled.', { status: 0, code: 'ABORTED' });
+      }
+      throw new ApiClientError(
+        'Unable to reach the OSee AI backend server. Verify the server is running.',
+        { status: 0, code: 'NETWORK_UNAVAILABLE' }
+      );
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!response.ok || !contentType.includes('text/event-stream') || !response.body) {
+      const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
+      if (!response.ok) {
+        throw new ApiClientError(
+          data?.error?.message || `Scan failed with status ${response.status}.`,
+          {
+            status: response.status,
+            code: data?.error?.code || 'SCAN_FAILED',
+            details: data?.error?.details || null,
+          }
+        );
+      }
+      return data;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalResult = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const chunks = buffer.split(/\r?\n\r?\n/);
+      buffer = chunks.pop() || '';
+
+      for (const chunk of chunks) {
+        const parsed = parseSseChunk(chunk);
+        if (!parsed) continue;
+        if (parsed.event === 'stage') {
+          onStage(parsed.data);
+        } else if (parsed.event === 'complete') {
+          finalResult = parsed.data;
+        } else if (parsed.event === 'error') {
+          throw new ApiClientError(
+            parsed.data?.error?.message || 'Image analysis failed.',
+            {
+              status: 500,
+              code: parsed.data?.error?.code || 'SCAN_FAILED',
+            }
+          );
+        }
+      }
+    }
+
+    if (!finalResult) {
+      throw new ApiClientError('Analysis ended before returning results.', {
+        status: 502,
+        code: 'INCOMPLETE_STREAM',
+      });
+    }
+
+    return finalResult;
   },
 
   async listScans({ search = '', category = '' } = {}) {
@@ -39,5 +132,12 @@ export const scanService = {
     if (scanId) params.set('scanId', scanId);
     const query = params.toString() ? `?${params.toString()}` : '';
     return apiFetch(`/api/agents/status${query}`);
+  },
+
+  async translateText({ text, sourceLanguage = 'auto', targetLanguage = 'Hindi' }) {
+    return apiFetch('/api/translate', {
+      method: 'POST',
+      body: JSON.stringify({ text, sourceLanguage, targetLanguage }),
+    });
   },
 };

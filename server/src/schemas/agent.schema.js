@@ -49,4 +49,42 @@ export const structuredAnalysisSchema = z.object({
       origin: z.enum(['retrieved', 'model']).default('retrieved'),
     })
   ),
+  nutritionProfile: z
+    .object({
+      caloriesValue: z.string().optional(),
+      caloriesUnit: z.string().optional(),
+      ingredients: z.array(z.string()).optional(),
+      levels: z
+        .array(
+          z.object({
+            name: z.string(),
+            level: z.enum(['None', 'Low', 'Moderate', 'High']),
+            segments: z.number().int().min(0).max(5),
+            iconKey: z.string().optional(),
+            estimate: z.string().optional(),
+          })
+        )
+        .optional(),
+      highlights: z
+        .array(
+          z.object({
+            badge: z.string(),
+            title: z.string(),
+            description: z.string(),
+          })
+        )
+        .optional(),
+      healthTips: z.array(z.string()).optional(),
+    })
+    .nullable()
+    .optional(),
+  safetyPrecautions: z
+    .array(
+      z.object({
+        title: z.string(),
+        description: z.string(),
+      })
+    )
+    .optional(),
+  practicalTips: z.array(z.string()).optional(),
 });

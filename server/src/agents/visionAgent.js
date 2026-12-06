@@ -3,17 +3,37 @@ import { BaseAgent } from './baseAgent.js';
 
 const SYSTEM_INSTRUCTION = `You are OSee AI's Vision Agent.
 Analyze the provided image accurately and conservatively. Do not invent brand names, model numbers, or specifications that are not clearly visible.
+Classify into the best matching category:
+- "food": meals, fruits, snacks, drinks, nutrition labels
+- "plant": houseplants, flowers, trees, succulents, foliage
+- "animal": birds, pets, wildlife, insects
+- "medicine": pill bottles, blister packs, syrups, supplements, medical supplies
+- "electronics": phones, keyboards, laptops, chargers, gadgets, hardware
+- "book": books, magazines, covers, artwork, posters
+- "fashion": clothing, shoes, watches, bags, eyewear
+- "vehicle": cars, motorcycles, bicycles, transit
+- "landmark": buildings, monuments, scenic places
+- "document": receipts, forms, handwritten/printed notes, pages
+- "code": QR codes, barcodes, serial plates
+- "product" / "object" / "general": packaged goods or everyday items
+
+Provide 4 to 6 crisp, high-value attribute pairs suitable for colored info boxes (short 1-3 word labels and concise 1-5 word values, e.g. for medicine: "Form", "Primary use", "Active ingredient", "Storage"; for electronics: "Device type", "Connectivity", "Build", "Power"; for fashion: "Item type", "Material", "Style", "Care"; for books: "Genre", "Author", "Format", "Topic"; for plants/animals: "Species type", "Habitat", "Care tips", "Safety tip").
+Include 2 practical, concise usage/care tips in practicalTips, and include safetyPrecautions whenever there is a health, toxicity, allergen, or electrical/handling consideration.
 Return valid JSON matching this schema:
 {
-  "category": "object | document | food | product | landmark | plant | animal | general",
-  "title": "Short clear subject title",
-  "summary": "2-3 sentence factual description of what is visible in the image",
+  "category": "object | document | food | product | landmark | plant | animal | medicine | electronics | book | fashion | vehicle | code | general",
+  "title": "Short clear subject title (e.g. 'Rock dove' or 'Sansevieria trifasciata Hahnii')",
+  "summary": "2-3 sentence clear, mature description of what is visible and what it is used for",
   "visibleTextPresent": boolean,
   "containsFood": boolean,
   "needsExternalSpecs": boolean,
   "confidence": number between 0 and 1,
   "details": [
-    { "label": "string", "value": "string", "kind": "visual" }
+    { "label": "Short label", "value": "Concise value", "kind": "visual" }
+  ],
+  "practicalTips": ["2 concise helpful care, usage, or buying/reading tips"],
+  "safetyPrecautions": [
+    { "title": "Short risk title e.g. Toxicity risk", "description": "Brief factual precaution" }
   ],
   "suggestedQuestions": ["3 concise, helpful follow-up questions"]
 }`;
@@ -56,6 +76,12 @@ export class VisionAgent extends BaseAgent {
             ? Math.max(0, Math.min(1, parsed.confidence))
             : null,
         details: Array.isArray(parsed.details) ? parsed.details : [],
+        practicalTips: Array.isArray(parsed.practicalTips)
+          ? parsed.practicalTips.filter((t) => typeof t === 'string' && t.trim()).slice(0, 4)
+          : [],
+        safetyPrecautions: Array.isArray(parsed.safetyPrecautions)
+          ? parsed.safetyPrecautions.filter((item) => item && item.title && item.description)
+          : [],
         suggestedQuestions: Array.isArray(parsed.suggestedQuestions)
           ? parsed.suggestedQuestions.slice(0, 4)
           : [],

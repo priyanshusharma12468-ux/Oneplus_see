@@ -24,3 +24,10 @@ export const uploadImageMiddleware = multer({
     return cb(null, true);
   },
 }).single('image');
+
+export function optionalUploadImageMiddleware(req, res, next) {
+  if (req.is('multipart/form-data')) {
+    return uploadImageMiddleware(req, res, next);
+  }
+  return next();
+}

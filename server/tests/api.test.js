@@ -20,10 +20,16 @@ test('GET /api/health returns 200 and consistent envelope without leaking secret
 });
 
 test('protected routes reject missing Bearer tokens with 401', async () => {
-  const res = await request(app).get('/api/scans');
-  assert.equal(res.status, 401);
-  assert.equal(res.body.success, false);
-  assert.equal(res.body.error.code, 'UNAUTHORIZED');
+  const prevBypass = process.env.DB_BYPASS;
+  process.env.DB_BYPASS = 'false';
+  try {
+    const res = await request(app).get('/api/scans');
+    assert.equal(res.status, 401);
+    assert.equal(res.body.success, false);
+    assert.equal(res.body.error.code, 'UNAUTHORIZED');
+  } finally {
+    process.env.DB_BYPASS = prevBypass;
+  }
 });
 
 test('public image analysis route accepts requests without sign-in', async () => {

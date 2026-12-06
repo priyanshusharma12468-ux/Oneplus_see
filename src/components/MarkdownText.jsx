@@ -1,0 +1,148 @@
+import { Fragment } from 'react';
+
+function renderInline(text) {
+  if (!text) return null;
+  // Match **bold**, `code`, or *italic* cleanly without raw markdown leaking
+  const tokens = [];
+  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  let lastIndex = 0;
+  let match;
+  let key = 0;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push(<Fragment key={key++}>{text.slice(lastIndex, match.index)}</Fragment>);
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      tokens.push(
+        <strong key={key++} className="ai-inline-bold">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      tokens.push(
+        <code key={key++} className="ai-inline-code">
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      tokens.push(<em key={key++}>{token.slice(1, -1)}</em>);
+    }
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    tokens.push(<Fragment key={key}>{text.slice(lastIndex)}</Fragment>);
+  }
+  return tokens;
+}
+
+export function MarkdownText({ content }) {
+  if (!content || typeof content !== 'string') return null;
+
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const line = raw.trim();
+
+    if (!line) {
+      i += 1;
+      continue;
+    }
+
+    // Headings (### Title)
+    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+    if (headingMatch) {
+      blocks.push({ type: 'heading', text: headingMatch[2] });
+      i += 1;
+      continue;
+    }
+
+    // Numbered list group (1. Step ...)
+    if (/^\d+[.)]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        const m = cur.match(/^(\d+)[.)]\s+(.+)$/);
+        if (!m) break;
+        items.push({ num: m[1], text: m[2] });
+        i += 1;
+      }
+      blocks.push({ type: 'ol', items });
+      continue;
+    }
+
+    // Bulleted list group (- item or * item)
+    if (/^[-•*]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        const m = cur.match(/^[-•*]\s+(.+)$/);
+        if (!m) break;
+        items.push(m[1]);
+        i += 1;
+      }
+      blocks.push({ type: 'ul', items });
+      continue;
+    }
+
+    // Paragraph (gather contiguous plain lines)
+    const paraLines = [];
+    while (i < lines.length) {
+      const cur = lines[i].trim();
+      if (!cur || /^(#{1,3})\s+/.test(cur) || /^\d+[.)]\s+/.test(cur) || /^[-•*]\s+/.test(cur)) {
+        break;
+      }
+      paraLines.push(cur);
+      i += 1;
+    }
+    blocks.push({ type: 'p', text: paraLines.join(' ') });
+  }
+
+  return (
+    <div className="ai-prose">
+      {blocks.map((block, idx) => {
+        if (block.type === 'heading') {
+          return (
+            <h4 key={idx} className="ai-prose-heading">
+              {renderInline(block.text)}
+            </h4>
+          );
+        }
+        if (block.type === 'ol') {
+          return (
+            <ol key={idx} className="ai-prose-steps">
+              {block.items.map((item, j) => (
+                <li key={j} className="ai-prose-step">
+                  <span className="ai-step-badge">{item.num}</span>
+                  <div className="ai-step-body">{renderInline(item.text)}</div>
+                </li>
+              ))}
+            </ol>
+          );
+        }
+        if (block.type === 'ul') {
+          return (
+            <ul key={idx} className="ai-prose-list">
+              {block.items.map((item, j) => (
+                <li key={j} className="ai-prose-list-item">
+                  <span className="ai-bullet-dot" aria-hidden="true" />
+                  <div className="ai-step-body">{renderInline(item)}</div>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        return (
+          <p key={idx} className="ai-prose-p">
+            {renderInline(block.text)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
