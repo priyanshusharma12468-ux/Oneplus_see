@@ -10,7 +10,19 @@ export function validate(schema, target = 'body') {
       }));
       return next(new ApiError(400, 'VALIDATION_ERROR', 'Invalid request input.', details));
     }
-    req[target] = result.data;
+    if (target === 'query') {
+      try {
+        req.query = result.data;
+      } catch {
+        Object.defineProperty(req, 'query', {
+          value: result.data,
+          writable: true,
+          configurable: true,
+        });
+      }
+    } else {
+      req[target] = result.data;
+    }
     return next();
   };
 }
