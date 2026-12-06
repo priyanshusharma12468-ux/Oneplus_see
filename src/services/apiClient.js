@@ -1,19 +1,26 @@
 const configuredApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
-const isLocalConfiguredUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredApiBaseUrl);
+const isLegacyOrLocalConfiguredUrl =
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredApiBaseUrl) ||
+  /osee-ai-backend\.onrender\.com/i.test(configuredApiBaseUrl);
 
 const API_BASE_URL = (() => {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+    const isVercelHost = host === 'osee-ai-jade.vercel.app' || host.endsWith('.vercel.app');
+    if (isVercelHost) {
+      // Vercel deployment serves its own /api serverless functions on the same origin
+      return '';
+    }
     if (!isLocalHost) {
-      // On Vercel or mobile LAN access, ignore any localhost VITE_API_BASE_URL and use same-origin /api unless an external URL is set
-      if (configuredApiBaseUrl && !isLocalConfiguredUrl) {
+      // On LAN mobile access, route /api through Vite's proxy unless a custom external API URL is explicitly set
+      if (configuredApiBaseUrl && !isLegacyOrLocalConfiguredUrl) {
         return configuredApiBaseUrl;
       }
       return '';
     }
   }
-  return configuredApiBaseUrl || 'http://localhost:4000';
+  return (configuredApiBaseUrl && !isLegacyOrLocalConfiguredUrl ? configuredApiBaseUrl : '') || 'http://localhost:4000';
 })();
 
 export class ApiClientError extends Error {
