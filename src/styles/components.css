@@ -1794,7 +1794,6 @@
 
 :root[data-glance='on'] .osee-app-scroll {
   position: relative;
-  z-index: 1;
 }
 
 :root[data-glance='on'] .card,
