@@ -14,6 +14,7 @@ import {
   ExternalLink,
   FileText,
   Flame,
+  Heart,
   Info,
   Landmark,
   Languages,
@@ -28,6 +29,7 @@ import {
   Share2,
   Shirt,
   Sparkles,
+  Star,
   Utensils,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -45,7 +47,13 @@ import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
 import { generateScanPdfFile } from '../utils/exportScanPdf.js';
 import { MOTION_EASE } from '../utils/motion.js';
+import { loadUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage, extractSafeHttpUrl } from '../utils/qrDecoder.js';
+import {
+  loadScanCollections,
+  setScanCollectionFlag,
+  toggleScanCollectionFlag,
+} from '../utils/scanCollections.js';
 
 const MACRO_ICONS = {
   carb: '🌾',
@@ -259,7 +267,8 @@ export default function ResultsPage() {
   const [fetchedScan, setFetchedScan] = useState(null);
   const [loading, setLoading] = useState(needsRemoteFetch);
   const [fetchError, setFetchError] = useState(null);
-  const [isSaved, setIsSaved] = useState(false);
+  const [collections, setCollections] = useState(() => loadScanCollections());
+  const [prefs] = useState(() => loadUserPreferences());
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [copiedOcr, setCopiedOcr] = useState(false);
   const [copiedQr, setCopiedQr] = useState(false);
@@ -275,6 +284,9 @@ export default function ResultsPage() {
 
   const scan = initialScan || fetchedScan;
   const currentScanKey = scan?.scanId || scan?.id || id || 'default';
+  const isSaved = collections.saved.includes(currentScanKey);
+  const isLiked = collections.liked.includes(currentScanKey);
+  const isImportant = collections.important.includes(currentScanKey);
   const decodedQr =
     scan?.detectedQr || (decodedQrState?.scanKey === currentScanKey ? decodedQrState.qr : null);
   const translationResult =
@@ -321,14 +333,33 @@ export default function ResultsPage() {
   }, [scan, currentScanKey]);
 
   const handleSave = async () => {
-    if (!scan || scan.isSample || isSaved) return;
+    if (!scan || scan.isSample) return;
+    if (isSaved) {
+      setCollections(setScanCollectionFlag(currentScanKey, 'saved', false));
+      notify({ title: 'Removed from Saved', type: 'info' });
+      return;
+    }
     try {
-      await libraryService.saveScan({ scanId: scan.scanId || scan.id });
-      setIsSaved(true);
+      await libraryService.saveScan({ scanId: currentScanKey }).catch(() => {});
+      setCollections(setScanCollectionFlag(currentScanKey, 'saved', true));
       notify({ title: 'Saved to history', type: 'success' });
     } catch (err) {
       notify({ title: 'Save failed', message: err.message, type: 'error' });
     }
+  };
+
+  const handleToggleLike = () => {
+    if (!scan || scan.isSample) return;
+    const { collections: next, active } = toggleScanCollectionFlag(currentScanKey, 'liked');
+    setCollections(next);
+    notify({ title: active ? 'Added to Liked' : 'Removed from Liked', type: 'info' });
+  };
+
+  const handleToggleImportant = () => {
+    if (!scan || scan.isSample) return;
+    const { collections: next, active } = toggleScanCollectionFlag(currentScanKey, 'important');
+    setCollections(next);
+    notify({ title: active ? 'Marked Important' : 'Removed from Important', type: 'info' });
   };
 
   const handleSharePdf = async (downloadOnly = false) => {
@@ -1011,24 +1042,65 @@ export default function ResultsPage() {
           </button>
 
           {!scan.isSample && (
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaved}
-              aria-label={isSaved ? 'Saved' : 'Save to history'}
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 9999,
-                background: '#f3f4f6',
-                color: isSaved ? '#2563eb' : '#111827',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Bookmark size={17} fill={isSaved ? 'currentColor' : 'none'} />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleSave}
+                aria-label={isSaved ? 'Remove from Saved' : 'Save to history'}
+                title={isSaved ? 'Saved' : 'Save'}
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 9999,
+                  background: isSaved ? '#eaf2ff' : '#f3f4f6',
+                  color: isSaved ? '#1d4ed8' : '#111827',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Bookmark size={16} fill={isSaved ? 'currentColor' : 'none'} />
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleLike}
+                aria-label={isLiked ? 'Unlike scan' : 'Like scan'}
+                title={isLiked ? 'Liked' : 'Like'}
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 9999,
+                  background: isLiked ? '#fdeef3' : '#f3f4f6',
+                  color: isLiked ? '#be185d' : '#111827',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleImportant}
+                aria-label={isImportant ? 'Unmark important' : 'Mark important'}
+                title={isImportant ? 'Important' : 'Mark important'}
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 9999,
+                  background: isImportant ? '#fef6e0' : '#f3f4f6',
+                  color: isImportant ? '#b45309' : '#111827',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Star size={16} fill={isImportant ? 'currentColor' : 'none'} />
+              </button>
+            </>
           )}
 
           {scan.imageUrl && (
@@ -1190,7 +1262,7 @@ export default function ResultsPage() {
         </AnimatePresence>
 
         {/* Live Bluish-Purple Boundary Glow While Re-scanning Selection */}
-        <GeminiEdgeGlow active={reScanning} />
+        <GeminiEdgeGlow active={reScanning && prefs.edgeGlowEnabled !== false} />
       </div>
     </div>
   );

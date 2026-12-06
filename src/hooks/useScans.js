@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
+import {
+  clearAllScanCollections,
+  loadScanCollections,
+  removeScanFromAllCollections,
+  setScanCollectionFlag,
+  toggleScanCollectionFlag,
+} from '../utils/scanCollections.js';
 
 const DELETED_SCAN_IDS_KEY = 'osee_deleted_scan_ids_v1';
 
@@ -30,6 +37,7 @@ function recordDeletedId(scanId) {
 export function useScans({ autoFetch = true } = {}) {
   const [scans, setScans] = useState([]);
   const [savedItems, setSavedItems] = useState([]);
+  const [collections, setCollections] = useState(() => loadScanCollections());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showSamples, setShowSamples] = useState(false);
@@ -53,7 +61,9 @@ export function useScans({ autoFetch = true } = {}) {
           return true;
         });
         setScans(liveScans.length > 0 ? liveScans : showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
-        setSavedItems((savedRes.savedItems || []).filter((item) => !deletedIds.has(item.scan_id)));
+        const activeSaved = (savedRes.savedItems || []).filter((item) => !deletedIds.has(item.scan_id));
+        setSavedItems(activeSaved);
+        setCollections(loadScanCollections());
       } catch (err) {
         // Fallback smoothly to sample UI previews if backend isn't reachable yet
         setScans(showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
@@ -90,6 +100,7 @@ export function useScans({ autoFetch = true } = {}) {
       }
     }
     recordDeletedId(scanId);
+    setCollections(removeScanFromAllCollections(scanId));
     setScans((prev) => prev.filter((item) => item.id !== scanId && item.scanId !== scanId));
     setSavedItems((prev) => prev.filter((item) => item.scan_id !== scanId));
   }, []);
@@ -108,9 +119,60 @@ export function useScans({ autoFetch = true } = {}) {
         recordDeletedId(id);
       })
     );
+    setCollections(clearAllScanCollections());
     setScans([]);
     setSavedItems([]);
   }, [scans]);
+
+  const savedScanIdSet = useMemo(() => {
+    const merged = new Set(collections.saved);
+    for (const item of savedItems) {
+      if (item?.scan_id) merged.add(item.scan_id);
+    }
+    return merged;
+  }, [collections.saved, savedItems]);
+
+  const likedScanIdSet = useMemo(() => new Set(collections.liked), [collections.liked]);
+  const importantScanIdSet = useMemo(() => new Set(collections.important), [collections.important]);
+
+  const toggleSavedScan = useCallback(
+    async (scanId) => {
+      if (!scanId) return false;
+      const currentlySaved = savedScanIdSet.has(scanId);
+      if (currentlySaved) {
+        const backendItem = savedItems.find((item) => item.scan_id === scanId);
+        if (backendItem?.id) {
+          await libraryService.deleteSaved(backendItem.id).catch(() => {});
+          setSavedItems((prev) => prev.filter((item) => item.id !== backendItem.id));
+        }
+        setCollections(setScanCollectionFlag(scanId, 'saved', false));
+        return false;
+      }
+      try {
+        const res = await libraryService.saveScan({ scanId });
+        if (res?.savedItem) {
+          setSavedItems((prev) => [res.savedItem, ...prev.filter((item) => item.scan_id !== scanId)]);
+        }
+      } catch {
+        // Still allow local bookmark even if serverless memory evicted original scan record
+      }
+      setCollections(setScanCollectionFlag(scanId, 'saved', true));
+      return true;
+    },
+    [savedItems, savedScanIdSet]
+  );
+
+  const toggleLikedScan = useCallback((scanId) => {
+    const { collections: next, active } = toggleScanCollectionFlag(scanId, 'liked');
+    setCollections(next);
+    return active;
+  }, []);
+
+  const toggleImportantScan = useCallback((scanId) => {
+    const { collections: next, active } = toggleScanCollectionFlag(scanId, 'important');
+    setCollections(next);
+    return active;
+  }, []);
 
   const saveScan = useCallback(async ({ scanId, scanResultId = null }) => {
     const res = await libraryService.saveScan({ scanId, scanResultId });
@@ -140,5 +202,11 @@ export function useScans({ autoFetch = true } = {}) {
     clearAllScans,
     saveScan,
     removeSaved,
+    savedScanIdSet,
+    likedScanIdSet,
+    importantScanIdSet,
+    toggleSavedScan,
+    toggleLikedScan,
+    toggleImportantScan,
   };
 }

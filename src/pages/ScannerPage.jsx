@@ -188,12 +188,16 @@ export default function ScannerPage() {
 
   const [initialPrefs] = useState(() => loadUserPreferences());
   const [mode, setMode] = useState(searchParams.get('mode') || initialPrefs.defaultMode || 'vision');
-  const [translatePairId, setTranslatePairId] = useState('en-hi');
+  const [translatePairId, setTranslatePairId] = useState(() => {
+    const lang = (initialPrefs.defaultTranslateLanguage || 'Hindi').toLowerCase();
+    const matched = TRANSLATE_PAIRS.find((p) => p.to.toLowerCase().includes(lang));
+    return matched ? matched.id : 'en-hi';
+  });
   const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
   const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [toolsOverlayOpen, setToolsOverlayOpen] = useState(false);
-  const [cropBeforeScan, setCropBeforeScan] = useState(false);
+  const [cropBeforeScan, setCropBeforeScan] = useState(Boolean(initialPrefs.defaultCropBeforeScan));
   const [cropperOpen, setCropperOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [stageLabel, setStageLabel] = useState('Understanding image...');
@@ -229,6 +233,10 @@ export default function ScannerPage() {
         const pair =
           TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || TRANSLATE_PAIRS[0];
         effectivePrompt = `Extract all visible text and translate it accurately from ${pair.from} to ${pair.to}. Put the complete translated text inside extractedText and summarize clearly.`;
+      } else if (initialPrefs.responseDetailLevel === 'detailed' && modeRef.current !== 'translate') {
+        effectivePrompt = effectivePrompt
+          ? `${effectivePrompt} Provide thorough practical details and rich attributes.`
+          : 'Provide thorough practical insights, specifications, and 5-6 detailed attribute boxes.';
       }
 
       setAnalyzing(true);
@@ -280,7 +288,7 @@ export default function ScannerPage() {
         setAnalyzing(false);
       }
     },
-    [navigate, notify, stopCamera]
+    [initialPrefs.responseDetailLevel, navigate, notify, stopCamera]
   );
 
   const {
@@ -1058,7 +1066,7 @@ export default function ScannerPage() {
         </AnimatePresence>
 
         {/* Live Bluish-Purple Device Boundary Glow While Analyzing */}
-        <GeminiEdgeGlow active={analyzing} />
+        <GeminiEdgeGlow active={analyzing && initialPrefs.edgeGlowEnabled !== false} />
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, Clock, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, Clock, Heart, Search, Star, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ScanButton } from '../components/ScanButton.jsx';
@@ -10,27 +10,137 @@ import { useNotifications } from '../hooks/useNotifications.js';
 import { useScans } from '../hooks/useScans.js';
 import { pageVariants } from '../utils/motion.js';
 
+const HISTORY_BOXES = [
+  {
+    id: 'saved',
+    label: 'Saved',
+    subtitle: 'Bookmarked items',
+    icon: Bookmark,
+    bg: '#eaf2ff',
+    border: '#bfd6ff',
+    activeBorder: '#2563eb',
+    iconBg: '#d8e7ff',
+    accent: '#1d4ed8',
+    emptyTitle: 'No saved scans yet',
+    emptyDescription: 'Tap the bookmark icon on any scan to save it here.',
+  },
+  {
+    id: 'liked',
+    label: 'Liked',
+    subtitle: 'Loved by you',
+    icon: Heart,
+    bg: '#fdeef3',
+    border: '#f9cadb',
+    activeBorder: '#db2777',
+    iconBg: '#fbdbe7',
+    accent: '#be185d',
+    emptyTitle: 'No liked scans yet',
+    emptyDescription: 'Tap the heart icon on scans you liked to keep them here.',
+  },
+  {
+    id: 'important',
+    label: 'Important',
+    subtitle: 'Priority & key scans',
+    icon: Star,
+    bg: '#fef6e0',
+    border: '#f7de9c',
+    activeBorder: '#d97706',
+    iconBg: '#fdead2',
+    accent: '#b45309',
+    emptyTitle: 'No important scans yet',
+    emptyDescription: 'Star important documents, medicines, or QR scans to find them fast.',
+  },
+  {
+    id: 'all',
+    label: 'All History',
+    subtitle: 'Every scan',
+    icon: Clock,
+    bg: '#f2eefe',
+    border: '#d6c8fc',
+    activeBorder: '#7c3aed',
+    iconBg: '#e5ddfd',
+    accent: '#6d28d9',
+    emptyTitle: 'No scan history yet',
+    emptyDescription: 'Capture or upload a photo in Scan to see your OSee results here.',
+  },
+];
+
 export default function LibraryPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
   const { notify } = useNotifications();
-  const { scans, loading, error, deleteScan, clearAllScans } = useScans();
+  const {
+    scans,
+    loading,
+    error,
+    deleteScan,
+    clearAllScans,
+    savedScanIdSet,
+    likedScanIdSet,
+    importantScanIdSet,
+    toggleSavedScan,
+    toggleLikedScan,
+    toggleImportantScan,
+  } = useScans();
 
+  const initialTab = searchParams.get('tab');
+  const [activeBox, setActiveBox] = useState(
+    HISTORY_BOXES.some((box) => box.id === initialTab) ? initialTab : 'all'
+  );
   const [search, setSearch] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const handleSelectBox = (boxId) => {
+    setActiveBox(boxId);
+    if (boxId === 'all') {
+      searchParams.delete('tab');
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ tab: boxId }, { replace: true });
+    }
+  };
+
+  const counts = useMemo(() => {
+    let savedCount = 0;
+    let likedCount = 0;
+    let importantCount = 0;
+    for (const item of scans) {
+      const sid = item.id || item.scanId;
+      if (savedScanIdSet.has(sid)) savedCount += 1;
+      if (likedScanIdSet.has(sid)) likedCount += 1;
+      if (importantScanIdSet.has(sid)) importantCount += 1;
+    }
+    return {
+      saved: savedCount,
+      liked: likedCount,
+      important: importantCount,
+      all: scans.length,
+    };
+  }, [scans, savedScanIdSet, likedScanIdSet, importantScanIdSet]);
+
   const filtered = useMemo(() => {
+    const bucketScans = scans.filter((item) => {
+      const sid = item.id || item.scanId;
+      if (activeBox === 'saved') return savedScanIdSet.has(sid);
+      if (activeBox === 'liked') return likedScanIdSet.has(sid);
+      if (activeBox === 'important') return importantScanIdSet.has(sid);
+      return true;
+    });
+
     const needle = search.trim().toLowerCase();
-    if (!needle) return scans;
-    return scans.filter(
+    if (!needle) return bucketScans;
+    return bucketScans.filter(
       (item) =>
         (item.title || '').toLowerCase().includes(needle) ||
         (item.summary || '').toLowerCase().includes(needle) ||
         (item.category || '').toLowerCase().includes(needle)
     );
-  }, [scans, search]);
+  }, [scans, activeBox, search, savedScanIdSet, likedScanIdSet, importantScanIdSet]);
+
+  const activeBoxConfig = HISTORY_BOXES.find((b) => b.id === activeBox) || HISTORY_BOXES[3];
 
   const confirmDelete = async () => {
     if ((!pendingDelete && !confirmClearAll) || deleting) return;
@@ -54,7 +164,7 @@ export default function LibraryPage() {
 
   return (
     <motion.div
-      style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
       variants={prefersReducedMotion ? undefined : pageVariants}
       initial={prefersReducedMotion ? false : 'initial'}
       animate="animate"
@@ -95,6 +205,88 @@ export default function LibraryPage() {
         )}
       </header>
 
+      {/* Four Light-Colored Pastel Square Boxes */}
+      <section
+        aria-label="History collections"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 10,
+        }}
+      >
+        {HISTORY_BOXES.map((box) => {
+          const Icon = box.icon;
+          const isActive = activeBox === box.id;
+          const count = counts[box.id] ?? 0;
+
+          return (
+            <button
+              key={box.id}
+              type="button"
+              onClick={() => handleSelectBox(box.id)}
+              aria-pressed={isActive}
+              style={{
+                background: box.bg,
+                border: `${isActive ? 2 : 1}px solid ${isActive ? box.activeBorder : box.border}`,
+                borderRadius: 20,
+                padding: '13px 14px',
+                minHeight: 112,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                textAlign: 'left',
+                boxShadow: isActive ? `0 8px 20px -10px ${box.activeBorder}55` : 'none',
+                transition: 'transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease',
+              }}
+            >
+              <div
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 11,
+                    background: box.iconBg,
+                    color: box.accent,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon size={17} fill={box.id !== 'all' && isActive ? 'currentColor' : 'none'} />
+                </span>
+                <span
+                  style={{
+                    fontSize: 18,
+                    fontWeight: 750,
+                    color: box.accent,
+                    letterSpacing: '-0.02em',
+                  }}
+                >
+                  {count}
+                </span>
+              </div>
+
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 700, color: '#111827', lineHeight: 1.2 }}>
+                  {box.label}
+                </div>
+                <div style={{ fontSize: 11.5, color: '#4b5563', marginTop: 2 }}>
+                  {box.subtitle}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </section>
+
       {scans.length > 0 && (
         <div style={{ position: 'relative' }}>
           <Search
@@ -106,7 +298,7 @@ export default function LibraryPage() {
             type="search"
             className="input-field"
             style={{ paddingLeft: 40, borderRadius: 16 }}
-            placeholder="Search history..."
+            placeholder={`Search ${activeBoxConfig.label.toLowerCase()}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search scan history"
@@ -122,105 +314,196 @@ export default function LibraryPage() {
 
       {!loading && !error && filtered.length === 0 && (
         <EmptyState
-          icon={Clock}
-          title={search ? 'No matching scans' : 'No scan history yet'}
-          description={
-            search
-              ? 'Try another search keyword.'
-              : 'Capture or upload a photo in Scan to see your OSee results here.'
+          icon={activeBoxConfig.icon}
+          title={search ? 'No matching scans' : activeBoxConfig.emptyTitle}
+          description={search ? 'Try another search keyword.' : activeBoxConfig.emptyDescription}
+          action={
+            activeBox !== 'all' && scans.length > 0 ? (
+              <ScanButton onClick={() => handleSelectBox('all')}>Show All History</ScanButton>
+            ) : (
+              <ScanButton onClick={() => navigate('/')}>Open Scan</ScanButton>
+            )
           }
-          action={<ScanButton onClick={() => navigate('/')}>Open Scan</ScanButton>}
         />
       )}
 
       {!loading && !error && filtered.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filtered.map((scan) => (
-            <div
-              key={scan.id}
-              className="card"
-              style={{
-                padding: 12,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                borderRadius: 18,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => navigate(`/results/${scan.id}`, { state: { scan } })}
+          {filtered.map((scan) => {
+            const sid = scan.id || scan.scanId;
+            const isSaved = savedScanIdSet.has(sid);
+            const isLiked = likedScanIdSet.has(sid);
+            const isImportant = importantScanIdSet.has(sid);
+
+            return (
+              <div
+                key={sid}
+                className="card"
                 style={{
-                  flex: 1,
-                  minWidth: 0,
+                  padding: 12,
                   display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  textAlign: 'left',
+                  flexDirection: 'column',
+                  gap: 10,
+                  borderRadius: 18,
                 }}
               >
-                {scan.imageUrl ? (
-                  <img
-                    src={scan.imageUrl}
-                    alt={scan.title}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/results/${sid}`, { state: { scan } })}
                     style={{
-                      width: 58,
-                      height: 58,
-                      borderRadius: 14,
-                      objectFit: 'cover',
-                      flexShrink: 0,
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: 58,
-                      height: 58,
-                      borderRadius: 14,
-                      background: 'var(--bg-subtle)',
-                      flexShrink: 0,
-                    }}
-                  />
-                )}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 650,
-                      color: 'var(--text-primary)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
+                      flex: 1,
+                      minWidth: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      textAlign: 'left',
                     }}
                   >
-                    {scan.title}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 12.5,
-                      color: 'var(--text-secondary)',
-                      marginTop: 2,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {scan.summary}
-                  </div>
-                </div>
-              </button>
+                    {scan.imageUrl ? (
+                      <img
+                        src={scan.imageUrl}
+                        alt={scan.title}
+                        style={{
+                          width: 58,
+                          height: 58,
+                          borderRadius: 14,
+                          objectFit: 'cover',
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: 58,
+                          height: 58,
+                          borderRadius: 14,
+                          background: 'var(--bg-subtle)',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 15,
+                          fontWeight: 650,
+                          color: 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {scan.title}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12.5,
+                          color: 'var(--text-secondary)',
+                          marginTop: 2,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {scan.summary}
+                      </div>
+                    </div>
+                  </button>
 
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon"
-                aria-label={`Delete ${scan.title}`}
-                onClick={() => setPendingDelete(scan)}
-                style={{ width: 36, height: 36, minHeight: 36, color: 'var(--text-tertiary)' }}
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
+                    aria-label={`Delete ${scan.title}`}
+                    onClick={() => setPendingDelete(scan)}
+                    style={{ width: 34, height: 34, minHeight: 34, color: 'var(--text-tertiary)' }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+
+                {/* Quick Save / Like / Important pills */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingTop: 8,
+                    borderTop: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const active = await toggleSavedScan(sid);
+                      notify({ title: active ? 'Added to Saved' : 'Removed from Saved', type: 'info' });
+                    }}
+                    aria-pressed={isSaved}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '4px 10px',
+                      borderRadius: 9999,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: isSaved ? '#eaf2ff' : 'var(--bg-subtle)',
+                      color: isSaved ? '#1d4ed8' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Bookmark size={13} fill={isSaved ? 'currentColor' : 'none'} />
+                    <span>{isSaved ? 'Saved' : 'Save'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const active = toggleLikedScan(sid);
+                      notify({ title: active ? 'Added to Liked' : 'Removed from Liked', type: 'info' });
+                    }}
+                    aria-pressed={isLiked}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '4px 10px',
+                      borderRadius: 9999,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: isLiked ? '#fdeef3' : 'var(--bg-subtle)',
+                      color: isLiked ? '#be185d' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Heart size={13} fill={isLiked ? 'currentColor' : 'none'} />
+                    <span>{isLiked ? 'Liked' : 'Like'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const active = toggleImportantScan(sid);
+                      notify({ title: active ? 'Marked Important' : 'Removed from Important', type: 'info' });
+                    }}
+                    aria-pressed={isImportant}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '4px 10px',
+                      borderRadius: 9999,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: isImportant ? '#fef6e0' : 'var(--bg-subtle)',
+                      color: isImportant ? '#b45309' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Star size={13} fill={isImportant ? 'currentColor' : 'none'} />
+                    <span>Important</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
