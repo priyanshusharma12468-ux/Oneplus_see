@@ -5,6 +5,7 @@ import {
   Bookmark,
   Camera,
   Check,
+  ChevronRight,
   Clock,
   Crop,
   Download,
@@ -21,41 +22,26 @@ import {
   Star,
   Sun,
   Trash2,
+  Wand2,
   Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BottomSheet } from '../components/BottomSheet.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { useTheme } from '../context/themeContextValue.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { useScans } from '../hooks/useScans.js';
 import { apiFetch } from '../services/apiClient.js';
 import { pageVariants } from '../utils/motion.js';
+import { LANGUAGE_OPTIONS, LENS_MODE_OPTIONS } from '../utils/oseeOptions.js';
 import {
   loadUserPreferences,
   resetUserPreferences,
   saveUserPreferences,
 } from '../utils/preferences.js';
 
-const DEFAULT_MODES = [
-  { id: 'vision', label: 'Object encyclopedia' },
-  { id: 'food', label: 'Nutrition analysis' },
-  { id: 'ocr', label: 'Scan documents' },
-  { id: 'translate', label: 'Translate' },
-  { id: 'auto', label: 'Auto detect' },
-];
-
-const TRANSLATE_LANGUAGES = [
-  'Hindi',
-  'Spanish',
-  'French',
-  'German',
-  'Japanese',
-  'Arabic',
-  'Tamil',
-  'Telugu',
-  'Bengali',
-];
+const PROFILE_LENS_CHOICES = LENS_MODE_OPTIONS.filter((item) => item.id !== 'electronics');
 
 function getInitials(name) {
   const parts = (name || 'OSee').trim().split(/\s+/).filter(Boolean);
@@ -82,6 +68,8 @@ export default function ProfilePage() {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(prefs.displayName);
   const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [lensSheetOpen, setLensSheetOpen] = useState(false);
+  const [languageSheetOpen, setLanguageSheetOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [healthStatus, setHealthStatus] = useState({ state: 'checking', geminiConfigured: null });
 
@@ -117,6 +105,13 @@ export default function ProfilePage() {
     }
     return { total: scans.length, saved, liked, important };
   }, [scans, savedScanIdSet, likedScanIdSet, importantScanIdSet]);
+
+  const activeLens =
+    PROFILE_LENS_CHOICES.find((item) => item.id === prefs.defaultMode) || PROFILE_LENS_CHOICES[0];
+  const ActiveLensIcon = activeLens.icon;
+
+  const activeLanguage =
+    LANGUAGE_OPTIONS.find((item) => item.id === prefs.defaultTranslateLanguage) || LANGUAGE_OPTIONS[0];
 
   const updatePref = (patch, toastTitle = null) => {
     const next = saveUserPreferences(patch);
@@ -198,23 +193,45 @@ export default function ProfilePage() {
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
       {/* Top Header */}
-      <header style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon"
-          style={{ width: 34, height: 34, minHeight: 34 }}
-          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
-          aria-label="Go back"
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            style={{ width: 34, height: 34, minHeight: 34 }}
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            aria-label="Go back"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em' }}>Profile</h1>
+        </div>
+
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            padding: '4px 10px',
+            borderRadius: 9999,
+            fontSize: 11.5,
+            fontWeight: 650,
+            background: prefs.glanceEffectEnabled !== false ? '#ede9fe' : 'var(--bg-subtle)',
+            color: prefs.glanceEffectEnabled !== false ? '#6d28d9' : 'var(--text-tertiary)',
+          }}
         >
-          <ArrowLeft size={18} />
-        </button>
-        <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em' }}>Profile</h1>
+          <Wand2 size={12} />
+          <span>{prefs.glanceEffectEnabled !== false ? 'Glance On' : 'Glance Off'}</span>
+        </span>
       </header>
 
       {/* Hero Identity & Quick Collection Overview */}
-      <section className="card" style={{ padding: 18, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <section
+        className="card osee-glance-hero"
+        style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div className="osee-avatar-ring">
+          <div className="osee-avatar-ring osee-avatar-ring--animated">
             <div className="osee-avatar-inner">{getInitials(prefs.displayName)}</div>
           </div>
 
@@ -244,8 +261,9 @@ export default function ProfilePage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span
                   style={{
-                    fontWeight: 700,
-                    fontSize: 17,
+                    fontWeight: 750,
+                    fontSize: 18,
+                    letterSpacing: '-0.02em',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
@@ -273,8 +291,26 @@ export default function ProfilePage() {
                 </button>
               </div>
             )}
-            <div style={{ fontSize: 12.5, color: 'var(--text-tertiary)', marginTop: 2 }}>
-              OSee Visual Intelligence · Personal Workspace
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  padding: '2px 8px',
+                  borderRadius: 9999,
+                  background: 'var(--accent-lens-soft)',
+                  color: 'var(--accent-lens)',
+                }}
+              >
+                <Sparkles size={11} />
+                Gemini Vision
+              </span>
+              <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+                Personal Workspace
+              </span>
             </div>
           </div>
         </div>
@@ -295,33 +331,36 @@ export default function ProfilePage() {
             { label: 'Liked', count: collectionStats.liked, icon: Heart, bg: '#fdeef3', fg: '#be185d', tab: 'liked' },
             { label: 'Important', count: collectionStats.important, icon: Star, bg: '#fef6e0', fg: '#b45309', tab: 'important' },
           ].map(({ label, count, icon: Icon, bg, fg, tab }) => (
-            <button
+            <motion.button
               key={label}
               type="button"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
               onClick={() => navigate(tab === 'all' ? '/history' : `/history?tab=${tab}`)}
               style={{
                 background: bg,
-                borderRadius: 14,
+                borderRadius: 15,
                 padding: '10px 6px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 4,
+                boxShadow: '0 2px 8px rgba(17, 24, 39, 0.04)',
               }}
             >
-              <Icon size={14} color={fg} />
-              <span style={{ fontSize: 15, fontWeight: 750, color: '#111827', lineHeight: 1.1 }}>{count}</span>
+              <Icon size={15} color={fg} />
+              <span style={{ fontSize: 15.5, fontWeight: 750, color: '#111827', lineHeight: 1.1 }}>{count}</span>
               <span style={{ fontSize: 10.5, fontWeight: 600, color: '#4b5563' }}>{label}</span>
-            </button>
+            </motion.button>
           ))}
         </div>
       </section>
 
-      {/* Appearance Segment */}
-      <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-tertiary)', paddingInline: 2 }}>
-          Appearance
+      {/* Appearance & Glance Effect */}
+      <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--text-tertiary)', paddingInline: 2 }}>
+          Appearance & Effects
         </div>
+
         <div className="osee-segmented">
           {[
             { id: 'light', label: 'Light', icon: Sun },
@@ -339,70 +378,149 @@ export default function ProfilePage() {
             </button>
           ))}
         </div>
-      </section>
 
-      {/* AI & Translation Preferences */}
-      <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-tertiary)', paddingInline: 2 }}>
-          AI & Translation
-        </div>
+        <div style={{ height: 1, background: 'var(--border-subtle)' }} />
 
-        {/* Default Lens Mode */}
+        {/* App-Wide Glance Effect Toggle */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
-              <ScanLine size={16} />
+            <div className="osee-setting-icon osee-setting-icon--purple">
+              <Wand2 size={16} />
             </div>
             <div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>Glance Effect</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+                Frosted glass &amp; ambient sheen app-wide
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.glanceEffectEnabled !== false}
+            aria-label="Toggle app-wide Glance effect"
+            className={`osee-switch ${prefs.glanceEffectEnabled !== false ? 'on' : ''}`}
+            onClick={() => {
+              const nextEnabled = prefs.glanceEffectEnabled === false;
+              updatePref(
+                { glanceEffectEnabled: nextEnabled },
+                nextEnabled ? 'Glance effect enabled' : 'Glance effect turned off'
+              );
+            }}
+          >
+            <span className="osee-switch-thumb" />
+          </button>
+        </div>
+
+        <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+        {/* Live Boundary Edge Glow Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="osee-setting-icon osee-setting-icon--indigo">
+              <Sparkles size={16} />
+            </div>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>Live Edge Glow</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Blue-purple scan aura border</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.edgeGlowEnabled !== false}
+            aria-label="Toggle live edge glow animation"
+            className={`osee-switch ${prefs.edgeGlowEnabled !== false ? 'on' : ''}`}
+            onClick={() => updatePref({ edgeGlowEnabled: prefs.edgeGlowEnabled === false })}
+          >
+            <span className="osee-switch-thumb" />
+          </button>
+        </div>
+      </section>
+
+      {/* AI & Translation Preferences (Interactive BottomSheet Pickers) */}
+      <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--text-tertiary)', paddingInline: 2 }}>
+          AI &amp; Translation
+        </div>
+
+        {/* Default Lens Picker Button */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div className={`osee-setting-icon osee-setting-icon--${activeLens.tone}`}>
+              <ScanLine size={16} />
+            </div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600 }}>Default Lens</div>
               <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Mode on launch</div>
             </div>
           </div>
 
-          <select
-            value={prefs.defaultMode}
-            onChange={(e) => updatePref({ defaultMode: e.target.value }, 'Default lens updated')}
-            aria-label="Default lens mode"
-            className="input-field"
-            style={{ width: 'auto', minHeight: 36, padding: '0 10px', borderRadius: 10, fontSize: 13 }}
+          <button
+            type="button"
+            className="osee-picker-trigger"
+            onClick={() => setLensSheetOpen(true)}
+            aria-label="Choose default lens mode"
           >
-            {DEFAULT_MODES.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 7,
+                background: activeLens.badgeBg,
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <ActiveLensIcon size={12} />
+            </span>
+            <span style={{ maxWidth: 118, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {activeLens.label}
+            </span>
+            <ChevronRight size={14} color="var(--text-tertiary)" />
+          </button>
         </div>
 
         <div style={{ height: 1, background: 'var(--border-subtle)' }} />
 
-        {/* Default Translation Language */}
+        {/* Default Translation Language Picker Button */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div className="osee-setting-icon osee-setting-icon--purple">
               <Languages size={16} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600 }}>Translate Target</div>
               <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Preferred output language</div>
             </div>
           </div>
 
-          <select
-            value={prefs.defaultTranslateLanguage}
-            onChange={(e) =>
-              updatePref({ defaultTranslateLanguage: e.target.value }, 'Translation language updated')
-            }
-            aria-label="Default translation language"
-            className="input-field"
-            style={{ width: 'auto', minHeight: 36, padding: '0 10px', borderRadius: 10, fontSize: 13 }}
+          <button
+            type="button"
+            className="osee-picker-trigger"
+            onClick={() => setLanguageSheetOpen(true)}
+            aria-label="Choose default translation language"
           >
-            {TRANSLATE_LANGUAGES.map((lang) => (
-              <option key={lang} value={lang}>
-                {lang}
-              </option>
-            ))}
-          </select>
+            <span
+              style={{
+                padding: '2px 6px',
+                borderRadius: 6,
+                background: activeLanguage.bg,
+                color: activeLanguage.color,
+                fontSize: 11,
+                fontWeight: 750,
+              }}
+            >
+              {activeLanguage.code}
+            </span>
+            <span>{activeLanguage.id}</span>
+            <ChevronRight size={14} color="var(--text-tertiary)" />
+          </button>
         </div>
 
         <div style={{ height: 1, background: 'var(--border-subtle)' }} />
@@ -410,12 +528,12 @@ export default function ProfilePage() {
         {/* AI Response Detail Level */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
+            <div className="osee-setting-icon osee-setting-icon--sky">
               <MessageSquareText size={16} />
             </div>
             <div>
               <div style={{ fontSize: 14, fontWeight: 600 }}>Response Depth</div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Summary & explanation style</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Summary &amp; detail style</div>
             </div>
           </div>
 
@@ -445,7 +563,7 @@ export default function ProfilePage() {
                     fontWeight: 600,
                     background: active ? 'var(--bg-surface)' : 'transparent',
                     color: active ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                    boxShadow: active ? 'var(--shadow-sm)' : 'none',
+                    boxShadow: active ? 'var(--shadow-xs)' : 'none',
                   }}
                 >
                   {opt.label}
@@ -456,16 +574,15 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      {/* Scanner Controls Grouped Card */}
+      {/* Scanner Behaviour Card */}
       <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-tertiary)', paddingInline: 2 }}>
-          Scanner & Visual Effects
+        <div style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--text-tertiary)', paddingInline: 2 }}>
+          Scanner Behaviour
         </div>
 
-        {/* Auto-start Camera */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
+            <div className="osee-setting-icon osee-setting-icon--blue">
               <Camera size={16} />
             </div>
             <div>
@@ -488,10 +605,9 @@ export default function ProfilePage() {
 
         <div style={{ height: 1, background: 'var(--border-subtle)' }} />
 
-        {/* Instant Scan on Upload */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
+            <div className="osee-setting-icon osee-setting-icon--amber">
               <Zap size={16} />
             </div>
             <div>
@@ -514,10 +630,9 @@ export default function ProfilePage() {
 
         <div style={{ height: 1, background: 'var(--border-subtle)' }} />
 
-        {/* Crop Before Scan */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
+            <div className="osee-setting-icon osee-setting-icon--emerald">
               <Crop size={16} />
             </div>
             <div>
@@ -537,43 +652,17 @@ export default function ProfilePage() {
             <span className="osee-switch-thumb" />
           </button>
         </div>
-
-        <div style={{ height: 1, background: 'var(--border-subtle)' }} />
-
-        {/* Edge Glow Effect */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
-              <Sparkles size={16} />
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>Live Edge Glow</div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Blue-purple scan aura border</div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={prefs.edgeGlowEnabled}
-            aria-label="Toggle live edge glow animation"
-            className={`osee-switch ${prefs.edgeGlowEnabled ? 'on' : ''}`}
-            onClick={() => updatePref({ edgeGlowEnabled: !prefs.edgeGlowEnabled })}
-          >
-            <span className="osee-switch-thumb" />
-          </button>
-        </div>
       </section>
 
       {/* AI Engine Status & Privacy Card */}
       <section className="card" style={{ padding: 16, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-tertiary)', paddingInline: 2 }}>
-          Engine & Privacy
+        <div style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--text-tertiary)', paddingInline: 2 }}>
+          Engine &amp; Privacy
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon">
+            <div className="osee-setting-icon osee-setting-icon--emerald">
               <Activity size={16} />
             </div>
             <div>
@@ -624,7 +713,7 @@ export default function ProfilePage() {
         <div style={{ height: 1, background: 'var(--border-subtle)' }} />
 
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-          <div className="osee-setting-icon" style={{ flexShrink: 0 }}>
+          <div className="osee-setting-icon osee-setting-icon--sky" style={{ flexShrink: 0 }}>
             <ShieldCheck size={16} />
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
@@ -651,7 +740,9 @@ export default function ProfilePage() {
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600 }}>
-            <Download size={16} />
+            <span className="osee-setting-icon osee-setting-icon--blue">
+              <Download size={15} />
+            </span>
             <span>Export History Backup (JSON)</span>
           </span>
           <span style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>{scans.length} items</span>
@@ -671,7 +762,9 @@ export default function ProfilePage() {
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600 }}>
-            <RotateCcw size={16} />
+            <span className="osee-setting-icon osee-setting-icon--amber">
+              <RotateCcw size={15} />
+            </span>
             <span>Reset Preferences</span>
           </span>
           <span style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>Defaults</span>
@@ -693,12 +786,133 @@ export default function ProfilePage() {
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600 }}>
-            <Trash2 size={16} />
+            <span className="osee-setting-icon osee-setting-icon--rose">
+              <Trash2 size={15} />
+            </span>
             <span>Clear Scan History</span>
           </span>
           <span style={{ fontSize: 12.5 }}>{scans.length} items</span>
         </button>
       </div>
+
+      {/* Default Lens Visual BottomSheet Picker */}
+      <BottomSheet
+        open={lensSheetOpen}
+        onClose={() => setLensSheetOpen(false)}
+        title="Choose Default Lens"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          {PROFILE_LENS_CHOICES.map((option) => {
+            const Icon = option.icon;
+            const active = prefs.defaultMode === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className={`osee-picker-option ${active ? 'active' : ''}`}
+                onClick={() => {
+                  updatePref({ defaultMode: option.id }, `Default lens: ${option.label}`);
+                  setLensSheetOpen(false);
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                  <span
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 12,
+                      background: option.badgeBg,
+                      color: '#ffffff',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Icon size={18} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14.5, fontWeight: 650, color: 'var(--text-primary)' }}>
+                      {option.label}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>
+                      {option.description}
+                    </div>
+                  </div>
+                </div>
+                {active && (
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 9999,
+                      background: 'var(--accent-lens)',
+                      color: '#ffffff',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Check size={14} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </BottomSheet>
+
+      {/* Preferred Language Visual Grid BottomSheet */}
+      <BottomSheet
+        open={languageSheetOpen}
+        onClose={() => setLanguageSheetOpen(false)}
+        title="Preferred Translate Language"
+      >
+        <div className="osee-lang-grid">
+          {LANGUAGE_OPTIONS.map((lang) => {
+            const active = prefs.defaultTranslateLanguage === lang.id;
+            return (
+              <button
+                key={lang.id}
+                type="button"
+                className={`osee-lang-card ${active ? 'active' : ''}`}
+                onClick={() => {
+                  updatePref({ defaultTranslateLanguage: lang.id }, `Translate target: ${lang.id}`);
+                  setLanguageSheetOpen(false);
+                }}
+              >
+                <span
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: lang.bg,
+                    color: lang.color,
+                    fontSize: 12,
+                    fontWeight: 750,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {lang.code}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text-primary)' }}>
+                    {lang.id}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    {lang.native}
+                  </div>
+                </div>
+                {active && <Check size={15} color="#7c3aed" />}
+              </button>
+            );
+          })}
+        </div>
+      </BottomSheet>
 
       <Modal
         open={clearModalOpen}

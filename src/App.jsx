@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'framer-motion';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell.jsx';
 import { SkeletonLoader } from './components/SkeletonLoader.jsx';
@@ -7,6 +7,7 @@ import { ToastContainer } from './components/ToastContainer.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { NotificationProvider } from './context/NotificationContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { applyPreferenceEffects, loadUserPreferences } from './utils/preferences.js';
 
 const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
@@ -25,6 +26,10 @@ function PageFallback() {
 }
 
 export default function App() {
+  useEffect(() => {
+    applyPreferenceEffects(loadUserPreferences());
+  }, []);
+
   return (
     <ThemeProvider>
       <NotificationProvider>

@@ -7,9 +7,17 @@ export const DEFAULT_USER_PREFS = {
   autoScanUpload: false,
   defaultCropBeforeScan: false,
   edgeGlowEnabled: true,
+  glanceEffectEnabled: true,
   responseDetailLevel: 'concise',
   defaultTranslateLanguage: 'Hindi',
 };
+
+export function applyPreferenceEffects(prefs) {
+  if (typeof document !== 'undefined') {
+    const enabled = prefs?.glanceEffectEnabled !== false;
+    document.documentElement.dataset.glance = enabled ? 'on' : 'off';
+  }
+}
 
 export function loadUserPreferences() {
   try {
@@ -35,6 +43,10 @@ export function saveUserPreferences(patch) {
   } catch {
     // Ignore storage failures
   }
+  applyPreferenceEffects(next);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('osee-prefs-changed', { detail: next }));
+  }
   return next;
 }
 
@@ -44,6 +56,10 @@ export function resetUserPreferences() {
     localStorage.setItem(PREFS_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage failures
+  }
+  applyPreferenceEffects(next);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('osee-prefs-changed', { detail: next }));
   }
   return next;
 }

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BottomSheet } from '../components/BottomSheet.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
 import { useCamera } from '../hooks/useCamera.js';
@@ -35,17 +36,9 @@ import { useNotifications } from '../hooks/useNotifications.js';
 import { scanService } from '../services/scanService.js';
 import { MOTION_EASE } from '../utils/motion.js';
 import { upsertLocalScan } from '../utils/localScans.js';
+import { SCANNER_TRANSLATE_PAIRS } from '../utils/oseeOptions.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage } from '../utils/qrDecoder.js';
-
-const TRANSLATE_PAIRS = [
-  { id: 'en-hi', label: 'English → Hindi', from: 'English', to: 'Hindi (Devanagari script)' },
-  { id: 'hi-en', label: 'Hindi → English', from: 'Hindi', to: 'English' },
-  { id: 'auto-hi', label: 'Auto → Hindi', from: 'any language', to: 'Hindi (Devanagari script)' },
-  { id: 'auto-en', label: 'Auto → English', from: 'any language', to: 'English' },
-  { id: 'en-es', label: 'English → Spanish', from: 'English', to: 'Spanish' },
-  { id: 'en-fr', label: 'English → French', from: 'English', to: 'French' },
-];
 
 const OSEE_MODES = [
   {
@@ -191,9 +184,10 @@ export default function ScannerPage() {
   const [mode, setMode] = useState(searchParams.get('mode') || initialPrefs.defaultMode || 'vision');
   const [translatePairId, setTranslatePairId] = useState(() => {
     const lang = (initialPrefs.defaultTranslateLanguage || 'Hindi').toLowerCase();
-    const matched = TRANSLATE_PAIRS.find((p) => p.to.toLowerCase().includes(lang));
+    const matched = SCANNER_TRANSLATE_PAIRS.find((p) => p.to.toLowerCase().includes(lang));
     return matched ? matched.id : 'en-hi';
   });
+  const [translateSheetOpen, setTranslateSheetOpen] = useState(false);
   const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
   const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
@@ -216,7 +210,7 @@ export default function ScannerPage() {
   }, [mode, prompt, cropBeforeScan, translatePairId]);
 
   const activeTranslatePair =
-    TRANSLATE_PAIRS.find((p) => p.id === translatePairId) || TRANSLATE_PAIRS[0];
+    SCANNER_TRANSLATE_PAIRS.find((p) => p.id === translatePairId) || SCANNER_TRANSLATE_PAIRS[0];
 
   const runAnalysisOnFile = useCallback(
     async (targetFile) => {
@@ -232,7 +226,8 @@ export default function ScannerPage() {
       let effectivePrompt = promptRef.current.trim() || selectedModeConfig.defaultPrompt || '';
       if (modeRef.current === 'translate' && !promptRef.current.trim()) {
         const pair =
-          TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || TRANSLATE_PAIRS[0];
+          SCANNER_TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) ||
+          SCANNER_TRANSLATE_PAIRS[0];
         effectivePrompt = `Extract all visible text and translate it accurately from ${pair.from} to ${pair.to}. Put the complete translated text inside extractedText and summarize clearly.`;
       } else if (initialPrefs.responseDetailLevel === 'detailed' && modeRef.current !== 'translate') {
         effectivePrompt = effectivePrompt
@@ -271,7 +266,7 @@ export default function ScannerPage() {
           detectedQr: qrInfo || null,
           translationMeta:
             modeRef.current === 'translate'
-              ? TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || null
+              ? SCANNER_TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || null
               : null,
         };
         upsertLocalScan(enrichedResult);
@@ -781,42 +776,19 @@ export default function ScannerPage() {
             </div>
           )}
 
-          {/* Language Pair Picker when Translate Mode is selected */}
+          {/* Language Pair Picker Trigger when Translate Mode is selected */}
           {mode === 'translate' && !analyzing && (
-            <div
-              style={{
-                display: 'flex',
-                gap: 6,
-                overflowX: 'auto',
-                maxWidth: '100%',
-                scrollbarWidth: 'none',
-                padding: '2px 4px',
-              }}
+            <button
+              type="button"
+              className="osee-glass-pill osee-glass-pill--dark"
+              onClick={() => setTranslateSheetOpen(true)}
+              style={{ fontSize: 12.5, padding: '0 14px', minHeight: 34 }}
             >
-              {TRANSLATE_PAIRS.map((pair) => {
-                const active = pair.id === translatePairId;
-                return (
-                  <button
-                    key={pair.id}
-                    type="button"
-                    onClick={() => setTranslatePairId(pair.id)}
-                    style={{
-                      whiteSpace: 'nowrap',
-                      padding: '5px 11px',
-                      borderRadius: 9999,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      background: active ? '#ffffff' : 'rgba(255, 255, 255, 0.18)',
-                      color: active ? '#111827' : '#ffffff',
-                      border: '1px solid rgba(255, 255, 255, 0.25)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {pair.label}
-                  </button>
-                );
-              })}
-            </div>
+              <Languages size={14} color="#c084fc" />
+              <span>{activeTranslatePair.label}</span>
+              <span style={{ opacity: 0.72, fontSize: 11.5 }}>({activeTranslatePair.nativeTo})</span>
+              <ChevronRight size={14} style={{ opacity: 0.75 }} />
+            </button>
           )}
 
           {/* Mode Menu Popover */}
@@ -1066,6 +1038,56 @@ export default function ScannerPage() {
             />
           )}
         </AnimatePresence>
+
+        {/* Interactive Translation Pair Picker Sheet */}
+        <BottomSheet
+          open={translateSheetOpen}
+          onClose={() => setTranslateSheetOpen(false)}
+          title="Select Translation Language"
+        >
+          <div className="osee-lang-grid">
+            {SCANNER_TRANSLATE_PAIRS.map((pair) => {
+              const active = pair.id === translatePairId;
+              return (
+                <button
+                  key={pair.id}
+                  type="button"
+                  className={`osee-lang-card ${active ? 'active' : ''}`}
+                  onClick={() => {
+                    setTranslatePairId(pair.id);
+                    setTranslateSheetOpen(false);
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 10,
+                      background: active ? '#7c3aed' : 'var(--bg-surface)',
+                      color: active ? '#ffffff' : 'var(--text-primary)',
+                      fontSize: 11.5,
+                      fontWeight: 750,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {pair.code}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)' }}>
+                      {pair.label}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                      {pair.nativeTo}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </BottomSheet>
 
         {/* Live Bluish-Purple Device Boundary Glow While Analyzing */}
         <GeminiEdgeGlow active={analyzing && initialPrefs.edgeGlowEnabled !== false} />

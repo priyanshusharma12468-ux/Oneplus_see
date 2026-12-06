@@ -48,6 +48,7 @@ import { scanService } from '../services/scanService.js';
 import { generateScanPdfFile } from '../utils/exportScanPdf.js';
 import { upsertLocalScan } from '../utils/localScans.js';
 import { MOTION_EASE } from '../utils/motion.js';
+import { LANGUAGE_OPTIONS } from '../utils/oseeOptions.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage, extractSafeHttpUrl } from '../utils/qrDecoder.js';
 import {
@@ -64,13 +65,6 @@ const MACRO_ICONS = {
 };
 
 const TILE_PALETTES = ['sky', 'mint', 'amber', 'lavender', 'rose', 'teal'];
-
-const TRANSLATE_TARGETS = [
-  { id: 'Hindi', label: 'हिन्दी (Hindi)' },
-  { id: 'English', label: 'English' },
-  { id: 'Spanish', label: 'Español' },
-  { id: 'French', label: 'Français' },
-];
 
 const CATEGORY_META = {
   food: {
@@ -280,6 +274,7 @@ export default function ResultsPage() {
   const [decodedQrState, setDecodedQrState] = useState(null);
   const [translating, setTranslating] = useState(false);
   const [translationState, setTranslationState] = useState(null);
+  const [translateSheetOpen, setTranslateSheetOpen] = useState(false);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
 
@@ -900,15 +895,32 @@ export default function ResultsPage() {
 
               {/* Translate to Hindi / English / Other Language Card */}
               <section className="osee-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 10 }}>
-                  <Languages size={15} color="#7c3aed" />
-                  <span className="osee-card-kicker" style={{ marginBottom: 0 }}>
-                    Translate {extractedTextItem ? 'text' : 'summary'}
-                  </span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <Languages size={15} color="#7c3aed" />
+                    <span className="osee-card-kicker" style={{ marginBottom: 0 }}>
+                      Translate {extractedTextItem ? 'text' : 'summary'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTranslateSheetOpen(true)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#6d28d9',
+                    }}
+                  >
+                    <span>All languages</span>
+                    <ChevronRight size={13} />
+                  </button>
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-                  {TRANSLATE_TARGETS.map((lang, idx) => (
+                  {LANGUAGE_OPTIONS.slice(0, 4).map((lang, idx) => (
                     <button
                       key={lang.id}
                       type="button"
@@ -922,7 +934,7 @@ export default function ResultsPage() {
                             : '1px solid transparent',
                       }}
                     >
-                      {lang.label}
+                      {lang.native} ({lang.code})
                     </button>
                   ))}
                 </div>
@@ -1143,6 +1155,58 @@ export default function ResultsPage() {
             <Camera size={17} />
           </button>
         </div>
+
+        {/* All Languages Translation Picker Sheet */}
+        <BottomSheet
+          open={translateSheetOpen}
+          onClose={() => setTranslateSheetOpen(false)}
+          title="Translate to Language"
+        >
+          <div className="osee-lang-grid">
+            {LANGUAGE_OPTIONS.map((lang) => {
+              const active = translationResult?.targetLanguage === lang.id;
+              return (
+                <button
+                  key={lang.id}
+                  type="button"
+                  disabled={translating}
+                  className={`osee-lang-card ${active ? 'active' : ''}`}
+                  onClick={() => {
+                    setTranslateSheetOpen(false);
+                    handleTranslate(lang.id);
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 10,
+                      background: lang.bg,
+                      color: lang.color,
+                      fontSize: 12,
+                      fontWeight: 750,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {lang.code}
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text-primary)' }}>
+                      {lang.id}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                      {lang.native}
+                    </div>
+                  </div>
+                  {active && <Check size={15} color="#7c3aed" />}
+                </button>
+              );
+            })}
+          </div>
+        </BottomSheet>
 
         {/* Share PDF & Summary Bottom Sheet */}
         <BottomSheet
