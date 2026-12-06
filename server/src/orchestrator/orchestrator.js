@@ -134,10 +134,15 @@ export class AIOrchestrator {
     }
 
     if (!agentsUsed.length) {
+      const primaryError = initialResults.find((item) => item?.res?.error)?.res?.error;
+      if (primaryError instanceof ApiError) {
+        throw primaryError;
+      }
+      const detail = primaryError?.message ? ` (${primaryError.message})` : '';
       throw new ApiError(
         502,
         'ALL_AGENTS_FAILED',
-        'Unable to analyze the image. All invoked AI agents failed or timed out.'
+        `Unable to analyze the image. All invoked AI agents failed or timed out.${detail}`
       );
     }
 

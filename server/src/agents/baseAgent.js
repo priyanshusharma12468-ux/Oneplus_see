@@ -48,6 +48,8 @@ export class BaseAgent {
               err?.code === 'AI_PROVIDER_NOT_CONFIGURED' ||
               err?.code === 'AI_PROVIDER_AUTH_ERROR' ||
               err?.code === 'AI_PROVIDER_UNAVAILABLE' ||
+              err?.code === 'AI_RATE_LIMITED' ||
+              err?.code === 'AI_TIMEOUT' ||
               err?.code === 'TIMEOUT_ERROR' ||
               err?.code === 'MODEL_TIMEOUT' ||
               err?.status === 400 ||

@@ -20,7 +20,7 @@ const envSchema = z.object({
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(200),
   AI_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(80),
   PUBLIC_AI_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(80),
-  AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(18000),
+  AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(25000),
   AGENT_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(1),
 });
 

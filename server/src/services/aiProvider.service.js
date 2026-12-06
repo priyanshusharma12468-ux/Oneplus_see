@@ -85,16 +85,26 @@ function isTemporaryUnavailableError(error) {
     error?.status === 503 ||
     error?.statusCode === 503 ||
     error?.code === 503 ||
+    error?.status === 500 ||
+    error?.statusCode === 500 ||
+    error?.status === 502 ||
+    error?.statusCode === 502 ||
+    error?.status === 504 ||
+    error?.statusCode === 504 ||
     error?.status === 429 ||
     error?.statusCode === 429 ||
     error?.status === 404 ||
     error?.statusCode === 404 ||
     error?.code === 'MODEL_TIMEOUT' ||
-    /503|429|UNAVAILABLE|high demand|RESOURCE_EXHAUSTED|NOT_FOUND/i.test(error?.message || '')
+    error?.code === 'ECONNRESET' ||
+    error?.code === 'ETIMEDOUT' ||
+    /500|502|503|504|429|UNAVAILABLE|INTERNAL|high demand|RESOURCE_EXHAUSTED|NOT_FOUND|fetch failed|network|socket/i.test(
+      error?.message || ''
+    )
   );
 }
 
-async function generateWithTimeout(client, params, timeoutMs = 14000) {
+async function generateWithTimeout(client, params, timeoutMs = 10000) {
   let timer;
   try {
     return await Promise.race([
@@ -179,11 +189,15 @@ export class GeminiAIProvider {
     let responseModel = model;
     let response;
     try {
-      response = await generateWithTimeout(this.client, {
-        model: responseModel,
-        contents,
-        config: generationConfig,
-      });
+      response = await generateWithTimeout(
+        this.client,
+        {
+          model: responseModel,
+          contents,
+          config: generationConfig,
+        },
+        10000
+      );
     } catch (error) {
       if (isAuthError(error)) {
         throw toAuthApiError(error);
@@ -198,14 +212,36 @@ export class GeminiAIProvider {
 
       responseModel = config.GEMINI_MODEL_FALLBACK;
       try {
-        response = await generateWithTimeout(this.client, {
-          model: responseModel,
-          contents,
-          config: generationConfig,
-        });
+        response = await generateWithTimeout(
+          this.client,
+          {
+            model: responseModel,
+            contents,
+            config: generationConfig,
+          },
+          12000
+        );
       } catch (fallbackError) {
         if (isAuthError(fallbackError)) {
           throw toAuthApiError(fallbackError);
+        }
+        if (fallbackError?.code === 'MODEL_TIMEOUT') {
+          throw new ApiError(
+            504,
+            'AI_TIMEOUT',
+            'Gemini is temporarily busy and timed out. Please try again in a moment.'
+          );
+        }
+        if (
+          fallbackError?.status === 429 ||
+          fallbackError?.statusCode === 429 ||
+          /429|RESOURCE_EXHAUSTED/i.test(fallbackError?.message || '')
+        ) {
+          throw new ApiError(
+            429,
+            'AI_RATE_LIMITED',
+            'Gemini is temporarily busy (rate limit reached). Please wait a few seconds and retry.'
+          );
         }
         if (isTemporaryUnavailableError(fallbackError)) {
           throw new ApiError(
