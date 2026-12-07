@@ -182,8 +182,8 @@ export class AIOrchestrator {
             !parallelPrimary.includes(name)
         );
 
-    // Execute secondary agents in parallel (max 3 secondary agents per scan to cap latency/cost)
-    const boundedAgents = plannedAgents.slice(0, 3).filter((agentName) => {
+    // Execute secondary agents in parallel (max 2 secondary agents per scan to cap RPM burst & latency)
+    const boundedAgents = plannedAgents.slice(0, 2).filter((agentName) => {
       const agent = this.agents[agentName];
       return Boolean(agent) && !context.visitedAgents.has(agentName);
     });

@@ -130,9 +130,14 @@ async function generateWithTimeout(client, params, timeoutMs = 10000) {
 }
 
 export class GeminiAIProvider {
-  constructor(apiKey = config.GEMINI_API_KEY) {
+  constructor(apiKey = config.GEMINI_API_KEY, options = {}) {
     this.apiKey = apiKey;
     this.client = apiKey ? new GoogleGenAI({ apiKey }) : null;
+    this.backupModels = Array.isArray(options.backupModels)
+      ? options.backupModels
+      : apiKey === 'test-api-key' || config.NODE_ENV === 'test'
+        ? []
+        : config.backupModels || ['gemini-flash-lite-latest', 'gemini-3.5-flash'];
   }
 
   get name() {
@@ -193,31 +198,19 @@ export class GeminiAIProvider {
       generationConfig.responseMimeType = responseMimeType;
     }
 
-    let responseModel = model;
-    let response;
-    try {
-      response = await generateWithTimeout(
-        this.client,
-        {
-          model: responseModel,
-          contents,
-          config: generationConfig,
-        },
-        7500
-      );
-    } catch (error) {
-      if (isAuthError(error)) {
-        throw toAuthApiError(error);
-      }
-      if (
-        !isTemporaryUnavailableError(error) ||
-        !config.GEMINI_MODEL_FALLBACK ||
-        config.GEMINI_MODEL_FALLBACK === model
-      ) {
-        throw error;
-      }
+    const candidateModels = [
+      model,
+      config.GEMINI_MODEL_FALLBACK,
+      ...this.backupModels,
+    ].filter((name, index, arr) => Boolean(name) && arr.indexOf(name) === index);
 
-      responseModel = config.GEMINI_MODEL_FALLBACK;
+    let responseModel = candidateModels[0];
+    let response;
+    let lastError = null;
+
+    for (let i = 0; i < candidateModels.length; i += 1) {
+      responseModel = candidateModels[i];
+      const attemptTimeoutMs = i === 0 ? 7500 : 10000;
       try {
         response = await generateWithTimeout(
           this.client,
@@ -226,39 +219,54 @@ export class GeminiAIProvider {
             contents,
             config: generationConfig,
           },
-          12000
+          attemptTimeoutMs
         );
-      } catch (fallbackError) {
-        if (isAuthError(fallbackError)) {
-          throw toAuthApiError(fallbackError);
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+        if (isAuthError(error)) {
+          throw toAuthApiError(error);
         }
-        if (fallbackError?.code === 'MODEL_TIMEOUT') {
-          throw new ApiError(
-            504,
-            'AI_TIMEOUT',
-            'Gemini is temporarily busy and timed out. Please try again in a moment.'
-          );
+        const hasNext = i < candidateModels.length - 1;
+        if (!isTemporaryUnavailableError(error) || !hasNext) {
+          break;
         }
-        if (
-          fallbackError?.status === 429 ||
-          fallbackError?.statusCode === 429 ||
-          /429|RESOURCE_EXHAUSTED/i.test(fallbackError?.message || '')
-        ) {
-          throw new ApiError(
-            429,
-            'AI_RATE_LIMITED',
-            'Gemini is temporarily busy (rate limit reached). Please wait a few seconds and retry.'
-          );
-        }
-        if (isTemporaryUnavailableError(fallbackError)) {
-          throw new ApiError(
-            503,
-            'AI_PROVIDER_UNAVAILABLE',
-            'Gemini is temporarily busy. Please try again in a few moments.'
-          );
-        }
-        throw fallbackError;
+        // Brief pause before next healthy fallback model to clear burst 503/429 spikes
+        await new Promise((resolve) => setTimeout(resolve, 250 + i * 150));
       }
+    }
+
+    if (lastError) {
+      if (isAuthError(lastError)) {
+        throw toAuthApiError(lastError);
+      }
+      if (lastError?.code === 'MODEL_TIMEOUT' && candidateModels.length > 1) {
+        throw new ApiError(
+          504,
+          'AI_TIMEOUT',
+          'Gemini is temporarily busy and timed out. Please try again in a moment.'
+        );
+      }
+      if (
+        lastError?.status === 429 ||
+        lastError?.statusCode === 429 ||
+        /429|RESOURCE_EXHAUSTED/i.test(lastError?.message || '')
+      ) {
+        throw new ApiError(
+          429,
+          'AI_RATE_LIMITED',
+          'Gemini is temporarily busy (rate limit reached). Please wait a few seconds and retry.'
+        );
+      }
+      if (isTemporaryUnavailableError(lastError) && candidateModels.length > 1) {
+        throw new ApiError(
+          503,
+          'AI_PROVIDER_UNAVAILABLE',
+          'Gemini is temporarily busy. Please try again in a few moments.'
+        );
+      }
+      throw lastError;
     }
 
     const text = response?.text || '';

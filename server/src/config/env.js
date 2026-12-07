@@ -14,7 +14,10 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL_FAST: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_MODEL_REASONING: z.string().default('gemini-3.5-flash-lite'),
-  GEMINI_MODEL_FALLBACK: z.string().default('gemini-3.5-flash'),
+  GEMINI_MODEL_FALLBACK: z.string().default('gemini-3-flash-preview'),
+  GEMINI_BACKUP_MODELS: z
+    .string()
+    .default('gemini-flash-lite-latest,gemini-3.5-flash'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(200),
@@ -39,9 +42,14 @@ export function loadConfig(source = process.env) {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+  const backupModels = parsed.GEMINI_BACKUP_MODELS.split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+
   return {
     ...parsed,
     corsOrigins,
+    backupModels,
     isSupabaseConfigured: Boolean(
       !isPlaceholder(parsed.SUPABASE_URL) &&
         !isPlaceholder(parsed.SUPABASE_ANON_KEY) &&
