@@ -481,65 +481,68 @@ export default function ScannerPage() {
           />
         )}
 
-        {/* Top Overlay Bar: History + Crop stacked left | Ask + Flashlight + Flip right */}
+        {/* Top Overlay Bar: History + Ask (same size) with Crop under History | Flashlight + Flip right */}
         <div className="osee-camera-topbar" style={{ alignItems: 'flex-start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button
-              type="button"
-              className="osee-glass-pill osee-glass-pill--dark"
-              onClick={handleTopLeftAction}
-              style={{ minWidth: 98, padding: '0 14px', fontSize: 13 }}
-            >
-              {analyzing ? (
-                <span>Cancel</span>
-              ) : previewUrl ? (
-                <span>Retake</span>
-              ) : (
-                <>
-                  <Clock size={14} />
-                  <span>History</span>
-                </>
-              )}
-            </button>
-
-            {!analyzing && (
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <button
                 type="button"
                 className="osee-glass-pill osee-glass-pill--dark"
-                onClick={() => {
-                  if (previewUrl) {
-                    setCropperOpen(true);
-                  } else {
-                    setCropBeforeScan((v) => !v);
-                  }
-                }}
-                style={{
-                  minWidth: 98,
-                  padding: '0 14px',
-                  fontSize: 13,
-                  background:
-                    cropBeforeScan || cropperOpen ? 'rgba(255, 255, 255, 0.92)' : undefined,
-                  color: cropBeforeScan || cropperOpen ? '#111827' : undefined,
-                }}
-                aria-pressed={cropBeforeScan}
-                aria-label="Select specific part of image"
+                onClick={handleTopLeftAction}
+                style={{ minWidth: 98, padding: '0 14px', fontSize: 13 }}
               >
-                <Crop size={14} />
-                <span>{previewUrl ? 'Select part' : cropBeforeScan ? 'Crop on' : 'Crop'}</span>
+                {analyzing ? (
+                  <span>Cancel</span>
+                ) : previewUrl ? (
+                  <span>Retake</span>
+                ) : (
+                  <>
+                    <Clock size={14} />
+                    <span>History</span>
+                  </>
+                )}
               </button>
-            )}
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {!analyzing && (
+                <button
+                  type="button"
+                  className="osee-glass-pill osee-glass-pill--dark"
+                  onClick={() => {
+                    if (previewUrl) {
+                      setCropperOpen(true);
+                    } else {
+                      setCropBeforeScan((v) => !v);
+                    }
+                  }}
+                  style={{
+                    minWidth: 98,
+                    padding: '0 14px',
+                    fontSize: 13,
+                    background:
+                      cropBeforeScan || cropperOpen ? 'rgba(255, 255, 255, 0.92)' : undefined,
+                    color: cropBeforeScan || cropperOpen ? '#111827' : undefined,
+                  }}
+                  aria-pressed={cropBeforeScan}
+                  aria-label="Select specific part of image"
+                >
+                  <Crop size={14} />
+                  <span>{previewUrl ? 'Select part' : cropBeforeScan ? 'Crop on' : 'Crop'}</span>
+                </button>
+              )}
+            </div>
+
             <button
               type="button"
               className="osee-glass-pill osee-glass-pill--dark"
               onClick={() => setShowPromptBar((v) => !v)}
-              style={{ padding: '0 13px', fontSize: 13 }}
+              style={{ minWidth: 98, padding: '0 14px', fontSize: 13 }}
             >
-              <Sparkles size={13} />
+              <Sparkles size={14} />
               <span>{prompt ? 'Focus set' : 'Ask'}</span>
             </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
 
             {cameraActive && !previewUrl && (
               <>
