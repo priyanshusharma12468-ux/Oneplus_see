@@ -24,6 +24,8 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL_FAST
-        value: gemini-3.5-flash
+        value: gemini-3.5-flash-lite
       - key: GEMINI_MODEL_REASONING
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_MODEL_FALLBACK
         value: gemini-3.5-flash

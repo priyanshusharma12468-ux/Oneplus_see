@@ -11,6 +11,13 @@ function estimateCostUsd(model, inputTokens = 0, outputTokens = 0) {
   return Number(cost.toFixed(6));
 }
 
+function unwrapJsonObject(parsed) {
+  if (Array.isArray(parsed)) {
+    return parsed[0] && typeof parsed[0] === 'object' ? parsed[0] : null;
+  }
+  return parsed && typeof parsed === 'object' ? parsed : null;
+}
+
 function safeParseJson(rawText) {
   if (!rawText || typeof rawText !== 'string') return null;
   const trimmed = rawText.trim();
@@ -20,13 +27,13 @@ function safeParseJson(rawText) {
     .replace(/\s*```$/i, '')
     .trim();
   try {
-    return JSON.parse(unwrapped);
+    return unwrapJsonObject(JSON.parse(unwrapped));
   } catch {
     const start = unwrapped.indexOf('{');
     const end = unwrapped.lastIndexOf('}');
     if (start !== -1 && end > start) {
       try {
-        return JSON.parse(unwrapped.slice(start, end + 1));
+        return unwrapJsonObject(JSON.parse(unwrapped.slice(start, end + 1)));
       } catch {
         return null;
       }
@@ -196,7 +203,7 @@ export class GeminiAIProvider {
           contents,
           config: generationConfig,
         },
-        10000
+        7500
       );
     } catch (error) {
       if (isAuthError(error)) {
