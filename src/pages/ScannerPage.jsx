@@ -4,7 +4,9 @@ import {
   ArrowLeftRight,
   ArrowUp,
   Camera,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Crop,
   Flashlight,
@@ -81,7 +83,11 @@ export default function ScannerPage() {
     capturePhoto,
   } = useCamera();
   const pinchStateRef = useRef({ active: false, startDist: 0, startZoom: 1 });
+  const pipVideoRef = useRef(null);
+  const zoomIdleTimerRef = useRef(null);
   const [isPinching, setIsPinching] = useState(false);
+  const [isZooming, setIsZooming] = useState(false);
+  const [pipExpanded, setPipExpanded] = useState(true);
 
   const [initialPrefs] = useState(() => loadUserPreferences());
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
@@ -102,6 +108,30 @@ export default function ScannerPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [stageLabel, setStageLabel] = useState('Understanding image...');
   const [analysisError, setAnalysisError] = useState('');
+
+  const handleZoomChange = useCallback(
+    (nextZoomVal) => {
+      applyZoom(nextZoomVal);
+      triggerFeedback('zoom');
+      setIsZooming(true);
+      setModeMenuOpen(false);
+      if (zoomIdleTimerRef.current) {
+        clearTimeout(zoomIdleTimerRef.current);
+      }
+      zoomIdleTimerRef.current = setTimeout(() => {
+        setIsZooming(false);
+      }, 900);
+    },
+    [applyZoom]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (zoomIdleTimerRef.current) {
+        clearTimeout(zoomIdleTimerRef.current);
+      }
+    };
+  }, []);
 
   const modeRef = useRef(mode);
   const compareLayoutRef = useRef(compareLayout);
@@ -279,6 +309,23 @@ export default function ScannerPage() {
   const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
   const bothCompareSlotsReady = Boolean(compareSlots.A.file && compareSlots.B.file);
   const anyCompareSlotsFilled = Boolean(compareSlots.A.url || compareSlots.B.url);
+  const showTelephotoPip = cameraActive && !previewUrl && !analyzing && zoom > 2;
+  const hideModeForZoom = cameraActive && !previewUrl && !analyzing && (isZooming || zoom > 1.05);
+
+  useEffect(() => {
+    const pipEl = pipVideoRef.current;
+    const mainEl = videoRef.current;
+    if (!showTelephotoPip || !pipEl || !mainEl?.srcObject) {
+      if (pipEl && pipEl.srcObject) {
+        pipEl.srcObject = null;
+      }
+      return;
+    }
+    if (pipEl.srcObject !== mainEl.srcObject) {
+      pipEl.srcObject = mainEl.srcObject;
+    }
+    pipEl.play?.().catch(() => {});
+  }, [showTelephotoPip, videoRef]);
 
   const handleShutterPress = async () => {
     if (analyzing) return;
@@ -683,20 +730,20 @@ export default function ScannerPage() {
           onDoubleClick={() => {
             if (!cameraActive || previewUrl || analyzing) return;
             const nextZoom = Math.abs(zoom - 1) < 0.25 ? Math.min(2, maxZoom) : 1;
-            applyZoom(nextZoom);
-            triggerFeedback('zoom');
+            handleZoomChange(nextZoom);
           }}
           onWheel={(e) => {
             if (!cameraActive || previewUrl || analyzing) return;
             const delta = e.deltaY < 0 ? 0.25 : -0.25;
-            applyZoom(zoom + delta);
-            triggerFeedback('zoom');
+            handleZoomChange(zoom + delta);
           }}
           onTouchStart={(e) => {
             if (!cameraActive || previewUrl || e.touches.length !== 2) return;
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             setIsPinching(true);
+            setIsZooming(true);
+            setModeMenuOpen(false);
             pinchStateRef.current = {
               active: true,
               startDist: Math.hypot(dx, dy) || 1,
@@ -709,8 +756,7 @@ export default function ScannerPage() {
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             const dist = Math.hypot(dx, dy);
             const ratio = dist / pinchStateRef.current.startDist;
-            applyZoom(pinchStateRef.current.startZoom * ratio);
-            triggerFeedback('zoom');
+            handleZoomChange(pinchStateRef.current.startZoom * ratio);
           }}
           onTouchEnd={() => {
             pinchStateRef.current.active = false;
@@ -737,25 +783,9 @@ export default function ScannerPage() {
           {cameraActive && !previewUrl && !analyzing && Math.abs(zoom - 1) >= 0.08 && (
             <button
               type="button"
-              onClick={() => {
-                applyZoom(1);
-                triggerFeedback('zoom');
-              }}
+              className="osee-zoom-reset-pill"
+              onClick={() => handleZoomChange(1)}
               aria-label="Reset camera zoom to 1x"
-              style={{
-                position: 'absolute',
-                top: 8,
-                padding: '4px 12px',
-                borderRadius: 9999,
-                background: 'rgba(18, 20, 26, 0.65)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                border: '1px solid rgba(250, 204, 21, 0.45)',
-                color: '#facc15',
-                fontSize: 12,
-                fontWeight: 750,
-                zIndex: 9,
-              }}
             >
               {zoom.toFixed(1)}× · Reset
             </button>
@@ -855,8 +885,60 @@ export default function ScannerPage() {
 
         {/* Bottom Action Controls */}
         <div className="osee-camera-bottom" style={{ gap: 12 }}>
+          {/* >2x Live Telephoto PIP Mini-Viewfinder Capsule */}
+          <AnimatePresence>
+            {showTelephotoPip && (
+              <motion.div
+                className="osee-zoom-pip-pill"
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 10, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.94 }}
+                transition={{ duration: 0.18, ease: MOTION_EASE }}
+                aria-label={`Live telephoto preview at ${zoom.toFixed(1)}x`}
+              >
+                <div className="osee-zoom-pip-frame">
+                  <video
+                    ref={pipVideoRef}
+                    className="osee-zoom-pip-video"
+                    autoPlay
+                    playsInline
+                    muted
+                  />
+                  <span
+                    className="osee-zoom-pip-reticle"
+                    style={{
+                      width: `${Math.max(20, Math.min(92, (1 / zoom) * 100))}%`,
+                      height: `${Math.max(20, Math.min(92, (1 / zoom) * 100))}%`,
+                    }}
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  data-feedback="custom"
+                  className="osee-zoom-pip-readout"
+                  onClick={() => handleZoomChange(1)}
+                  title="Tap to reset zoom to 1×"
+                >
+                  {zoom.toFixed(1)}×
+                </button>
+
+                <button
+                  type="button"
+                  className="osee-zoom-pip-chevron"
+                  onClick={() => setPipExpanded((v) => !v)}
+                  aria-label={pipExpanded ? 'Hide zoom presets' : 'Show zoom presets'}
+                  aria-expanded={pipExpanded}
+                >
+                  {pipExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {/* Camera Zoom Controls (presets + smooth dial slider) */}
-          {cameraActive && !previewUrl && !analyzing && (
+          {cameraActive && !previewUrl && !analyzing && (!showTelephotoPip || pipExpanded) && (
             <div className="osee-zoom-bar" aria-label="Camera zoom controls">
               {(minZoom < 0.9 ? [0.6, 1, 2, 3, 5] : [1, 2, 3, 5])
                 .filter((preset) => preset >= minZoom - 0.05 && preset <= maxZoom + 0.05)
@@ -868,10 +950,7 @@ export default function ScannerPage() {
                       type="button"
                       data-feedback="custom"
                       className={`osee-zoom-pill ${isSelected ? 'active' : ''}`}
-                      onClick={() => {
-                        applyZoom(preset);
-                        triggerFeedback('zoom');
-                      }}
+                      onClick={() => handleZoomChange(preset)}
                     >
                       {preset}×
                     </button>
@@ -884,10 +963,7 @@ export default function ScannerPage() {
                 max={maxZoom}
                 step={0.1}
                 value={zoom}
-                onChange={(e) => {
-                  applyZoom(Number(e.target.value));
-                  triggerFeedback('zoom');
-                }}
+                onChange={(e) => handleZoomChange(Number(e.target.value))}
                 className="osee-zoom-range"
                 aria-label="Fine zoom level"
               />
@@ -1034,9 +1110,9 @@ export default function ScannerPage() {
             </div>
           )}
 
-          {/* Mode Menu Popover (Auto detect & Compare) */}
+          {/* Mode Menu Popover (hidden while zooming) */}
           <AnimatePresence>
-            {modeMenuOpen && (
+            {modeMenuOpen && !hideModeForZoom && (
               <motion.div
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -1102,18 +1178,20 @@ export default function ScannerPage() {
             )}
           </AnimatePresence>
 
-          <button
-            type="button"
-            className="osee-mode-pill"
-            onClick={() => setModeMenuOpen((v) => !v)}
-            aria-expanded={modeMenuOpen}
-          >
-            <span className="osee-mode-thumb" style={{ background: activeMode.badgeBg }}>
-              <ActiveModeIcon size={13} />
-            </span>
-            <span>{activeMode.label}</span>
-            <ChevronRight size={15} style={{ opacity: 0.85 }} />
-          </button>
+          {!hideModeForZoom && (
+            <button
+              type="button"
+              className="osee-mode-pill"
+              onClick={() => setModeMenuOpen((v) => !v)}
+              aria-expanded={modeMenuOpen}
+            >
+              <span className="osee-mode-thumb" style={{ background: activeMode.badgeBg }}>
+                <ActiveModeIcon size={13} />
+              </span>
+              <span>{activeMode.label}</span>
+              <ChevronRight size={15} style={{ opacity: 0.85 }} />
+            </button>
+          )}
 
           <div className="osee-shutter-row">
             <button
