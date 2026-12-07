@@ -781,18 +781,7 @@ export default function ScannerPage() {
           )}
 
           {analyzing && (
-            <div
-              style={{
-                zIndex: 12,
-                padding: '18px 24px',
-                borderRadius: 24,
-                background: 'rgba(18, 20, 26, 0.72)',
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
-                border: '1px solid rgba(255, 255, 255, 0.16)',
-                boxShadow: '0 16px 40px rgba(0, 0, 0, 0.35)',
-              }}
-            >
+            <div style={{ zIndex: 12, pointerEvents: 'none' }}>
               <AnimatedOseeSparkle size={50} label={stageLabel} />
             </div>
           )}
