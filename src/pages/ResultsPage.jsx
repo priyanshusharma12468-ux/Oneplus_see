@@ -1126,11 +1126,21 @@ export default function ResultsPage() {
           <button
             type="button"
             className="btn btn-primary"
-            style={{ flex: 1, minHeight: 42, borderRadius: 9999, fontSize: 13.5 }}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 38,
+              padding: '0 12px',
+              borderRadius: 9999,
+              fontSize: 13,
+              gap: 6,
+            }}
             onClick={() => navigate(`/chat?scanId=${encodeURIComponent(scan.scanId || scan.id)}`)}
           >
-            <MessageSquare size={15} />
-            <span>Ask AI Follow-up</span>
+            <MessageSquare size={14} style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Ask AI
+            </span>
           </button>
 
           {quickBuyInfo && (
