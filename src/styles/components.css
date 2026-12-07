@@ -1883,7 +1883,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* Results sheet uses a light pastel aesthetic, so .osee-card always stays bright frosted white */
+/* Results sheet adapts to light and dark theme */
 :root[data-glance='on'] .osee-card {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(18px) saturate(155%);
@@ -2233,4 +2233,375 @@
 
 .osee-buy-link-btn:active {
   transform: scale(0.985);
+}
+
+/* Result sheet helper classes (light defaults + full dark mode overrides) */
+.osee-sample-pill {
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.65);
+  color: #4b5563;
+}
+
+.osee-card--qr {
+  background: linear-gradient(180deg, #f2faff 0%, #ffffff 65%);
+}
+
+.osee-card--food-cal {
+  background: linear-gradient(180deg, #fffdf8 0%, #ffffff 100%);
+}
+
+.osee-card--food-hl {
+  background: linear-gradient(180deg, #f5fbf6 0%, #ffffff 55%);
+}
+
+.osee-qr-box {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #eef7ff;
+  border: 1px solid #cfe7ff;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-all;
+}
+
+.osee-tip-box--amber {
+  background: #fef9ee;
+  border-color: #fde68a;
+}
+
+.osee-price-chip {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.osee-translation-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 15px;
+  background: #f5f1ff;
+  border: 1px solid #e9d5ff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.osee-translation-lang {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: #6d28d9;
+}
+
+.osee-translation-copy,
+.osee-translate-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #5b21b6;
+}
+
+.osee-action-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: #f3f4f6;
+  color: #111827;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+
+.osee-action-circle--lg {
+  width: 42px;
+  height: 42px;
+}
+
+.osee-action-circle--buy {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.osee-action-circle--saved {
+  background: #eaf2ff;
+  color: #1d4ed8;
+}
+
+.osee-action-circle--liked {
+  background: #fdeef3;
+  color: #be185d;
+}
+
+.osee-action-circle--star {
+  background: #fef6e0;
+  color: #b45309;
+}
+
+:root[data-theme='dark'] .osee-result-sheet {
+  color: #f3f4f6;
+}
+
+:root[data-theme='dark'] .osee-sheet--food {
+  background: linear-gradient(180deg, #242419 0%, #181913 38%, #10110e 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet--plant {
+  background: linear-gradient(180deg, #1a251c 0%, #141b15 38%, #0f1410 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet--stone {
+  background: linear-gradient(180deg, #22211f 0%, #181716 38%, #111110 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet--cool {
+  background: linear-gradient(180deg, #18202c 0%, #131821 38%, #0f1218 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet--medicine {
+  background: linear-gradient(180deg, #162525 0%, #121c1d 38%, #0e1415 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet--book {
+  background: linear-gradient(180deg, #211b2b 0%, #16131f 38%, #100e16 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet--fashion {
+  background: linear-gradient(180deg, #291c20 0%, #1c1417 38%, #140f11 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet--landmark {
+  background: linear-gradient(180deg, #282119 0%, #1b1712 38%, #13110e 100%);
+}
+
+:root[data-theme='dark'] .osee-sheet-title {
+  color: #f3f4f6;
+}
+
+:root[data-theme='dark'] .osee-result-sheet .osee-glass-pill {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f3f4f6;
+}
+
+:root[data-theme='dark'] .osee-sticker-frame,
+:root[data-theme='dark'] .osee-sticker-label {
+  background: #1d222e;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+}
+
+:root[data-theme='dark'] .osee-sticker-label h1 {
+  color: #f8fafc;
+}
+
+:root[data-theme='dark'] .osee-sample-pill {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .osee-card {
+  background: #171a22;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+  color: #f3f4f6;
+}
+
+:root[data-theme='dark'][data-glance='on'] .osee-card {
+  background: rgba(24, 28, 38, 0.88);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 10px 26px -8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+:root[data-theme='dark'] .osee-card--qr {
+  background: linear-gradient(180deg, rgba(14, 116, 144, 0.16) 0%, #171a22 65%);
+}
+
+:root[data-theme='dark'] .osee-card--food-cal {
+  background: linear-gradient(180deg, rgba(249, 115, 22, 0.1) 0%, #171a22 100%);
+}
+
+:root[data-theme='dark'] .osee-card--food-hl {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, #171a22 55%);
+}
+
+:root[data-theme='dark'] .osee-card-kicker {
+  color: #9ca3af;
+}
+
+:root[data-theme='dark'] .osee-result-sheet .ai-prose,
+:root[data-theme='dark'] .osee-result-sheet .ai-prose-heading,
+:root[data-theme='dark'] .osee-result-sheet .ai-prose-p,
+:root[data-theme='dark'] .osee-result-sheet .ai-prose-list-item,
+:root[data-theme='dark'] .osee-result-sheet .ai-prose-step {
+  color: #e5e7eb;
+}
+
+:root[data-theme='dark'] .osee-result-sheet .ai-step-badge {
+  background: #262b36;
+  border-color: #374151;
+  color: #f3f4f6;
+}
+
+:root[data-theme='dark'] .osee-tag-chip {
+  background: #232834;
+  color: #e5e7eb;
+}
+:root[data-theme='dark'] .osee-tag-chip--0 { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+:root[data-theme='dark'] .osee-tag-chip--1 { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+:root[data-theme='dark'] .osee-tag-chip--2 { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+:root[data-theme='dark'] .osee-tag-chip--3 { background: rgba(139, 92, 246, 0.22); color: #c4b5fd; }
+:root[data-theme='dark'] .osee-tag-chip--4 { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+:root[data-theme='dark'] .osee-tag-chip--5 { background: rgba(20, 184, 166, 0.2); color: #5eead4; }
+
+:root[data-theme='dark'] .osee-macro-name { color: #f3f4f6; }
+:root[data-theme='dark'] .osee-macro-level { color: #9ca3af; }
+:root[data-theme='dark'] .osee-macro-seg { background: #262c38; }
+
+:root[data-theme='dark'] .osee-attr-tile {
+  background: #1f2430;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+:root[data-theme='dark'] .osee-attr-tile--sky {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.28);
+}
+:root[data-theme='dark'] .osee-attr-tile--mint {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+:root[data-theme='dark'] .osee-attr-tile--amber {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.28);
+}
+:root[data-theme='dark'] .osee-attr-tile--lavender {
+  background: rgba(139, 92, 246, 0.15);
+  border-color: rgba(167, 139, 250, 0.3);
+}
+:root[data-theme='dark'] .osee-attr-tile--rose {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.28);
+}
+:root[data-theme='dark'] .osee-attr-tile--teal {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: rgba(45, 212, 191, 0.28);
+}
+
+:root[data-theme='dark'] .osee-attr-label { color: #a1a9b8; }
+:root[data-theme='dark'] .osee-attr-value { color: #f8fafc; }
+
+:root[data-theme='dark'] .osee-confidence-chip {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .osee-tip-box {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.28);
+  color: #e5e7eb;
+}
+
+:root[data-theme='dark'] .osee-tip-box--amber {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+:root[data-theme='dark'] .osee-safety-box {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #e5e7eb;
+}
+
+:root[data-theme='dark'] .osee-ocr-box {
+  background: #1d222e;
+  border-color: #2f3747;
+}
+
+:root[data-theme='dark'] .osee-qr-box {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #e0f2fe;
+}
+
+:root[data-theme='dark'] .osee-followup-btn {
+  background: #1e2430;
+  border-color: #2c3546;
+  color: #f3f4f6;
+}
+:root[data-theme='dark'] .osee-followup-btn:hover {
+  background: #272f3f;
+}
+
+:root[data-theme='dark'] .osee-buy-link-btn {
+  background: rgba(234, 88, 12, 0.14);
+  border-color: rgba(251, 146, 60, 0.34);
+  color: #fdba74;
+}
+:root[data-theme='dark'] .osee-buy-link-btn:hover {
+  background: rgba(234, 88, 12, 0.22);
+}
+
+:root[data-theme='dark'] .osee-price-chip {
+  background: rgba(234, 88, 12, 0.22);
+  color: #fdba74;
+}
+
+:root[data-theme='dark'] .osee-translation-box {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(167, 139, 250, 0.3);
+}
+:root[data-theme='dark'] .osee-translation-lang,
+:root[data-theme='dark'] .osee-translation-copy,
+:root[data-theme='dark'] .osee-translate-all-btn {
+  color: #c4b5fd;
+}
+
+:root[data-theme='dark'] .osee-floating-actions,
+:root[data-theme='dark'][data-glance='on'] .osee-floating-actions {
+  background: rgba(20, 24, 33, 0.92);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme='dark'] .osee-result-sheet .btn-primary,
+:root[data-theme='dark'] .osee-floating-actions .btn-primary {
+  background: #f3f4f6;
+  color: #111827;
+}
+:root[data-theme='dark'] .osee-result-sheet .btn-primary:hover:not(:disabled),
+:root[data-theme='dark'] .osee-floating-actions .btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+:root[data-theme='dark'] .osee-result-sheet .btn-secondary {
+  background: #222734;
+  color: #f3f4f6;
+  border-color: #374151;
+}
+
+:root[data-theme='dark'] .osee-action-circle {
+  background: #252b37;
+  color: #f3f4f6;
+}
+:root[data-theme='dark'] .osee-action-circle--buy {
+  background: rgba(234, 88, 12, 0.22);
+  color: #fdba74;
+}
+:root[data-theme='dark'] .osee-action-circle--saved {
+  background: rgba(59, 130, 246, 0.24);
+  color: #93c5fd;
+}
+:root[data-theme='dark'] .osee-action-circle--liked {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+}
+:root[data-theme='dark'] .osee-action-circle--star {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
 }

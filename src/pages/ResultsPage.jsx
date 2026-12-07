@@ -616,17 +616,7 @@ export default function ResultsPage() {
               </div>
 
               {scan.isSample && (
-                <span
-                  style={{
-                    marginTop: 10,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '3px 10px',
-                    borderRadius: 9999,
-                    background: 'rgba(255,255,255,0.65)',
-                    color: '#4b5563',
-                  }}
-                >
+                <span className="osee-sample-pill">
                   Sample OSee Preview
                 </span>
               )}
@@ -636,7 +626,7 @@ export default function ResultsPage() {
             <div className="osee-cards-stack">
               {/* QR / Website Action Card (shown whenever QR decoded or Code category scanned) */}
               {(effectiveQr || isCode) && (
-                <section className="osee-card" style={{ background: 'linear-gradient(180deg, #f2faff 0%, #ffffff 65%)' }}>
+                <section className="osee-card osee-card--qr">
                   <div className="osee-meta-strip" style={{ marginBottom: 8 }}>
                     <span className="osee-category-chip" style={{ background: '#cffafe', color: '#155e75' }}>
                       <QrCode size={12} />
@@ -646,18 +636,7 @@ export default function ResultsPage() {
 
                   {effectiveQr ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <div
-                        style={{
-                          padding: '10px 12px',
-                          borderRadius: 14,
-                          background: '#eef7ff',
-                          border: '1px solid #cfe7ff',
-                          fontSize: 13.5,
-                          fontWeight: 600,
-                          color: '#0f172a',
-                          wordBreak: 'break-all',
-                        }}
-                      >
+                      <div className="osee-qr-box">
                         {effectiveQr.rawValue}
                       </div>
 
@@ -687,7 +666,7 @@ export default function ResultsPage() {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <p style={{ fontSize: 13, color: '#475569', lineHeight: 1.45 }}>
+                      <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                         Could not read the QR pattern from the full frame. Crop tightly around the QR square to decode and open its link.
                       </p>
                       {scan.imageUrl && (
@@ -709,7 +688,7 @@ export default function ResultsPage() {
               {isFood && nutrition ? (
                 <>
                   {/* Card 1: Calorie Estimate + Pastel Ingredient Chips */}
-                  <section className="osee-card" style={{ background: 'linear-gradient(180deg, #fffdf8 0%, #ffffff 100%)' }}>
+                  <section className="osee-card osee-card--food-cal">
                     <div className="osee-meta-strip">
                       <span
                         className="osee-category-chip"
@@ -730,7 +709,7 @@ export default function ResultsPage() {
                       <span style={{ fontSize: 30, fontWeight: 750, letterSpacing: '-0.025em' }}>
                         ≈ {nutrition.caloriesValue}
                       </span>
-                      <span style={{ fontSize: 14, fontWeight: 500, color: '#374151' }}>
+                      <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-secondary)' }}>
                         {nutrition.caloriesUnit}
                       </span>
                     </div>
@@ -780,7 +759,7 @@ export default function ResultsPage() {
 
                   {/* Card 3: Nutritional Highlights */}
                   {nutrition.highlights?.length > 0 && (
-                    <section className="osee-card" style={{ background: 'linear-gradient(180deg, #f5fbf6 0%, #ffffff 55%)' }}>
+                    <section className="osee-card osee-card--food-hl">
                       <div className="osee-card-kicker">Nutritional highlights</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         {nutrition.highlights.map((hl) => (
@@ -791,7 +770,7 @@ export default function ResultsPage() {
                               </span>
                             </div>
                             <h2 style={{ fontSize: 16, fontWeight: 700 }}>{hl.title}</h2>
-                            <p style={{ fontSize: 13.5, color: '#374151', lineHeight: 1.5 }}>
+                            <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                               {hl.description}
                             </p>
                           </div>
@@ -806,13 +785,13 @@ export default function ResultsPage() {
                       <div className="osee-card-kicker">Health tips</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {nutrition.healthTips.map((tip, idx) => (
-                          <div key={idx} className="osee-tip-box" style={{ background: '#fef9ee', borderColor: '#fde68a' }}>
+                          <div key={idx} className="osee-tip-box osee-tip-box--amber">
                             <Lightbulb size={15} color="#d97706" style={{ flexShrink: 0, marginTop: 2 }} />
                             <span>{tip}</span>
                           </div>
                         ))}
                       </div>
-                      <p style={{ fontSize: 11.5, color: '#8e8e93', marginTop: 12 }}>
+                      <p style={{ fontSize: 11.5, color: 'var(--text-tertiary)', marginTop: 12 }}>
                         All nutrition figures are approximate visual estimates.
                       </p>
                     </section>
@@ -837,11 +816,11 @@ export default function ResultsPage() {
                       )}
                     </div>
 
-                    <h2 style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: 8 }}>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
                       {overviewHeading}
                     </h2>
 
-                    <div style={{ color: '#1f2937' }}>
+                    <div style={{ color: 'var(--text-primary)' }}>
                       <MarkdownText content={scan.summary} />
                     </div>
 
@@ -880,21 +859,18 @@ export default function ResultsPage() {
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                           <ShoppingBag size={16} color="#ea580c" />
-                          <h2 style={{ fontSize: 15.5, fontWeight: 700, color: '#111827' }}>
+                          <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)' }}>
                             🛍️ Quick Buy online
                           </h2>
                         </div>
                         {quickBuyInfo.estimatedPrice && (
-                          <span
-                            className="osee-category-chip"
-                            style={{ background: '#ffedd5', color: '#9a3412' }}
-                          >
+                          <span className="osee-category-chip osee-price-chip">
                             {quickBuyInfo.estimatedPrice}
                           </span>
                         )}
                       </div>
 
-                      <p style={{ fontSize: 12.5, color: '#4b5563', marginBottom: 10, lineHeight: 1.4 }}>
+                      <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 10, lineHeight: 1.4 }}>
                         Shop <strong>{quickBuyInfo.productName}</strong> from trusted online stores:
                       </p>
 
@@ -929,7 +905,7 @@ export default function ResultsPage() {
                   {/* Practical Care & Usage Tips Card */}
                   {practicalTips.length > 0 && (
                     <section className="osee-card">
-                      <h2 style={{ fontSize: 15.5, fontWeight: 700, color: '#111827', marginBottom: 10 }}>
+                      <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
                         🛠️ Usage &amp; practical insights
                       </h2>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -948,20 +924,20 @@ export default function ResultsPage() {
                     <section className="osee-card">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                         <AlertTriangle size={17} color="#d97706" fill="#fef08a" />
-                        <h2 style={{ fontSize: 15.5, fontWeight: 700, color: '#111827' }}>
+                        <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)' }}>
                           {isMedicine ? '🛡️ Medical & safety notice' : '🛡️ Safety & maintenance advice'}
                         </h2>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {isMedicine && (
                           <div className="osee-safety-box">
-                            <strong style={{ color: '#92400e' }}>Verify packaging: </strong>
+                            <strong style={{ color: '#f59e0b' }}>Verify packaging: </strong>
                             Always read the printed dosage label and consult a doctor or pharmacist before use.
                           </div>
                         )}
                         {safetyPrecautions.map((item, idx) => (
                           <div key={idx} className="osee-safety-box">
-                            <strong style={{ color: '#111827' }}>{item.title}: </strong>
+                            <strong style={{ color: 'var(--text-primary)' }}>{item.title}: </strong>
                             {item.description}
                           </div>
                         ))}
@@ -1002,7 +978,7 @@ export default function ResultsPage() {
                             whiteSpace: 'pre-wrap',
                             fontSize: 13.5,
                             lineHeight: 1.55,
-                            color: '#1f2937',
+                            color: 'var(--text-primary)',
                           }}
                         >
                           {extractedTextItem.value}
@@ -1024,14 +1000,11 @@ export default function ResultsPage() {
                   </div>
                   <button
                     type="button"
+                    className="osee-translate-all-btn"
                     onClick={() => setTranslateSheetOpen(true)}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
                       fontSize: 12,
                       fontWeight: 650,
-                      color: '#5b21b6',
                     }}
                   >
                     <span>All languages</span>
@@ -1060,39 +1033,29 @@ export default function ResultsPage() {
                 </div>
 
                 {translating && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: '#6b7280' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--text-tertiary)' }}>
                     <Loader2 size={14} className="spin-icon" />
                     <span>Translating...</span>
                   </div>
                 )}
 
                 {translationResult?.translated && !translating && (
-                  <div
-                    style={{
-                      marginTop: 12,
-                      padding: 12,
-                      borderRadius: 15,
-                      background: '#f5f1ff',
-                      border: '1px solid #e9d5ff',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
-                    }}
-                  >
+                  <div className="osee-translation-box">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 650, color: '#6d28d9' }}>
+                      <span className="osee-translation-lang">
                         {translationResult.targetLanguage}
                       </span>
                       <button
                         type="button"
+                        className="osee-translation-copy"
                         onClick={() => handleCopyText(translationResult.translated, setCopiedTrans)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: '#5b21b6' }}
+                        style={{ fontSize: 11.5 }}
                       >
                         {copiedTrans ? <Check size={12} /> : <Copy size={12} />}
                         <span>{copiedTrans ? 'Copied' : 'Copy'}</span>
                       </button>
                     </div>
-                    <p style={{ fontSize: 14, lineHeight: 1.58, color: '#1f2937', whiteSpace: 'pre-wrap' }}>
+                    <p style={{ fontSize: 14, lineHeight: 1.58, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
                       {translationResult.translated}
                     </p>
                   </div>
@@ -1115,13 +1078,13 @@ export default function ResultsPage() {
                           fontSize: 13,
                         }}
                       >
-                        <span style={{ color: '#1f2937' }}>{src.title}</span>
+                        <span style={{ color: 'var(--text-primary)' }}>{src.title}</span>
                         {src.url && (
                           <a
                             href={src.url}
                             target="_blank"
                             rel="noreferrer"
-                            style={{ color: '#2563eb', flexShrink: 0 }}
+                            style={{ color: 'var(--accent-lens)', flexShrink: 0 }}
                             aria-label={`Open ${src.title}`}
                           >
                             <ExternalLink size={14} />
@@ -1152,7 +1115,7 @@ export default function ResultsPage() {
                         }
                       >
                         <span>{question}</span>
-                        <ChevronRight size={15} color="#6b7280" style={{ flexShrink: 0 }} />
+                        <ChevronRight size={15} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
                       </button>
                     ))}
                   </div>
@@ -1177,6 +1140,7 @@ export default function ResultsPage() {
           {quickBuyInfo && (
             <button
               type="button"
+              className="osee-action-circle osee-action-circle--buy"
               onClick={() => {
                 document.getElementById('osee-quick-buy-card')?.scrollIntoView({
                   behavior: 'smooth',
@@ -1185,17 +1149,6 @@ export default function ResultsPage() {
               }}
               aria-label="Quick Buy online"
               title="Quick Buy"
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 9999,
-                background: '#ffedd5',
-                color: '#c2410c',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
             >
               <ShoppingBag size={16} />
             </button>
@@ -1205,58 +1158,28 @@ export default function ResultsPage() {
             <>
               <button
                 type="button"
+                className={`osee-action-circle ${isSaved ? 'osee-action-circle--saved' : ''}`}
                 onClick={handleSave}
                 aria-label={isSaved ? 'Remove from Saved' : 'Save to history'}
                 title={isSaved ? 'Saved' : 'Save'}
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 9999,
-                  background: isSaved ? '#eaf2ff' : '#f3f4f6',
-                  color: isSaved ? '#1d4ed8' : '#111827',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
               >
                 <Bookmark size={16} fill={isSaved ? 'currentColor' : 'none'} />
               </button>
               <button
                 type="button"
+                className={`osee-action-circle ${isLiked ? 'osee-action-circle--liked' : ''}`}
                 onClick={handleToggleLike}
                 aria-label={isLiked ? 'Unlike scan' : 'Like scan'}
                 title={isLiked ? 'Liked' : 'Like'}
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 9999,
-                  background: isLiked ? '#fdeef3' : '#f3f4f6',
-                  color: isLiked ? '#be185d' : '#111827',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
               >
                 <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
               </button>
               <button
                 type="button"
+                className={`osee-action-circle ${isImportant ? 'osee-action-circle--star' : ''}`}
                 onClick={handleToggleImportant}
                 aria-label={isImportant ? 'Unmark important' : 'Mark important'}
                 title={isImportant ? 'Important' : 'Mark important'}
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 9999,
-                  background: isImportant ? '#fef6e0' : '#f3f4f6',
-                  color: isImportant ? '#b45309' : '#111827',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
               >
                 <Star size={16} fill={isImportant ? 'currentColor' : 'none'} />
               </button>
@@ -1266,19 +1189,10 @@ export default function ResultsPage() {
           {scan.imageUrl && (
             <button
               type="button"
+              className="osee-action-circle osee-action-circle--lg"
               onClick={() => setCropperOpen(true)}
               aria-label="Select specific part of image"
               title="Select specific part"
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 9999,
-                background: '#f3f4f6',
-                color: '#111827',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
             >
               <Crop size={17} />
             </button>
@@ -1286,18 +1200,9 @@ export default function ResultsPage() {
 
           <button
             type="button"
+            className="osee-action-circle osee-action-circle--lg"
             onClick={() => navigate('/')}
             aria-label="New scan"
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 9999,
-              background: '#f3f4f6',
-              color: '#111827',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
           >
             <Camera size={17} />
           </button>
