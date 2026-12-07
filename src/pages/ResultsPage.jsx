@@ -377,13 +377,11 @@ export default function ResultsPage() {
     if (!scan || scan.isSample) return;
     if (isSaved) {
       setCollections(setScanCollectionFlag(currentScanKey, 'saved', false));
-      notify({ title: 'Removed from Saved', type: 'info' });
       return;
     }
     try {
       await libraryService.saveScan({ scanId: currentScanKey }).catch(() => {});
       setCollections(setScanCollectionFlag(currentScanKey, 'saved', true));
-      notify({ title: 'Saved to history', type: 'success' });
     } catch (err) {
       notify({ title: 'Save failed', message: err.message, type: 'error' });
     }
@@ -391,16 +389,14 @@ export default function ResultsPage() {
 
   const handleToggleLike = () => {
     if (!scan || scan.isSample) return;
-    const { collections: next, active } = toggleScanCollectionFlag(currentScanKey, 'liked');
+    const { collections: next } = toggleScanCollectionFlag(currentScanKey, 'liked');
     setCollections(next);
-    notify({ title: active ? 'Added to Liked' : 'Removed from Liked', type: 'info' });
   };
 
   const handleToggleImportant = () => {
     if (!scan || scan.isSample) return;
-    const { collections: next, active } = toggleScanCollectionFlag(currentScanKey, 'important');
+    const { collections: next } = toggleScanCollectionFlag(currentScanKey, 'important');
     setCollections(next);
-    notify({ title: active ? 'Marked Important' : 'Removed from Important', type: 'info' });
   };
 
   const handleSharePdf = async (downloadOnly = false) => {

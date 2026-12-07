@@ -564,14 +564,7 @@ export default function ScannerPage() {
                     color: torchOn || screenLightOn ? '#111827' : undefined,
                   }}
                   onClick={async () => {
-                    const res = await toggleTorch();
-                    if (res.mode === 'screen' && !torchSupported && res.active) {
-                      notify({
-                        title: 'Screen fill light on',
-                        message: 'Hardware LED torch unavailable; using bright screen fill.',
-                        type: 'info',
-                      });
-                    }
+                    await toggleTorch();
                   }}
                   aria-pressed={torchOn || screenLightOn}
                   aria-label="Toggle flashlight"

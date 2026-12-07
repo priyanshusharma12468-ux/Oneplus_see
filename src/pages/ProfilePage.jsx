@@ -393,7 +393,11 @@ export default function ProfilePage() {
               <div>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>Glance Effect</div>
                 <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-                  Frosted liquid glass &amp; ambient sheen app-wide
+                  {prefs.glanceEffectEnabled === false
+                    ? 'Off · Solid surfaces'
+                    : prefs.glanceLevel === 'soft'
+                      ? 'Soft frosted glass active'
+                      : 'Ultra liquid glass active'}
                 </div>
               </div>
             </div>
@@ -404,13 +408,7 @@ export default function ProfilePage() {
               aria-checked={prefs.glanceEffectEnabled !== false}
               aria-label="Toggle app-wide Glance effect"
               className={`osee-switch ${prefs.glanceEffectEnabled !== false ? 'on' : ''}`}
-              onClick={() => {
-                const nextEnabled = prefs.glanceEffectEnabled === false;
-                updatePref(
-                  { glanceEffectEnabled: nextEnabled },
-                  nextEnabled ? 'Glance effect enabled' : 'Glance effect turned off'
-                );
-              }}
+              onClick={() => updatePref({ glanceEffectEnabled: prefs.glanceEffectEnabled === false })}
             >
               <span className="osee-switch-thumb" />
             </button>
@@ -442,12 +440,7 @@ export default function ProfilePage() {
                   <button
                     key={id}
                     type="button"
-                    onClick={() =>
-                      updatePref(
-                        { glanceEffectEnabled: true, glanceLevel: id },
-                        `Glance set to ${label}`
-                      )
-                    }
+                    onClick={() => updatePref({ glanceEffectEnabled: true, glanceLevel: id })}
                     className={`osee-segmented-btn ${active ? 'active' : ''}`}
                     style={{ minHeight: 30, fontSize: 12, paddingInline: 12 }}
                   >
@@ -929,7 +922,7 @@ export default function ProfilePage() {
                 type="button"
                 className={`osee-picker-option ${active ? 'active' : ''}`}
                 onClick={() => {
-                  updatePref({ defaultMode: option.id }, `Default lens: ${option.label}`);
+                  updatePref({ defaultMode: option.id });
                   setLensSheetOpen(false);
                 }}
               >
@@ -1003,7 +996,7 @@ export default function ProfilePage() {
                 type="button"
                 className={`osee-lang-card ${active ? 'active' : ''}`}
                 onClick={() => {
-                  updatePref({ defaultTranslateLanguage: lang.id }, `Translate target: ${lang.id}`);
+                  updatePref({ defaultTranslateLanguage: lang.id });
                   setLanguageSheetOpen(false);
                 }}
               >
