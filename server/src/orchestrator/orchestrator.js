@@ -4,6 +4,7 @@ import { OcrAgent } from '../agents/ocrAgent.js';
 import { FoodAgent } from '../agents/foodAgent.js';
 import { KnowledgeAgent } from '../agents/knowledgeAgent.js';
 import { ResearchAgent } from '../agents/researchAgent.js';
+import { CompareAgent } from '../agents/compareAgent.js';
 import { ChatAgent } from '../agents/chatAgent.js';
 import { structuredAnalysisSchema } from '../schemas/agent.schema.js';
 import { eventBus } from '../services/eventBus.service.js';
@@ -91,6 +92,7 @@ export class AIOrchestrator {
       [AGENT_NAMES.FOOD]: new FoodAgent(),
       [AGENT_NAMES.KNOWLEDGE]: new KnowledgeAgent(),
       [AGENT_NAMES.RESEARCH]: new ResearchAgent(),
+      [AGENT_NAMES.COMPARE]: new CompareAgent(),
       [AGENT_NAMES.CHAT]: new ChatAgent(),
     };
   }
@@ -100,6 +102,7 @@ export class AIOrchestrator {
     userId,
     jobId = null,
     image,
+    secondImage = null,
     prompt = '',
     mode = 'auto',
     explicitAgents = null,
@@ -120,6 +123,7 @@ export class AIOrchestrator {
       userId,
       jobId,
       image,
+      secondImage,
       prompt,
       mode,
       visitedAgents: new Set(),
@@ -131,92 +135,103 @@ export class AIOrchestrator {
     const collectedSources = [];
     const agentOptions = aiProvider ? { aiProvider } : {};
 
-    // Step 1: Run Vision Agent (and if user explicitly chose food/ocr, run that primary specialist in parallel!)
-    const runVisionFirst = !explicitAgents || explicitAgents.includes(AGENT_NAMES.VISION);
-    const parallelPrimary =
-      !explicitAgents && (mode === 'food' || mode === 'ocr')
-        ? primaryAgents.filter((name) => name !== AGENT_NAMES.VISION)
-        : [];
-
-    const initialRuns = [];
-    if (runVisionFirst) {
-      initialRuns.push({ name: AGENT_NAMES.VISION, promise: this.agents[AGENT_NAMES.VISION].run(context, agentOptions) });
-    }
-    for (const agentName of parallelPrimary) {
-      const agent = this.agents[agentName];
-      if (agent) {
-        initialRuns.push({ name: agentName, promise: agent.run(context, agentOptions) });
+    if (mode === 'compare' && !explicitAgents && this.agents[AGENT_NAMES.COMPARE]) {
+      const compareRes = await this.agents[AGENT_NAMES.COMPARE].run(context, agentOptions);
+      logs.push(compareRes.logEntry);
+      if (compareRes.data) {
+        context.shared.compare = compareRes.data;
+        agentsUsed.push(AGENT_NAMES.COMPARE);
+      } else if (compareRes.error) {
+        throw compareRes.error;
       }
-    }
+    } else {
+      // Step 1: Run Vision Agent (and if user explicitly chose food/ocr, run that primary specialist in parallel!)
+      const runVisionFirst = !explicitAgents || explicitAgents.includes(AGENT_NAMES.VISION);
+      const parallelPrimary =
+        !explicitAgents && (mode === 'food' || mode === 'ocr')
+          ? primaryAgents.filter((name) => name !== AGENT_NAMES.VISION)
+          : [];
 
-    const initialResults = await Promise.all(
-      initialRuns.map(async ({ name, promise }) => ({ name, res: await promise }))
-    );
-
-    for (const { name, res } of initialResults) {
-      logs.push(res.logEntry);
-      if (res.data) {
-        context.shared[name === AGENT_NAMES.VISION ? 'vision' : name] = res.data;
-        agentsUsed.push(name);
-      } else if (
-        name === AGENT_NAMES.VISION &&
-        (res.error?.code === 'AI_PROVIDER_NOT_CONFIGURED' ||
-          res.error?.code === 'AI_PROVIDER_AUTH_ERROR')
-      ) {
-        throw res.error;
+      const initialRuns = [];
+      if (runVisionFirst) {
+        initialRuns.push({ name: AGENT_NAMES.VISION, promise: this.agents[AGENT_NAMES.VISION].run(context, agentOptions) });
       }
-    }
-
-    // Step 2: Determine controlled secondary agents (skip already-completed agents)
-    const plannedAgents = explicitAgents
-      ? explicitAgents.filter((name) => name !== AGENT_NAMES.VISION && name !== AGENT_NAMES.CHAT)
-      : selectFollowUpAgents({
-          visionData: context.shared.vision,
-          prompt,
-          mode,
-          alreadyPlanned: primaryAgents,
-        }).filter(
-          (name) =>
-            name !== AGENT_NAMES.VISION &&
-            name !== AGENT_NAMES.CHAT &&
-            !parallelPrimary.includes(name)
-        );
-
-    // Execute secondary agents in parallel (max 2 secondary agents per scan to cap RPM burst & latency)
-    const boundedAgents = plannedAgents.slice(0, 2).filter((agentName) => {
-      const agent = this.agents[agentName];
-      return Boolean(agent) && !context.visitedAgents.has(agentName);
-    });
-
-    const secondaryResults = await Promise.all(
-      boundedAgents.map(async (agentName) => ({
-        agentName,
-        res: await this.agents[agentName].run(context, agentOptions),
-      }))
-    );
-
-    for (const { agentName, res } of secondaryResults) {
-      logs.push(res.logEntry);
-      if (res.data) {
-        context.shared[agentName] = res.data;
-        agentsUsed.push(agentName);
+      for (const agentName of parallelPrimary) {
+        const agent = this.agents[agentName];
+        if (agent) {
+          initialRuns.push({ name: agentName, promise: agent.run(context, agentOptions) });
+        }
       }
-      if (Array.isArray(res.sources) && res.sources.length) {
-        collectedSources.push(...res.sources);
-      }
-    }
 
-    if (!agentsUsed.length) {
-      const primaryError = initialResults.find((item) => item?.res?.error)?.res?.error;
-      if (primaryError instanceof ApiError) {
-        throw primaryError;
-      }
-      const detail = primaryError?.message ? ` (${primaryError.message})` : '';
-      throw new ApiError(
-        502,
-        'ALL_AGENTS_FAILED',
-        `Unable to analyze the image. All invoked AI agents failed or timed out.${detail}`
+      const initialResults = await Promise.all(
+        initialRuns.map(async ({ name, promise }) => ({ name, res: await promise }))
       );
+
+      for (const { name, res } of initialResults) {
+        logs.push(res.logEntry);
+        if (res.data) {
+          context.shared[name === AGENT_NAMES.VISION ? 'vision' : name] = res.data;
+          agentsUsed.push(name);
+        } else if (
+          name === AGENT_NAMES.VISION &&
+          (res.error?.code === 'AI_PROVIDER_NOT_CONFIGURED' ||
+            res.error?.code === 'AI_PROVIDER_AUTH_ERROR')
+        ) {
+          throw res.error;
+        }
+      }
+
+      // Step 2: Determine controlled secondary agents (skip already-completed agents)
+      const plannedAgents = explicitAgents
+        ? explicitAgents.filter((name) => name !== AGENT_NAMES.VISION && name !== AGENT_NAMES.CHAT)
+        : selectFollowUpAgents({
+            visionData: context.shared.vision,
+            prompt,
+            mode,
+            alreadyPlanned: primaryAgents,
+          }).filter(
+            (name) =>
+              name !== AGENT_NAMES.VISION &&
+              name !== AGENT_NAMES.CHAT &&
+              !parallelPrimary.includes(name)
+          );
+
+      // Execute secondary agents in parallel (max 2 secondary agents per scan to cap RPM burst & latency)
+      const boundedAgents = plannedAgents.slice(0, 2).filter((agentName) => {
+        const agent = this.agents[agentName];
+        return Boolean(agent) && !context.visitedAgents.has(agentName);
+      });
+
+      const secondaryResults = await Promise.all(
+        boundedAgents.map(async (agentName) => ({
+          agentName,
+          res: await this.agents[agentName].run(context, agentOptions),
+        }))
+      );
+
+      for (const { agentName, res } of secondaryResults) {
+        logs.push(res.logEntry);
+        if (res.data) {
+          context.shared[agentName] = res.data;
+          agentsUsed.push(agentName);
+        }
+        if (Array.isArray(res.sources) && res.sources.length) {
+          collectedSources.push(...res.sources);
+        }
+      }
+
+      if (!agentsUsed.length) {
+        const primaryError = initialResults.find((item) => item?.res?.error)?.res?.error;
+        if (primaryError instanceof ApiError) {
+          throw primaryError;
+        }
+        const detail = primaryError?.message ? ` (${primaryError.message})` : '';
+        throw new ApiError(
+          502,
+          'ALL_AGENTS_FAILED',
+          `Unable to analyze the image. All invoked AI agents failed or timed out.${detail}`
+        );
+      }
     }
 
     // Step 3: Aggregate and validate final structured output
@@ -302,6 +317,27 @@ export class AIOrchestrator {
   }
 
   #buildStructuredResponse({ scanId, mode = 'auto', shared, agentsUsed, sources }) {
+    if (shared.compare) {
+      const comp = shared.compare;
+      return {
+        success: true,
+        scanId,
+        category: SCAN_CATEGORIES.includes(comp.category) ? comp.category : 'product',
+        title: comp.title || 'Item Comparison',
+        summary: comp.summary || 'Side-by-side comparison complete.',
+        details: (comp.details || []).filter((item) => item && item.label && item.value),
+        agentsUsed,
+        suggestedQuestions: comp.suggestedQuestions || [],
+        confidence: typeof comp.confidence === 'number' ? comp.confidence : null,
+        sources,
+        nutritionProfile: null,
+        safetyPrecautions: [],
+        practicalTips: comp.practicalTips || [],
+        buyInfo: null,
+        comparison: comp.comparison || null,
+      };
+    }
+
     const vision = shared.vision || {};
     const ocr = shared[AGENT_NAMES.OCR];
     const food = shared[AGENT_NAMES.FOOD];

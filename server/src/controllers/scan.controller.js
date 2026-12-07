@@ -17,6 +17,7 @@ function formatInMemoryScan(record) {
     mimeType: record.mimeType,
     fileSize: record.fileSize,
     imageUrl: record.imageData,
+    secondImageUrl: record.secondImageData || null,
     createdAt: record.createdAt,
     category: record.result?.category || 'general',
     title: record.result?.title || 'Scan',
@@ -29,6 +30,7 @@ function formatInMemoryScan(record) {
     nutritionProfile: record.result?.nutritionProfile || null,
     safetyPrecautions: record.result?.safetyPrecautions || [],
     practicalTips: record.result?.practicalTips || [],
+    comparison: record.result?.comparison || null,
     agentLogs: record.logs || [],
   };
 }
@@ -46,6 +48,9 @@ export const scanController = {
 
     try {
       const validatedFile = validateUploadedImage(req.file, config.MAX_UPLOAD_BYTES);
+      const validatedSecondFile = req.secondFile
+        ? validateUploadedImage(req.secondFile, config.MAX_UPLOAD_BYTES)
+        : null;
 
       if (wantsStream) {
         res.setHeader('Content-Type', 'text/event-stream');
@@ -74,14 +79,24 @@ export const scanController = {
           buffer: req.file.buffer,
           mimeType: validatedFile.mimeType,
         },
+        secondImage: validatedSecondFile
+          ? {
+              buffer: req.secondFile.buffer,
+              mimeType: validatedSecondFile.mimeType,
+            }
+          : null,
         prompt: req.body.prompt,
         mode: req.body.mode,
       });
 
-      const imageHash = crypto
+      const hashBuilder = crypto
         .createHash('sha256')
-        .update(req.file.buffer)
-        .update(`|${req.body.mode || 'auto'}|${req.body.prompt || ''}`)
+        .update(req.file.buffer);
+      if (req.secondFile?.buffer) {
+        hashBuilder.update(req.secondFile.buffer);
+      }
+      const imageHash = hashBuilder
+        .update(`|${req.body.mode || 'auto'}|${req.body.compareLayout || 'single'}|${req.body.prompt || ''}`)
         .digest('hex');
 
       // Deduplicate identical scans for the same user so History never lists duplicates
@@ -90,6 +105,10 @@ export const scanController = {
           memoryStore.scans.delete(existingId);
         }
       }
+
+      const secondImageData = validatedSecondFile
+        ? `data:${validatedSecondFile.mimeType};base64,${req.secondFile.buffer.toString('base64')}`
+        : null;
 
       const scanRecord = {
         id: scanId,
@@ -103,6 +122,7 @@ export const scanController = {
         fileSize: validatedFile.size,
         rawBuffer: req.file.buffer,
         imageData: `data:${validatedFile.mimeType};base64,${req.file.buffer.toString('base64')}`,
+        secondImageData,
         createdAt: new Date().toISOString(),
         result,
         logs,
@@ -114,6 +134,7 @@ export const scanController = {
         scanId,
         jobId,
         imageUrl: scanRecord.imageData,
+        secondImageUrl: secondImageData,
         createdAt: scanRecord.createdAt,
       };
 

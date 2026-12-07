@@ -19,11 +19,17 @@ function parseSseChunk(rawEvent) {
 }
 
 export const scanService = {
-  async analyzeImage({ file, prompt = '', mode = 'auto', onStage, signal }) {
+  async analyzeImage({ file, secondFile = null, prompt = '', mode = 'auto', compareLayout = 'single', onStage, signal }) {
     const formData = new FormData();
     formData.append('image', file);
+    if (secondFile) {
+      formData.append('secondImage', secondFile);
+    }
     formData.append('prompt', prompt);
     formData.append('mode', mode);
+    if (mode === 'compare') {
+      formData.append('compareLayout', compareLayout);
+    }
 
     if (typeof onStage !== 'function') {
       return apiFetch('/api/scan', {

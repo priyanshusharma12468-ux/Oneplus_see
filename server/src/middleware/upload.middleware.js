@@ -5,11 +5,11 @@ import { ApiError } from '../utils/apiError.js';
 
 const storage = multer.memoryStorage();
 
-export const uploadImageMiddleware = multer({
+const uploadFields = multer({
   storage,
   limits: {
     fileSize: config.MAX_UPLOAD_BYTES,
-    files: 1,
+    files: 2,
   },
   fileFilter(req, file, cb) {
     if (!ALLOWED_IMAGE_MIME_TYPES.has(file.mimetype)) {
@@ -23,7 +23,21 @@ export const uploadImageMiddleware = multer({
     }
     return cb(null, true);
   },
-}).single('image');
+}).fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'secondImage', maxCount: 1 },
+]);
+
+export function uploadImageMiddleware(req, res, next) {
+  uploadFields(req, res, (err) => {
+    if (err) return next(err);
+    if (req.files && !req.file) {
+      req.file = req.files.image?.[0] || null;
+      req.secondFile = req.files.secondImage?.[0] || null;
+    }
+    return next();
+  });
+}
 
 export function optionalUploadImageMiddleware(req, res, next) {
   if (req.is('multipart/form-data')) {

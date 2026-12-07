@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BookOpen,
   Bookmark,
   Camera,
@@ -22,6 +23,7 @@ import {
   Lightbulb,
   Loader2,
   MessageSquare,
+  Minus,
   Package,
   PawPrint,
   Pill,
@@ -31,6 +33,7 @@ import {
   ShoppingBag,
   Sparkles,
   Star,
+  Trophy,
   Utensils,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -521,13 +524,15 @@ export default function ResultsPage() {
   }
 
   const categoryLower = (scan.category || 'general').toLowerCase();
-  const isFood = categoryLower === 'food';
-  const isMedicine = categoryLower === 'medicine';
-  const isCode = categoryLower === 'code';
+  const comparison = scan.comparison || null;
+  const isCompare = Boolean(comparison);
+  const isFood = !isCompare && categoryLower === 'food';
+  const isMedicine = !isCompare && categoryLower === 'medicine';
+  const isCode = !isCompare && categoryLower === 'code';
   const meta = getCategoryMeta(categoryLower);
-  const CategoryIcon = meta.icon;
+  const CategoryIcon = isCompare ? ArrowLeftRight : meta.icon;
   const overviewHeading = OVERVIEW_EMOJIS[categoryLower] || OVERVIEW_EMOJIS.general;
-  const quickBuyInfo = resolveQuickBuyInfo(scan);
+  const quickBuyInfo = isCompare ? null : resolveQuickBuyInfo(scan);
 
   const details = Array.isArray(scan.details) ? scan.details : [];
   const extractedTextItem = details.find((d) => d.kind === 'ocr' && d.label === 'Extracted Text');
@@ -592,7 +597,9 @@ export default function ResultsPage() {
                 Off
               </button>
 
-              <div className="osee-sheet-title">{meta.sheetTitle}</div>
+              <div className="osee-sheet-title">
+                {isCompare ? 'Smart Comparison' : meta.sheetTitle}
+              </div>
 
               <button type="button" className="osee-glass-pill" onClick={() => setShareSheetOpen(true)}>
                 Share
@@ -601,10 +608,24 @@ export default function ResultsPage() {
 
             {/* Sticker Cutout Hero + Tilted Title Banner */}
             <section className="osee-sticker-hero">
-              {scan.imageUrl && (
-                <div className="osee-sticker-frame">
-                  <img src={scan.imageUrl} alt={scan.title} />
+              {isCompare && scan.secondImageUrl && scan.imageUrl ? (
+                <div className="osee-compare-hero-pair">
+                  <div className="osee-sticker-frame osee-sticker-frame--pair">
+                    <img src={scan.imageUrl} alt={comparison.itemA?.name || 'Item A'} />
+                    <span className="osee-compare-frame-tag">A</span>
+                  </div>
+                  <span className="osee-compare-vs-badge">VS</span>
+                  <div className="osee-sticker-frame osee-sticker-frame--pair">
+                    <img src={scan.secondImageUrl} alt={comparison.itemB?.name || 'Item B'} />
+                    <span className="osee-compare-frame-tag">B</span>
+                  </div>
                 </div>
+              ) : (
+                scan.imageUrl && (
+                  <div className="osee-sticker-frame">
+                    <img src={scan.imageUrl} alt={scan.title} />
+                  </div>
+                )
               )}
 
               <div className="osee-sticker-label">
@@ -620,6 +641,148 @@ export default function ResultsPage() {
 
             {/* Content Cards Stack */}
             <div className="osee-cards-stack">
+              {isCompare && comparison && (
+                <>
+                  {/* Comparison Verdict Card */}
+                  <section className="osee-card">
+                    <div className="osee-meta-strip">
+                      <span
+                        className="osee-category-chip"
+                        style={{ background: '#ede9fe', color: '#5b21b6' }}
+                      >
+                        <ArrowLeftRight size={12} />
+                        <span>{comparison.comparisonType || 'Comparison'}</span>
+                      </span>
+                      {comparison.winnerName && (
+                        <span className="osee-compare-winner-pill">
+                          <Trophy size={12} />
+                          <span>Winner: {comparison.winnerName}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>
+                      ⚖️ Verdict &amp; takeaway
+                    </h2>
+                    <p style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text-primary)', fontWeight: 550 }}>
+                      {comparison.verdict}
+                    </p>
+                    {scan.summary && scan.summary !== comparison.verdict && (
+                      <p style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--text-secondary)', marginTop: 8 }}>
+                        {scan.summary}
+                      </p>
+                    )}
+                  </section>
+
+                  {/* Side-by-Side Comparison Metrics */}
+                  {Array.isArray(comparison.metrics) && comparison.metrics.length > 0 && (
+                    <section className="osee-card">
+                      <div className="osee-card-kicker">Head-to-head specs &amp; criteria</div>
+                      <div className="osee-compare-table">
+                        <div className="osee-compare-row osee-compare-row--head">
+                          <span className="osee-compare-feature">Criteria</span>
+                          <span className="osee-compare-colhead">A · {comparison.itemA?.name}</span>
+                          <span className="osee-compare-colhead">B · {comparison.itemB?.name}</span>
+                        </div>
+                        {comparison.metrics.map((row, idx) => (
+                          <div key={`${row.feature}-${idx}`} className="osee-compare-row">
+                            <span className="osee-compare-feature">{row.feature}</span>
+                            <span className={`osee-compare-cell ${row.winner === 'A' ? 'winner' : ''}`}>
+                              {row.itemA}
+                            </span>
+                            <span className={`osee-compare-cell ${row.winner === 'B' ? 'winner' : ''}`}>
+                              {row.itemB}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Pros & Cons Cards for Item A and Item B */}
+                  <div className="osee-compare-proscons-grid">
+                    {[
+                      { key: 'A', item: comparison.itemA, isWin: comparison.winnerSide === 'A' },
+                      { key: 'B', item: comparison.itemB, isWin: comparison.winnerSide === 'B' },
+                    ].map(({ key, item, isWin }) => (
+                      <section key={key} className={`osee-card osee-compare-item-card ${isWin ? 'winner' : ''}`}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <span className={`osee-compare-letter osee-compare-letter--${key}`}>
+                              {key}
+                            </span>
+                            <div style={{ minWidth: 0 }}>
+                              <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25 }}>
+                                {item?.name || `Item ${key}`}
+                              </h3>
+                              {item?.subtitle && (
+                                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 2 }}>
+                                  {item.subtitle}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          {item?.score && (
+                            <span className="osee-confidence-chip" style={{ flexShrink: 0 }}>
+                              {item.score}
+                            </span>
+                          )}
+                        </div>
+
+                        {item?.pros?.length > 0 && (
+                          <div style={{ marginTop: 8 }}>
+                            <div className="osee-pros-heading">Pros</div>
+                            <ul className="osee-pro-list">
+                              {item.pros.map((pro, idx) => (
+                                <li key={idx}>
+                                  <Check size={13} style={{ flexShrink: 0, marginTop: 3 }} />
+                                  <span>{pro}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {item?.cons?.length > 0 && (
+                          <div style={{ marginTop: 10 }}>
+                            <div className="osee-cons-heading">Cons</div>
+                            <ul className="osee-con-list">
+                              {item.cons.map((con, idx) => (
+                                <li key={idx}>
+                                  <Minus size={13} style={{ flexShrink: 0, marginTop: 3 }} />
+                                  <span>{con}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {item?.bestFor && (
+                          <div className="osee-bestfor-chip">
+                            <strong>Best for:</strong> {item.bestFor}
+                          </div>
+                        )}
+                      </section>
+                    ))}
+                  </div>
+
+                  {practicalTips.length > 0 && (
+                    <section className="osee-card">
+                      <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
+                        💡 Choosing tips
+                      </h2>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {practicalTips.map((tip, idx) => (
+                          <div key={idx} className="osee-tip-box">
+                            <Lightbulb size={15} color="#059669" style={{ flexShrink: 0, marginTop: 2 }} />
+                            <span>{tip}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
               {/* QR / Website Action Card (shown whenever QR decoded or Code category scanned) */}
               {(effectiveQr || isCode) && (
                 <section className="osee-card osee-card--qr">
@@ -681,7 +844,7 @@ export default function ResultsPage() {
                 </section>
               )}
 
-              {isFood && nutrition ? (
+              {isCompare ? null : isFood && nutrition ? (
                 <>
                   {/* Card 1: Calorie Estimate + Pastel Ingredient Chips */}
                   <section className="osee-card osee-card--food-cal">

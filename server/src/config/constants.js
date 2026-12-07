@@ -37,12 +37,14 @@ export const AGENT_NAMES = {
   FOOD: 'food-agent',
   KNOWLEDGE: 'knowledge-agent',
   RESEARCH: 'research-agent',
+  COMPARE: 'compare-agent',
   CHAT: 'chat-agent',
 };
 
 export const EXECUTION_STAGES = {
   UNDERSTANDING: 'Understanding image',
   IDENTIFYING: 'Identifying objects',
+  COMPARING: 'Comparing items',
   EXTRACTING: 'Extracting information',
   KNOWLEDGE: 'Gathering knowledge',
   PREPARING: 'Preparing response',

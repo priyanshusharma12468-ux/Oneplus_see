@@ -1,53 +1,21 @@
-import { Cpu, FileText, Languages, Leaf, Sparkles, Utensils } from 'lucide-react';
+import { ArrowLeftRight, Sparkles } from 'lucide-react';
 
 export const LENS_MODE_OPTIONS = [
   {
-    id: 'vision',
-    label: 'Object encyclopedia',
-    description: 'Identify plants, animals, gadgets, and everyday objects.',
-    icon: Leaf,
-    tone: 'emerald',
-    badgeBg: 'linear-gradient(135deg, #4ade80, #16a34a)',
-  },
-  {
-    id: 'food',
-    label: 'Nutrition analysis',
-    description: 'Break down meals, calories, macros, and allergens.',
-    icon: Utensils,
-    tone: 'amber',
-    badgeBg: 'linear-gradient(135deg, #fb923c, #ea580c)',
-  },
-  {
-    id: 'ocr',
-    label: 'Scan documents',
-    description: 'Extract clean text from pages, notes, receipts, and signs.',
-    icon: FileText,
-    tone: 'sky',
-    badgeBg: 'linear-gradient(135deg, #38bdf8, #0284c7)',
-  },
-  {
-    id: 'translate',
-    label: 'Translate',
-    description: 'Translate printed or handwritten text across languages.',
-    icon: Languages,
-    tone: 'purple',
-    badgeBg: 'linear-gradient(135deg, #a78bfa, #7c3aed)',
-  },
-  {
     id: 'auto',
     label: 'Auto detect',
-    description: 'Let OSee orchestrate the right vision specialists automatically.',
+    description: 'Automatically identify objects, food, text, translations, QR codes, and products.',
     icon: Sparkles,
     tone: 'blue',
     badgeBg: 'linear-gradient(135deg, #60a5fa, #2563eb)',
   },
   {
-    id: 'electronics',
-    label: 'Tech & Gadgets',
-    description: 'Inspect hardware, ports, power specs, and devices.',
-    icon: Cpu,
-    tone: 'indigo',
-    badgeBg: 'linear-gradient(135deg, #818cf8, #4f46e5)',
+    id: 'compare',
+    label: 'Compare',
+    description: 'Compare any two items side-by-side or in two frames with pros, cons & verdict.',
+    icon: ArrowLeftRight,
+    tone: 'purple',
+    badgeBg: 'linear-gradient(135deg, #a78bfa, #ec4899)',
   },
 ];
 

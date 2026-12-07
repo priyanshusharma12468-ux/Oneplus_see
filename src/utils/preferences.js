@@ -2,7 +2,7 @@ const PREFS_KEY = 'osee_user_preferences';
 
 export const DEFAULT_USER_PREFS = {
   displayName: 'OSee User',
-  defaultMode: 'vision',
+  defaultMode: 'auto',
   autoStartCamera: true,
   autoScanUpload: false,
   defaultCropBeforeScan: false,

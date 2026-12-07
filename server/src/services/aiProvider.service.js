@@ -153,6 +153,7 @@ export class GeminiAIProvider {
     systemInstruction,
     prompt,
     image,
+    images = [],
     history = [],
     responseMimeType = 'application/json',
     temperature = 0.2,
@@ -167,13 +168,16 @@ export class GeminiAIProvider {
     }
 
     const parts = [];
-    if (image?.buffer && image?.mimeType) {
-      parts.push({
-        inlineData: {
-          mimeType: image.mimeType,
-          data: image.buffer.toString('base64'),
-        },
-      });
+    const imageList = Array.isArray(images) && images.length > 0 ? images : image ? [image] : [];
+    for (const img of imageList) {
+      if (img?.buffer && img?.mimeType) {
+        parts.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.buffer.toString('base64'),
+          },
+        });
+      }
     }
     if (prompt) {
       parts.push({ text: prompt });

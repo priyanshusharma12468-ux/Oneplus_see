@@ -104,4 +104,39 @@ export const structuredAnalysisSchema = z.object({
     })
     .nullable()
     .optional(),
+  comparison: z
+    .object({
+      comparisonType: z.string().optional(),
+      winnerSide: z.enum(['A', 'B', 'tie']).optional(),
+      winnerName: z.string().optional(),
+      verdict: z.string().optional(),
+      itemA: z.object({
+        name: z.string(),
+        subtitle: z.string().optional(),
+        score: z.string().optional(),
+        pros: z.array(z.string()),
+        cons: z.array(z.string()),
+        bestFor: z.string().optional(),
+      }),
+      itemB: z.object({
+        name: z.string(),
+        subtitle: z.string().optional(),
+        score: z.string().optional(),
+        pros: z.array(z.string()),
+        cons: z.array(z.string()),
+        bestFor: z.string().optional(),
+      }),
+      metrics: z
+        .array(
+          z.object({
+            feature: z.string(),
+            itemA: z.string(),
+            itemB: z.string(),
+            winner: z.enum(['A', 'B', 'tie']).optional(),
+          })
+        )
+        .optional(),
+    })
+    .nullable()
+    .optional(),
 });

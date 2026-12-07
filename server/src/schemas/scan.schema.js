@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export const scanRequestBodySchema = z.object({
   prompt: z.string().trim().max(1000).optional().default(''),
-  mode: z.enum(['auto', 'vision', 'ocr', 'food', 'product']).optional().default('auto'),
+  mode: z.enum(['auto', 'compare', 'vision', 'ocr', 'food', 'product']).optional().default('auto'),
+  compareLayout: z.enum(['single', 'two']).optional().default('single'),
 });
 
 export const scanIdParamSchema = z.object({

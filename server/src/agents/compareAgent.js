@@ -1,0 +1,165 @@
+import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
+import { BaseAgent } from './baseAgent.js';
+
+const COMPARE_INSTRUCTION = `You are OSee AI's Universal Visual Comparison Agent.
+Compare the two items shown — this can be ANY category: smartphones, laptops, gadgets, skincare, packaged foods, meals, drinks, medicines/supplements, shoes, clothing, books, tools, vehicles, documents/plans, or everyday objects.
+- If two images are provided, Image 1 is Item A and Image 2 is Item B.
+- If one side-by-side image is provided, identify the left/first item as Item A and the right/second item as Item B.
+Be factual, specific, and balanced. Never invent model numbers or claims that aren't visible or well-established for an identified product.
+Return strictly valid JSON matching this schema:
+{
+  "category": "object | document | food | product | landmark | plant | animal | medicine | electronics | book | fashion | vehicle | general",
+  "title": "Concise comparison title e.g. 'Item A vs Item B'",
+  "summary": "2-3 sentence crisp overview highlighting the core difference and overall takeaway.",
+  "confidence": 0.9,
+  "comparison": {
+    "comparisonType": "Short domain label e.g. 'Smartphones', 'Snacks & Nutrition', 'Skincare', 'Documents'",
+    "winnerSide": "A | B | tie",
+    "winnerName": "Name of winning option or 'Depends on priority'",
+    "verdict": "1-2 sentence bottom-line recommendation on who wins and why.",
+    "itemA": {
+      "name": "Short name of Item A",
+      "subtitle": "Brand / type / key trait",
+      "score": "Short badge e.g. '8.8/10' or 'Best Value'",
+      "pros": ["2-4 concise pros"],
+      "cons": ["1-3 concise cons"],
+      "bestFor": "Short phrase e.g. 'Daily value & lighter weight'"
+    },
+    "itemB": {
+      "name": "Short name of Item B",
+      "subtitle": "Brand / type / key trait",
+      "score": "Short badge e.g. '9.1/10' or 'Best Performance'",
+      "pros": ["2-4 concise pros"],
+      "cons": ["1-3 concise cons"],
+      "bestFor": "Short phrase e.g. 'Pro camera & heavy use'"
+    },
+    "metrics": [
+      {
+        "feature": "Comparison dimension e.g. Build, Price Value, Nutrition, Display, Portability, Safety",
+        "itemA": "Concise value for A",
+        "itemB": "Concise value for B",
+        "winner": "A | B | tie"
+      }
+    ]
+  },
+  "details": [
+    { "label": "Short attribute label", "value": "Concise value", "kind": "visual" }
+  ],
+  "practicalTips": ["2 practical tips before buying or choosing between them"],
+  "suggestedQuestions": ["3 concise follow-up comparison questions"]
+}`;
+
+function normalizeItem(raw, fallbackName) {
+  const item = raw && typeof raw === 'object' ? raw : {};
+  return {
+    name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : fallbackName,
+    subtitle: typeof item.subtitle === 'string' ? item.subtitle.trim() : '',
+    score: typeof item.score === 'string' ? item.score.trim() : '',
+    pros: Array.isArray(item.pros)
+      ? item.pros.filter((p) => typeof p === 'string' && p.trim()).slice(0, 5)
+      : [],
+    cons: Array.isArray(item.cons)
+      ? item.cons.filter((c) => typeof c === 'string' && c.trim()).slice(0, 4)
+      : [],
+    bestFor: typeof item.bestFor === 'string' ? item.bestFor.trim() : '',
+  };
+}
+
+export class CompareAgent extends BaseAgent {
+  constructor() {
+    super({
+      name: AGENT_NAMES.COMPARE,
+      stage: EXECUTION_STAGES.COMPARING,
+    });
+  }
+
+  async execute(context, aiProvider) {
+    const hasTwoFrames = Boolean(context.secondImage?.buffer);
+    const images = hasTwoFrames ? [context.image, context.secondImage] : [context.image];
+    const layoutHint = hasTwoFrames
+      ? 'Compare Image 1 (Item A) and Image 2 (Item B) thoroughly across key features, pros, cons, and best use case.'
+      : 'Both items appear in this single side-by-side photo. Identify the left/first item as Item A and the right/second item as Item B, and compare them thoroughly across key features, pros, cons, and best use case.';
+    const promptText = context.prompt
+      ? `${layoutHint} User focus: "${context.prompt}". Return JSON.`
+      : `${layoutHint} Return JSON.`;
+
+    const response = await aiProvider.generate({
+      model: this.model,
+      systemInstruction: COMPARE_INSTRUCTION,
+      prompt: promptText,
+      images,
+      responseMimeType: 'application/json',
+      temperature: 0.2,
+    });
+
+    const parsed = response.parsedJson || {};
+    const rawComp = parsed.comparison && typeof parsed.comparison === 'object' ? parsed.comparison : {};
+    const itemA = normalizeItem(rawComp.itemA, 'Item A');
+    const itemB = normalizeItem(rawComp.itemB, 'Item B');
+    const winnerSide = ['A', 'B', 'tie'].includes(rawComp.winnerSide) ? rawComp.winnerSide : 'tie';
+    const category = SCAN_CATEGORIES.includes(parsed.category) ? parsed.category : 'product';
+
+    const metrics = Array.isArray(rawComp.metrics)
+      ? rawComp.metrics
+          .filter((m) => m && typeof m.feature === 'string' && m.feature.trim())
+          .slice(0, 8)
+          .map((m) => ({
+            feature: m.feature.trim(),
+            itemA: typeof m.itemA === 'string' ? m.itemA.trim() : '—',
+            itemB: typeof m.itemB === 'string' ? m.itemB.trim() : '—',
+            winner: ['A', 'B', 'tie'].includes(m.winner) ? m.winner : 'tie',
+          }))
+      : [];
+
+    const comparison = {
+      comparisonType:
+        typeof rawComp.comparisonType === 'string' && rawComp.comparisonType.trim()
+          ? rawComp.comparisonType.trim()
+          : 'Side-by-Side Comparison',
+      winnerSide,
+      winnerName:
+        typeof rawComp.winnerName === 'string' && rawComp.winnerName.trim()
+          ? rawComp.winnerName.trim()
+          : winnerSide === 'A'
+            ? itemA.name
+            : winnerSide === 'B'
+              ? itemB.name
+              : 'Tie / Depends on use',
+      verdict:
+        typeof rawComp.verdict === 'string' && rawComp.verdict.trim()
+          ? rawComp.verdict.trim()
+          : parsed.summary || 'Both items offer distinct strengths depending on your needs.',
+      itemA,
+      itemB,
+      metrics,
+    };
+
+    return {
+      data: {
+        category,
+        title:
+          typeof parsed.title === 'string' && parsed.title.trim()
+            ? parsed.title.trim()
+            : `${itemA.name} vs ${itemB.name}`,
+        summary: parsed.summary || comparison.verdict,
+        confidence:
+          typeof parsed.confidence === 'number'
+            ? Math.max(0, Math.min(1, parsed.confidence))
+            : 0.85,
+        comparison,
+        details: Array.isArray(parsed.details) ? parsed.details : [],
+        practicalTips: Array.isArray(parsed.practicalTips)
+          ? parsed.practicalTips.filter((t) => typeof t === 'string' && t.trim()).slice(0, 4)
+          : [],
+        suggestedQuestions: Array.isArray(parsed.suggestedQuestions)
+          ? parsed.suggestedQuestions.slice(0, 4)
+          : [
+              `Which is better value: ${itemA.name} or ${itemB.name}?`,
+              `What are the biggest drawbacks of ${itemA.name}?`,
+              `What are the biggest drawbacks of ${itemB.name}?`,
+            ],
+      },
+      usage: response.usage,
+    };
+  }
+}

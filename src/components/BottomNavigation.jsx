@@ -23,15 +23,15 @@ export function BottomNavigation() {
           {({ isActive }) => (
             <>
               <motion.span
+                className={`osee-nav-icon-circle ${isActive ? 'active' : ''}`}
                 animate={
                   prefersReducedMotion
                     ? undefined
-                    : { scale: isActive ? 1.12 : 1, y: isActive ? -1 : 0 }
+                    : { scale: isActive ? 1.06 : 1 }
                 }
                 transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
               >
-                <Icon size={20} strokeWidth={isActive ? 2.25 : 2} />
+                <Icon size={isActive ? 18 : 20} strokeWidth={isActive ? 2.25 : 2} />
               </motion.span>
               <span>{label}</span>
             </>

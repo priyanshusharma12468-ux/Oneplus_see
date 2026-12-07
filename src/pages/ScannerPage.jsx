@@ -1,29 +1,19 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowUp,
-  BookOpen,
-  Box,
   Camera,
   ChevronRight,
   Clock,
-  Cpu,
   Crop,
-  FileText,
   Flashlight,
   FlipHorizontal,
   Image as ImageIcon,
-  Languages,
-  LayoutGrid,
-  Leaf,
   Loader2,
-  Package,
-  Pill,
-  QrCode,
   Settings,
-  Shirt,
   Sparkles,
-  Utensils,
+  Upload,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -31,59 +21,18 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
-import { Modal } from '../components/Modal.jsx';
 import { useCamera } from '../hooks/useCamera.js';
 import { useImageUpload } from '../hooks/useImageUpload.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { scanService } from '../services/scanService.js';
 import { triggerFeedback } from '../utils/feedback.js';
-import { MOTION_EASE } from '../utils/motion.js';
+import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 import { upsertLocalScan } from '../utils/localScans.js';
-import { SCANNER_TRANSLATE_PAIRS } from '../utils/oseeOptions.js';
+import { MOTION_EASE } from '../utils/motion.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage } from '../utils/qrDecoder.js';
 
 const OSEE_MODES = [
-  {
-    id: 'vision',
-    label: 'Object encyclopedia',
-    backendMode: 'vision',
-    defaultPrompt: '',
-    icon: Leaf,
-    badgeBg: 'linear-gradient(135deg, #4ade80, #16a34a)',
-  },
-  {
-    id: 'food',
-    label: 'Nutrition analysis',
-    backendMode: 'food',
-    defaultPrompt: '',
-    icon: Utensils,
-    badgeBg: 'linear-gradient(135deg, #fb923c, #ea580c)',
-  },
-  {
-    id: 'ocr',
-    label: 'Scan documents',
-    backendMode: 'ocr',
-    defaultPrompt: 'Extract and structure all visible document text cleanly.',
-    icon: FileText,
-    badgeBg: 'linear-gradient(135deg, #38bdf8, #0284c7)',
-  },
-  {
-    id: 'translate',
-    label: 'Translate',
-    backendMode: 'ocr',
-    defaultPrompt: 'Translate all visible text cleanly and preserve structure.',
-    icon: Languages,
-    badgeBg: 'linear-gradient(135deg, #a78bfa, #7c3aed)',
-  },
-  {
-    id: 'code',
-    label: 'Scan code',
-    backendMode: 'ocr',
-    defaultPrompt: 'Read and decode any QR code, barcode, serial number, or label visible.',
-    icon: QrCode,
-    badgeBg: 'linear-gradient(135deg, #2dd4bf, #0d9488)',
-  },
   {
     id: 'auto',
     label: 'Auto detect',
@@ -93,74 +42,14 @@ const OSEE_MODES = [
     badgeBg: 'linear-gradient(135deg, #60a5fa, #2563eb)',
   },
   {
-    id: 'product',
-    label: 'Product specs',
-    backendMode: 'product',
+    id: 'compare',
+    label: 'Compare',
+    backendMode: 'compare',
     defaultPrompt: '',
-    icon: Package,
-    badgeBg: 'linear-gradient(135deg, #f472b6, #db2777)',
-  },
-  {
-    id: 'medicine',
-    label: 'Medicine & Health',
-    backendMode: 'vision',
-    defaultPrompt:
-      'Identify this medicine or health item, active ingredients visible, primary use, storage, and safety precautions.',
-    icon: Pill,
-    badgeBg: 'linear-gradient(135deg, #2dd4bf, #0f766e)',
-  },
-  {
-    id: 'electronics',
-    label: 'Tech & Gadgets',
-    backendMode: 'vision',
-    defaultPrompt:
-      'Identify this tech device or hardware, ports/features visible, and usage or power tips.',
-    icon: Cpu,
-    badgeBg: 'linear-gradient(135deg, #60a5fa, #1d4ed8)',
-  },
-  {
-    id: 'book',
-    label: 'Books & Media',
-    backendMode: 'vision',
-    defaultPrompt:
-      'Identify this book, print, or artwork, author/creator if visible, genre, and concise context.',
-    icon: BookOpen,
-    badgeBg: 'linear-gradient(135deg, #c084fc, #7e22ce)',
-  },
-  {
-    id: 'fashion',
-    label: 'Style & Apparel',
-    backendMode: 'vision',
-    defaultPrompt:
-      'Identify this apparel, footwear, or accessory item, material, style, and care instructions.',
-    icon: Shirt,
-    badgeBg: 'linear-gradient(135deg, #fb7185, #be123c)',
+    icon: ArrowLeftRight,
+    badgeBg: 'linear-gradient(135deg, #a78bfa, #ec4899)',
   },
 ];
-
-function ScanDocumentBadgeIcon() {
-  return (
-    <svg width="58" height="58" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <path d="M16 24V18C16 14.6863 18.6863 12 22 12H26" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
-      <path d="M48 24V18C48 14.6863 45.3137 12 42 12H38" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
-      <path d="M16 40V46C16 49.3137 18.6863 52 22 52H26" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
-      <path d="M48 40V46C48 49.3137 45.3137 52 42 52H38" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
-      <rect
-        x="23"
-        y="19"
-        width="18"
-        height="26"
-        rx="4"
-        fill="rgba(255,255,255,0.22)"
-        stroke="rgba(255,255,255,0.65)"
-        strokeWidth="1.8"
-      />
-      <line x1="27" y1="26" x2="37" y2="26" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.8" />
-      <line x1="27" y1="38" x2="35" y2="38" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-      <line x1="12" y1="32" x2="52" y2="32" stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 export default function ScannerPage() {
   const navigate = useNavigate();
@@ -195,17 +84,19 @@ export default function ScannerPage() {
   const [isPinching, setIsPinching] = useState(false);
 
   const [initialPrefs] = useState(() => loadUserPreferences());
-  const [mode, setMode] = useState(searchParams.get('mode') || initialPrefs.defaultMode || 'vision');
-  const [translatePairId, setTranslatePairId] = useState(() => {
-    const lang = (initialPrefs.defaultTranslateLanguage || 'Hindi').toLowerCase();
-    const matched = SCANNER_TRANSLATE_PAIRS.find((p) => p.to.toLowerCase().includes(lang));
-    return matched ? matched.id : 'en-hi';
+  const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
+  const [mode, setMode] = useState(requestedMode === 'compare' ? 'compare' : 'auto');
+  const [compareLayout, setCompareLayout] = useState('single');
+  const [compareSlots, setCompareSlots] = useState({
+    A: { file: null, url: null },
+    B: { file: null, url: null },
   });
-  const [translateSheetOpen, setTranslateSheetOpen] = useState(false);
+  const [activeCompareSlot, setActiveCompareSlot] = useState('A');
+  const compareSlotInputRef = useRef(null);
+  const uploadTargetSlotRef = useRef('A');
   const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
   const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
-  const [toolsOverlayOpen, setToolsOverlayOpen] = useState(false);
   const [cropBeforeScan, setCropBeforeScan] = useState(Boolean(initialPrefs.defaultCropBeforeScan));
   const [cropperOpen, setCropperOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -213,21 +104,65 @@ export default function ScannerPage() {
   const [analysisError, setAnalysisError] = useState('');
 
   const modeRef = useRef(mode);
+  const compareLayoutRef = useRef(compareLayout);
   const promptRef = useRef(prompt);
   const cropBeforeScanRef = useRef(cropBeforeScan);
-  const translatePairRef = useRef(translatePairId);
   useEffect(() => {
     modeRef.current = mode;
+    compareLayoutRef.current = compareLayout;
     promptRef.current = prompt;
     cropBeforeScanRef.current = cropBeforeScan;
-    translatePairRef.current = translatePairId;
-  }, [mode, prompt, cropBeforeScan, translatePairId]);
+  }, [mode, compareLayout, prompt, cropBeforeScan]);
 
-  const activeTranslatePair =
-    SCANNER_TRANSLATE_PAIRS.find((p) => p.id === translatePairId) || SCANNER_TRANSLATE_PAIRS[0];
+  const compareSlotsRef = useRef(compareSlots);
+  useEffect(() => {
+    compareSlotsRef.current = compareSlots;
+  }, [compareSlots]);
+
+  useEffect(() => {
+    return () => {
+      if (compareSlotsRef.current.A.url) URL.revokeObjectURL(compareSlotsRef.current.A.url);
+      if (compareSlotsRef.current.B.url) URL.revokeObjectURL(compareSlotsRef.current.B.url);
+    };
+  }, []);
+
+  const clearCompareSlots = useCallback(() => {
+    setCompareSlots((prev) => {
+      if (prev.A.url) URL.revokeObjectURL(prev.A.url);
+      if (prev.B.url) URL.revokeObjectURL(prev.B.url);
+      return { A: { file: null, url: null }, B: { file: null, url: null } };
+    });
+    setActiveCompareSlot('A');
+  }, []);
+
+  const assignCompareSlot = useCallback(async (slot, candidateFile) => {
+    if (!candidateFile) return false;
+    const validation = validateImageFile(candidateFile);
+    if (!validation.valid) {
+      setAnalysisError(validation.error);
+      return false;
+    }
+    const optimized = await optimizeImageForUpload(candidateFile);
+    const nextUrl = URL.createObjectURL(optimized);
+    setAnalysisError('');
+    setCompareSlots((prev) => {
+      if (prev[slot]?.url) URL.revokeObjectURL(prev[slot].url);
+      const updated = {
+        ...prev,
+        [slot]: { file: optimized, url: nextUrl },
+      };
+      if (slot === 'A' && !updated.B.file) {
+        setActiveCompareSlot('B');
+      } else if (slot === 'B' && !updated.A.file) {
+        setActiveCompareSlot('A');
+      }
+      return updated;
+    });
+    return true;
+  }, []);
 
   const runAnalysisOnFile = useCallback(
-    async (targetFile) => {
+    async (targetFile, secondTargetFile = null) => {
       if (!targetFile || scanInFlightRef.current) return;
       scanInFlightRef.current = true;
       abortControllerRef.current?.abort();
@@ -238,31 +173,32 @@ export default function ScannerPage() {
         OSEE_MODES.find((m) => m.id === modeRef.current) || OSEE_MODES[0];
 
       let effectivePrompt = promptRef.current.trim() || selectedModeConfig.defaultPrompt || '';
-      if (modeRef.current === 'translate' && !promptRef.current.trim()) {
-        const pair =
-          SCANNER_TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) ||
-          SCANNER_TRANSLATE_PAIRS[0];
-        effectivePrompt = `Extract all visible text and translate it accurately from ${pair.from} to ${pair.to}. Put the complete translated text inside extractedText and summarize clearly.`;
-      } else if (initialPrefs.responseDetailLevel === 'detailed' && modeRef.current !== 'translate') {
+      if (initialPrefs.responseDetailLevel === 'detailed' && modeRef.current !== 'compare') {
         effectivePrompt = effectivePrompt
           ? `${effectivePrompt} Provide thorough practical details and rich attributes.`
           : 'Provide thorough practical insights, specifications, and 5-6 detailed attribute boxes.';
       }
 
       setAnalyzing(true);
-      setStageLabel('Understanding image...');
+      setStageLabel(
+        modeRef.current === 'compare' ? 'Comparing both items...' : 'Understanding image...'
+      );
       setAnalysisError('');
       setModeMenuOpen(false);
-      setToolsOverlayOpen(false);
       stopCamera();
 
       try {
-        // Run local jsQR / BarcodeDetector in parallel with Gemini so QR URLs decode cleanly
-        const qrPromise = decodeQrFromImage(targetFile).catch(() => null);
+        const isCompare = modeRef.current === 'compare';
+        const qrPromise =
+          !isCompare && !secondTargetFile
+            ? decodeQrFromImage(targetFile).catch(() => null)
+            : Promise.resolve(null);
         const analysisPromise = scanService.analyzeImage({
           file: targetFile,
+          secondFile: secondTargetFile,
           prompt: effectivePrompt,
           mode: selectedModeConfig.backendMode,
+          compareLayout: isCompare ? compareLayoutRef.current : 'single',
           signal: controller.signal,
           onStage: (evt) => {
             if (evt?.message) {
@@ -276,12 +212,8 @@ export default function ScannerPage() {
         const [qrInfo, result] = await Promise.all([qrPromise, analysisPromise]);
         const enrichedResult = {
           ...result,
-          category: modeRef.current === 'code' || qrInfo ? 'code' : result.category,
+          category: qrInfo ? 'code' : result.category,
           detectedQr: qrInfo || null,
-          translationMeta:
-            modeRef.current === 'translate'
-              ? SCANNER_TRANSLATE_PAIRS.find((p) => p.id === translatePairRef.current) || null
-              : null,
         };
         upsertLocalScan(enrichedResult);
         triggerFeedback('success');
@@ -344,17 +276,33 @@ export default function ScannerPage() {
     };
   }, [searchParams, previewUrl, startCamera, stopCamera, initialPrefs.autoStartCamera]);
 
-  const handleSelectToolMode = (nextModeId) => {
-    setMode(nextModeId);
-    modeRef.current = nextModeId;
-    setToolsOverlayOpen(false);
-    if (file) {
-      runAnalysisOnFile(file);
-    }
-  };
+  const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
+  const bothCompareSlotsReady = Boolean(compareSlots.A.file && compareSlots.B.file);
+  const anyCompareSlotsFilled = Boolean(compareSlots.A.url || compareSlots.B.url);
 
   const handleShutterPress = async () => {
     if (analyzing) return;
+    if (isTwoFrameCompare) {
+      if (bothCompareSlotsReady) {
+        await runAnalysisOnFile(compareSlots.A.file, compareSlots.B.file);
+        return;
+      }
+      if (cameraActive) {
+        triggerFeedback('shutter');
+        const captured = await capturePhoto();
+        if (captured) {
+          await assignCompareSlot(activeCompareSlot, captured);
+        }
+        return;
+      }
+      const started = await startCamera(undefined, null, { immediate: true });
+      if (!started) {
+        uploadTargetSlotRef.current = activeCompareSlot;
+        compareSlotInputRef.current?.click();
+      }
+      return;
+    }
+
     if (file) {
       await runAnalysisOnFile(file);
       return;
@@ -366,7 +314,6 @@ export default function ScannerPage() {
         const optimized = await selectFile(captured);
         if (optimized) {
           if (cropBeforeScanRef.current || !initialPrefs.autoScanUpload) {
-            // Pause on captured photo so user can either tap "Select specific part" or "Scan photo"
             if (cropBeforeScanRef.current) {
               setCropperOpen(true);
             }
@@ -392,11 +339,15 @@ export default function ScannerPage() {
       return;
     }
 
+    if (isTwoFrameCompare && bothCompareSlotsReady) {
+      await runAnalysisOnFile(compareSlots.A.file, compareSlots.B.file);
+      return;
+    }
     if (file) {
       await runAnalysisOnFile(file);
       return;
     }
-    if (cameraActive) {
+    if (cameraActive && !isTwoFrameCompare) {
       triggerFeedback('shutter');
       const captured = await capturePhoto();
       if (captured) {
@@ -415,6 +366,13 @@ export default function ScannerPage() {
     if (analyzing) {
       abortControllerRef.current?.abort();
       clearImage();
+      clearCompareSlots();
+      startCamera();
+      return;
+    }
+    if (isTwoFrameCompare && anyCompareSlotsFilled) {
+      clearCompareSlots();
+      setAnalysisError('');
       startCamera();
       return;
     }
@@ -427,6 +385,15 @@ export default function ScannerPage() {
     navigate('/history');
   };
 
+  const handleTriggerGalleryUpload = (explicitSlot = null) => {
+    if (isTwoFrameCompare) {
+      uploadTargetSlotRef.current = explicitSlot || activeCompareSlot;
+      compareSlotInputRef.current?.click();
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
   return (
     <div className="osee-desktop-stage">
       <div className="osee-mobile-viewport" {...dragHandlers} aria-label="OSee Visual Scanner">
@@ -437,6 +404,19 @@ export default function ScannerPage() {
           onChange={handleInputChange}
           style={{ display: 'none' }}
           aria-label="Choose image from gallery"
+        />
+        <input
+          ref={compareSlotInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+          onChange={async (e) => {
+            const selected = e.target.files?.[0];
+            e.target.value = '';
+            if (!selected) return;
+            await assignCompareSlot(uploadTargetSlotRef.current, selected);
+          }}
+          style={{ display: 'none' }}
+          aria-label="Upload photo for comparison item"
         />
         <input
           ref={nativeCameraInputRef}
@@ -500,8 +480,8 @@ export default function ScannerPage() {
               >
                 {analyzing ? (
                   <span>Cancel</span>
-                ) : previewUrl ? (
-                  <span>Retake</span>
+                ) : previewUrl || (isTwoFrameCompare && anyCompareSlotsFilled) ? (
+                  <span>{isTwoFrameCompare ? 'Reset' : 'Retake'}</span>
                 ) : (
                   <>
                     <Clock size={14} />
@@ -510,7 +490,7 @@ export default function ScannerPage() {
                 )}
               </button>
 
-              {!analyzing && (
+              {!analyzing && !isTwoFrameCompare && (
                 <button
                   type="button"
                   className="osee-glass-pill osee-glass-pill--dark"
@@ -746,6 +726,14 @@ export default function ScannerPage() {
           <div className="osee-reticle-corner bl" />
           <div className="osee-reticle-corner br" />
 
+          {mode === 'compare' && compareLayout === 'single' && !previewUrl && !analyzing && (
+            <div className="osee-compare-split-guide" aria-hidden="true">
+              <span>Item A</span>
+              <span className="osee-compare-split-line" />
+              <span>Item B</span>
+            </div>
+          )}
+
           {cameraActive && !previewUrl && !analyzing && Math.abs(zoom - 1) >= 0.08 && (
             <button
               type="button"
@@ -833,11 +821,11 @@ export default function ScannerPage() {
                 <button
                   type="button"
                   className="osee-glass-pill"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => handleTriggerGalleryUpload()}
                   style={{ fontSize: 13, background: 'rgba(255, 255, 255, 0.92)', color: '#111827' }}
                 >
                   <ImageIcon size={14} />
-                  <span>Choose Photo</span>
+                  <span>{isTwoFrameCompare ? `Upload ${activeCompareSlot}` : 'Choose Photo'}</span>
                 </button>
               </div>
             </div>
@@ -909,8 +897,8 @@ export default function ScannerPage() {
             </div>
           )}
 
-          {/* When photo is captured/chosen: crystal-clear Select Part + Scan Photo pills */}
-          {previewUrl && !analyzing && (
+          {/* When single photo is captured/chosen: Select Part + Scan / Compare Photo */}
+          {previewUrl && !isTwoFrameCompare && !analyzing && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button
                 type="button"
@@ -933,28 +921,120 @@ export default function ScannerPage() {
                   fontWeight: 650,
                 }}
               >
-                <Sparkles size={14} />
-                <span>Scan full photo</span>
+                {mode === 'compare' ? <ArrowLeftRight size={14} /> : <Sparkles size={14} />}
+                <span>{mode === 'compare' ? 'Compare both items' : 'Scan full photo'}</span>
               </button>
             </div>
           )}
 
-          {/* Language Pair Picker Trigger when Translate Mode is selected */}
-          {mode === 'translate' && !analyzing && (
-            <button
-              type="button"
-              className="osee-glass-pill osee-glass-pill--dark"
-              onClick={() => setTranslateSheetOpen(true)}
-              style={{ fontSize: 12.5, padding: '0 14px', minHeight: 34 }}
-            >
-              <Languages size={14} color="#c084fc" />
-              <span>{activeTranslatePair.label}</span>
-              <span style={{ opacity: 0.72, fontSize: 11.5 }}>({activeTranslatePair.nativeTo})</span>
-              <ChevronRight size={14} style={{ opacity: 0.75 }} />
-            </button>
+          {/* Two-Frame Compare Dual Slot Bar (Capture or Upload A + B) */}
+          {isTwoFrameCompare && !analyzing && (
+            <div className="osee-compare-slots-wrap">
+              <div className="osee-compare-slots">
+                {(['A', 'B']).map((slotKey) => {
+                  const slotData = compareSlots[slotKey];
+                  const isActive = activeCompareSlot === slotKey;
+                  return (
+                    <div
+                      key={slotKey}
+                      className={`osee-compare-slot ${isActive ? 'active' : ''}`}
+                      onClick={() => setActiveCompareSlot(slotKey)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActiveCompareSlot(slotKey);
+                        }
+                      }}
+                    >
+                      {slotData.url ? (
+                        <>
+                          <img src={slotData.url} alt={`Compare item ${slotKey}`} className="osee-compare-slot-img" />
+                          <span className="osee-compare-slot-tag">{slotKey}</span>
+                          <button
+                            type="button"
+                            className="osee-compare-slot-clear"
+                            aria-label={`Remove item ${slotKey} photo`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              URL.revokeObjectURL(slotData.url);
+                              setCompareSlots((prev) => ({
+                                ...prev,
+                                [slotKey]: { file: null, url: null },
+                              }));
+                              setActiveCompareSlot(slotKey);
+                            }}
+                          >
+                            <X size={11} />
+                          </button>
+                        </>
+                      ) : (
+                        <div className="osee-compare-slot-empty">
+                          <span className="osee-compare-slot-tag">{slotKey}</span>
+                          <span style={{ fontSize: 11.5, fontWeight: 600 }}>Item {slotKey}</span>
+                          <button
+                            type="button"
+                            className="osee-compare-slot-upload"
+                            aria-label={`Upload photo for item ${slotKey}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleTriggerGalleryUpload(slotKey);
+                            }}
+                          >
+                            <Upload size={11} />
+                            <span>Upload</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {bothCompareSlotsReady && (
+                <button
+                  type="button"
+                  className="osee-glass-pill"
+                  onClick={() => runAnalysisOnFile(compareSlots.A.file, compareSlots.B.file)}
+                  style={{
+                    fontSize: 13,
+                    padding: '0 16px',
+                    background: '#ffffff',
+                    color: '#111827',
+                    fontWeight: 700,
+                  }}
+                >
+                  <ArrowLeftRight size={14} />
+                  <span>Compare Item A &amp; B</span>
+                </button>
+              )}
+            </div>
           )}
 
-          {/* Mode Menu Popover */}
+          {/* Compare Layout Switcher: Single Frame vs Two Frame */}
+          {mode === 'compare' && !analyzing && (
+            <div className="osee-compare-layout-switch" role="group" aria-label="Compare frame mode">
+              {[
+                { id: 'single', label: 'Single Frame' },
+                { id: 'two', label: 'Two Frame' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`osee-compare-layout-btn ${compareLayout === opt.id ? 'active' : ''}`}
+                  onClick={() => {
+                    setCompareLayout(opt.id);
+                    setAnalysisError('');
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Mode Menu Popover (Auto detect & Compare) */}
           <AnimatePresence>
             {modeMenuOpen && (
               <motion.div
@@ -964,13 +1044,10 @@ export default function ScannerPage() {
                 transition={{ duration: 0.16, ease: MOTION_EASE }}
                 style={{
                   width: '100%',
-                  maxWidth: 300,
-                  maxHeight: '46dvh',
-                  overflowY: 'auto',
-                  scrollbarWidth: 'none',
+                  maxWidth: 260,
                   padding: 8,
                   borderRadius: 22,
-                  background: 'rgba(28, 28, 34, 0.86)',
+                  background: 'rgba(28, 28, 34, 0.88)',
                   backdropFilter: 'blur(24px)',
                   WebkitBackdropFilter: 'blur(24px)',
                   border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -989,12 +1066,13 @@ export default function ScannerPage() {
                       onClick={() => {
                         setMode(item.id);
                         setModeMenuOpen(false);
+                        setAnalysisError('');
                       }}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         gap: 10,
-                        padding: '8px 12px',
+                        padding: '9px 12px',
                         borderRadius: 14,
                         background: active ? 'rgba(255, 255, 255, 0.18)' : 'transparent',
                         color: '#ffffff',
@@ -1033,9 +1111,7 @@ export default function ScannerPage() {
             <span className="osee-mode-thumb" style={{ background: activeMode.badgeBg }}>
               <ActiveModeIcon size={13} />
             </span>
-            <span>
-              {mode === 'translate' ? `Translate (${activeTranslatePair.label})` : activeMode.label}
-            </span>
+            <span>{activeMode.label}</span>
             <ChevronRight size={15} style={{ opacity: 0.85 }} />
           </button>
 
@@ -1043,9 +1119,13 @@ export default function ScannerPage() {
             <button
               type="button"
               className="osee-glass-circle"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => handleTriggerGalleryUpload()}
               disabled={analyzing}
-              aria-label="Upload photo from gallery"
+              aria-label={
+                isTwoFrameCompare
+                  ? `Upload photo for item ${activeCompareSlot}`
+                  : 'Upload photo from gallery'
+              }
             >
               <ImageIcon size={20} />
             </button>
@@ -1057,14 +1137,26 @@ export default function ScannerPage() {
               onClick={handleShutterPress}
               disabled={analyzing}
               aria-label={
-                previewUrl ? 'Analyze selected image' : cameraActive ? 'Capture photo' : 'Open camera'
+                isTwoFrameCompare
+                  ? bothCompareSlotsReady
+                    ? 'Compare item A and B'
+                    : `Capture item ${activeCompareSlot}`
+                  : previewUrl
+                    ? 'Analyze selected image'
+                    : cameraActive
+                      ? 'Capture photo'
+                      : 'Open camera'
               }
             >
               <span className="osee-shutter-inner">
                 {analyzing ? (
                   <Loader2 size={24} className="spin-icon" />
-                ) : previewUrl ? (
-                  <Sparkles size={24} />
+                ) : (isTwoFrameCompare && bothCompareSlotsReady) || previewUrl ? (
+                  mode === 'compare' ? <ArrowLeftRight size={22} /> : <Sparkles size={24} />
+                ) : isTwoFrameCompare ? (
+                  <span style={{ fontSize: 14, fontWeight: 800, color: '#111827' }}>
+                    {activeCompareSlot}
+                  </span>
                 ) : null}
               </span>
             </button>
@@ -1072,119 +1164,14 @@ export default function ScannerPage() {
             <button
               type="button"
               className="osee-glass-circle"
-              onClick={() => {
-                setModeMenuOpen(false);
-                setToolsOverlayOpen(true);
-              }}
+              onClick={() => navigate('/profile')}
               disabled={analyzing}
-              aria-label="More OSee scan modes"
+              aria-label="Open Settings"
             >
-              <LayoutGrid size={20} />
+              <Settings size={20} />
             </button>
           </div>
         </div>
-
-        {/* Exact ColorOS 4-Dots Frosted Overlay */}
-        <AnimatePresence>
-          {toolsOverlayOpen && (
-            <motion.div
-              className="osee-tools-overlay"
-              initial={prefersReducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-              transition={{ duration: 0.18, ease: MOTION_EASE }}
-            >
-              <motion.button
-                type="button"
-                className="osee-tools-hero-card"
-                initial={prefersReducedMotion ? false : { y: 18, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.2, ease: MOTION_EASE }}
-                onClick={() => handleSelectToolMode('ocr')}
-              >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 18.5, fontWeight: 650, letterSpacing: '-0.015em' }}>
-                    Scan documents
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 12.5,
-                      color: 'rgba(255, 255, 255, 0.72)',
-                      marginTop: 4,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    Snap HD scans and extract text cleanly...
-                  </div>
-                </div>
-                <ScanDocumentBadgeIcon />
-              </motion.button>
-
-              <motion.div
-                className="osee-tools-grid-3"
-                initial={prefersReducedMotion ? false : { y: 22, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.24, ease: MOTION_EASE }}
-              >
-                <button
-                  type="button"
-                  className="osee-tools-tile"
-                  onClick={() => handleSelectToolMode('vision')}
-                >
-                  <Box size={24} strokeWidth={1.9} />
-                  <span>
-                    Recognise
-                    <br />
-                    objects
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="osee-tools-tile"
-                  onClick={() => handleSelectToolMode('translate')}
-                >
-                  <Languages size={24} strokeWidth={1.9} />
-                  <span>Translate</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="osee-tools-tile"
-                  onClick={() => handleSelectToolMode('code')}
-                >
-                  <QrCode size={24} strokeWidth={1.9} />
-                  <span>Scan code</span>
-                </button>
-              </motion.div>
-
-              <div className="osee-tools-footer">
-                <button
-                  type="button"
-                  className="osee-tools-gear-btn"
-                  onClick={() => {
-                    setToolsOverlayOpen(false);
-                    navigate('/profile');
-                  }}
-                  aria-label="Open Profile & Settings"
-                >
-                  <Settings size={22} />
-                </button>
-
-                <button
-                  type="button"
-                  className="osee-tools-close-btn"
-                  onClick={() => setToolsOverlayOpen(false)}
-                  aria-label="Close scan modes"
-                >
-                  <X size={24} strokeWidth={2.2} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* Interactive Image Region Selector */}
         <AnimatePresence>
@@ -1202,65 +1189,6 @@ export default function ScannerPage() {
             />
           )}
         </AnimatePresence>
-
-        {/* Compact Interactive Translation Pair Modal */}
-        <Modal
-          open={translateSheetOpen}
-          onClose={() => setTranslateSheetOpen(false)}
-          title="Translation Language"
-        >
-          <div className="osee-lang-grid">
-            {SCANNER_TRANSLATE_PAIRS.map((pair) => {
-              const active = pair.id === translatePairId;
-              return (
-                <button
-                  key={pair.id}
-                  type="button"
-                  className={`osee-lang-card ${active ? 'active' : ''}`}
-                  onClick={() => {
-                    setTranslatePairId(pair.id);
-                    setTranslateSheetOpen(false);
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 8,
-                      background: active ? '#7c3aed' : 'var(--bg-surface)',
-                      color: active ? '#ffffff' : 'var(--text-primary)',
-                      fontSize: 11,
-                      fontWeight: 750,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {pair.code}
-                  </span>
-                  <div style={{ minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 650,
-                        color: 'var(--text-primary)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {pair.label}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                      {pair.nativeTo}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </Modal>
 
         {/* Live Bluish-Purple Device Boundary Glow While Analyzing */}
         <GeminiEdgeGlow active={analyzing && initialPrefs.edgeGlowEnabled !== false} />
