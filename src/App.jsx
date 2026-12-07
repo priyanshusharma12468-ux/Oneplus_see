@@ -7,6 +7,7 @@ import { ToastContainer } from './components/ToastContainer.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { NotificationProvider } from './context/NotificationContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { triggerFeedback } from './utils/feedback.js';
 import { applyPreferenceEffects, loadUserPreferences } from './utils/preferences.js';
 
 const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
@@ -28,6 +29,25 @@ function PageFallback() {
 export default function App() {
   useEffect(() => {
     applyPreferenceEffects(loadUserPreferences());
+
+    const handleInteractiveClick = (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const interactive = target.closest(
+        'button, a.osee-minimal-nav-item, a.osee-buy-link-btn, [role="button"], [role="switch"]'
+      );
+      if (!interactive) return;
+      if (interactive.matches(':disabled, [aria-disabled="true"], [data-feedback="custom"]')) {
+        return;
+      }
+      const feedbackType = interactive.getAttribute('role') === 'switch' ? 'toggle' : 'tap';
+      triggerFeedback(feedbackType);
+    };
+
+    document.addEventListener('click', handleInteractiveClick, { passive: true });
+    return () => {
+      document.removeEventListener('click', handleInteractiveClick);
+    };
   }, []);
 
   return (

@@ -8,6 +8,8 @@ export const DEFAULT_USER_PREFS = {
   defaultCropBeforeScan: false,
   edgeGlowEnabled: true,
   glanceEffectEnabled: true,
+  hapticsEnabled: true,
+  soundEffectsEnabled: true,
   responseDetailLevel: 'concise',
   defaultTranslateLanguage: 'Hindi',
 };

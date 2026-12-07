@@ -24,7 +24,8 @@ export function useCamera() {
   const [permissionState, setPermissionState] = useState('prompt');
   const [error, setError] = useState(null);
   const [zoom, setZoom] = useState(1);
-  const [maxZoom, setMaxZoom] = useState(4);
+  const [minZoom, setMinZoom] = useState(1);
+  const [maxZoom, setMaxZoom] = useState(5);
   const [hardwareZoomSupported, setHardwareZoomSupported] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
@@ -150,11 +151,15 @@ export function useCamera() {
         const activeTrack = stream.getVideoTracks?.()[0];
         const capabilities = activeTrack?.getCapabilities?.() || {};
         const hasHwZoom = Boolean(capabilities.zoom && Number(capabilities.zoom.max) > 1);
+        const computedMinZoom = hasHwZoom
+          ? Math.max(0.5, Number(capabilities.zoom.min) || 1)
+          : 1;
         const computedMaxZoom = hasHwZoom
-          ? Math.min(Number(capabilities.zoom.max) || 4, 6)
-          : 4;
+          ? Math.min(Number(capabilities.zoom.max) || 5, 8)
+          : 5;
         hardwareZoomRef.current = hasHwZoom;
         setHardwareZoomSupported(hasHwZoom);
+        setMinZoom(Number(computedMinZoom.toFixed(1)));
         setMaxZoom(computedMaxZoom);
         setZoom(1);
         zoomRef.current = 1;
@@ -220,7 +225,7 @@ export function useCamera() {
 
   const applyZoom = useCallback(
     async (requestedZoom) => {
-      const clamped = Math.max(1, Math.min(maxZoom, Number(requestedZoom) || 1));
+      const clamped = Math.max(minZoom, Math.min(maxZoom, Number(requestedZoom) || 1));
       const rounded = Number(clamped.toFixed(2));
       zoomRef.current = rounded;
       setZoom(rounded);
@@ -233,11 +238,13 @@ export function useCamera() {
           // If hardware constraint fails on this device, digital preview + crop fallback handles zoom
           hardwareZoomRef.current = false;
           setHardwareZoomSupported(false);
+          setMinZoom(1);
+          setMaxZoom(5);
         }
       }
       return rounded;
     },
-    [maxZoom]
+    [minZoom, maxZoom]
   );
 
   const toggleTorch = useCallback(async () => {
@@ -279,6 +286,8 @@ export function useCamera() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
     const blob = await new Promise((resolve) =>
@@ -314,6 +323,7 @@ export function useCamera() {
     permissionState,
     error,
     zoom,
+    minZoom,
     maxZoom,
     digitalZoomScale,
     hardwareZoomSupported,

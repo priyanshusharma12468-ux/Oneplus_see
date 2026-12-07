@@ -18,13 +18,16 @@ import {
   RotateCcw,
   ScanLine,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Star,
   Sun,
   Trash2,
+  Volume2,
   Wand2,
   Zap,
 } from 'lucide-react';
+import { playFeedbackSound, triggerHaptic } from '../utils/feedback.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '../components/Modal.jsx';
@@ -433,6 +436,78 @@ export default function ProfilePage() {
             aria-label="Toggle live edge glow animation"
             className={`osee-switch ${prefs.edgeGlowEnabled !== false ? 'on' : ''}`}
             onClick={() => updatePref({ edgeGlowEnabled: prefs.edgeGlowEnabled === false })}
+          >
+            <span className="osee-switch-thumb" />
+          </button>
+        </div>
+
+        <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+        {/* Touch Haptics Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="osee-setting-icon osee-setting-icon--emerald">
+              <Smartphone size={16} />
+            </div>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>Touch Haptics</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Crisp vibration on button taps & shutter</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            data-feedback="custom"
+            aria-checked={prefs.hapticsEnabled !== false}
+            aria-label="Toggle touch haptics"
+            className={`osee-switch ${prefs.hapticsEnabled !== false ? 'on' : ''}`}
+            onClick={() => {
+              const next = prefs.hapticsEnabled === false;
+              updatePref({ hapticsEnabled: next });
+              if (next) {
+                triggerHaptic('toggle', true);
+              }
+              if (prefs.soundEffectsEnabled !== false) {
+                playFeedbackSound('toggle');
+              }
+            }}
+          >
+            <span className="osee-switch-thumb" />
+          </button>
+        </div>
+
+        <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+        {/* Sound Effects Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="osee-setting-icon osee-setting-icon--sky">
+              <Volume2 size={16} />
+            </div>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>Sound Effects</div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Subtle clicks, zoom detents & shutter audio</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            data-feedback="custom"
+            aria-checked={prefs.soundEffectsEnabled !== false}
+            aria-label="Toggle sound effects"
+            className={`osee-switch ${prefs.soundEffectsEnabled !== false ? 'on' : ''}`}
+            onClick={() => {
+              const next = prefs.soundEffectsEnabled === false;
+              updatePref({ soundEffectsEnabled: next });
+              if (prefs.hapticsEnabled !== false) {
+                triggerHaptic('toggle');
+              }
+              if (next) {
+                playFeedbackSound('toggle', true);
+              }
+            }}
           >
             <span className="osee-switch-thumb" />
           </button>

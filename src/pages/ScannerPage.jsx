@@ -36,6 +36,7 @@ import { useCamera } from '../hooks/useCamera.js';
 import { useImageUpload } from '../hooks/useImageUpload.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { scanService } from '../services/scanService.js';
+import { triggerFeedback } from '../utils/feedback.js';
 import { MOTION_EASE } from '../utils/motion.js';
 import { upsertLocalScan } from '../utils/localScans.js';
 import { SCANNER_TRANSLATE_PAIRS } from '../utils/oseeOptions.js';
@@ -177,6 +178,7 @@ export default function ScannerPage() {
     isStarting: cameraStarting,
     error: cameraError,
     zoom,
+    minZoom,
     maxZoom,
     digitalZoomScale,
     torchSupported,
@@ -190,6 +192,7 @@ export default function ScannerPage() {
     capturePhoto,
   } = useCamera();
   const pinchStateRef = useRef({ active: false, startDist: 0, startZoom: 1 });
+  const [isPinching, setIsPinching] = useState(false);
 
   const [initialPrefs] = useState(() => loadUserPreferences());
   const [mode, setMode] = useState(searchParams.get('mode') || initialPrefs.defaultMode || 'vision');
@@ -281,6 +284,7 @@ export default function ScannerPage() {
               : null,
         };
         upsertLocalScan(enrichedResult);
+        triggerFeedback('success');
         navigate(`/results/${result.scanId}`, { state: { scan: enrichedResult } });
       } catch (err) {
         if (err.code !== 'ABORTED') {
@@ -356,6 +360,7 @@ export default function ScannerPage() {
       return;
     }
     if (cameraActive) {
+      triggerFeedback('shutter');
       const captured = await capturePhoto();
       if (captured) {
         const optimized = await selectFile(captured);
@@ -392,6 +397,7 @@ export default function ScannerPage() {
       return;
     }
     if (cameraActive) {
+      triggerFeedback('shutter');
       const captured = await capturePhoto();
       if (captured) {
         const optimized = await selectFile(captured);
@@ -451,9 +457,10 @@ export default function ScannerPage() {
           autoPlay
           style={{
             display: cameraActive && !previewUrl ? 'block' : 'none',
-            transform: digitalZoomScale > 1 ? `scale(${digitalZoomScale})` : undefined,
+            transform: digitalZoomScale !== 1 ? `scale(${digitalZoomScale})` : undefined,
             transformOrigin: 'center center',
-            transition: 'transform 140ms ease',
+            willChange: 'transform',
+            transition: isPinching ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         />
 
@@ -697,13 +704,26 @@ export default function ScannerPage() {
           )}
         </AnimatePresence>
 
-        {/* Center Reticle Viewfinder (supports two-finger pinch-to-zoom) */}
+        {/* Center Reticle Viewfinder (supports two-finger pinch, double-tap & wheel zoom) */}
         <div
           className="osee-reticle-stage"
+          onDoubleClick={() => {
+            if (!cameraActive || previewUrl || analyzing) return;
+            const nextZoom = Math.abs(zoom - 1) < 0.25 ? Math.min(2, maxZoom) : 1;
+            applyZoom(nextZoom);
+            triggerFeedback('zoom');
+          }}
+          onWheel={(e) => {
+            if (!cameraActive || previewUrl || analyzing) return;
+            const delta = e.deltaY < 0 ? 0.25 : -0.25;
+            applyZoom(zoom + delta);
+            triggerFeedback('zoom');
+          }}
           onTouchStart={(e) => {
             if (!cameraActive || previewUrl || e.touches.length !== 2) return;
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
+            setIsPinching(true);
             pinchStateRef.current = {
               active: true,
               startDist: Math.hypot(dx, dy) || 1,
@@ -717,15 +737,48 @@ export default function ScannerPage() {
             const dist = Math.hypot(dx, dy);
             const ratio = dist / pinchStateRef.current.startDist;
             applyZoom(pinchStateRef.current.startZoom * ratio);
+            triggerFeedback('zoom');
           }}
           onTouchEnd={() => {
             pinchStateRef.current.active = false;
+            setIsPinching(false);
+          }}
+          onTouchCancel={() => {
+            pinchStateRef.current.active = false;
+            setIsPinching(false);
           }}
         >
           <div className="osee-reticle-corner tl" />
           <div className="osee-reticle-corner tr" />
           <div className="osee-reticle-corner bl" />
           <div className="osee-reticle-corner br" />
+
+          {cameraActive && !previewUrl && !analyzing && Math.abs(zoom - 1) >= 0.08 && (
+            <button
+              type="button"
+              onClick={() => {
+                applyZoom(1);
+                triggerFeedback('zoom');
+              }}
+              aria-label="Reset camera zoom to 1x"
+              style={{
+                position: 'absolute',
+                top: 8,
+                padding: '4px 12px',
+                borderRadius: 9999,
+                background: 'rgba(18, 20, 26, 0.65)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                border: '1px solid rgba(250, 204, 21, 0.45)',
+                color: '#facc15',
+                fontSize: 12,
+                fontWeight: 750,
+                zIndex: 9,
+              }}
+            >
+              {zoom.toFixed(1)}× · Reset
+            </button>
+          )}
 
           {analyzing && (
             <div
@@ -832,19 +885,23 @@ export default function ScannerPage() {
 
         {/* Bottom Action Controls */}
         <div className="osee-camera-bottom" style={{ gap: 12 }}>
-          {/* Camera Zoom Controls (1x / 2x / 3x + smooth range slider) */}
+          {/* Camera Zoom Controls (presets + smooth dial slider) */}
           {cameraActive && !previewUrl && !analyzing && (
             <div className="osee-zoom-bar" aria-label="Camera zoom controls">
-              {[1, 2, 3]
-                .filter((preset) => preset <= maxZoom)
+              {(minZoom < 0.9 ? [0.6, 1, 2, 3, 5] : [1, 2, 3, 5])
+                .filter((preset) => preset >= minZoom - 0.05 && preset <= maxZoom + 0.05)
                 .map((preset) => {
                   const isSelected = Math.abs(zoom - preset) < 0.22;
                   return (
                     <button
                       key={preset}
                       type="button"
+                      data-feedback="custom"
                       className={`osee-zoom-pill ${isSelected ? 'active' : ''}`}
-                      onClick={() => applyZoom(preset)}
+                      onClick={() => {
+                        applyZoom(preset);
+                        triggerFeedback('zoom');
+                      }}
                     >
                       {preset}×
                     </button>
@@ -852,15 +909,19 @@ export default function ScannerPage() {
                 })}
               <input
                 type="range"
-                min={1}
+                data-feedback="custom"
+                min={minZoom}
                 max={maxZoom}
                 step={0.1}
                 value={zoom}
-                onChange={(e) => applyZoom(Number(e.target.value))}
+                onChange={(e) => {
+                  applyZoom(Number(e.target.value));
+                  triggerFeedback('zoom');
+                }}
                 className="osee-zoom-range"
                 aria-label="Fine zoom level"
               />
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#facc15', minWidth: 30, textAlign: 'right' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#facc15', minWidth: 32, textAlign: 'right' }}>
                 {zoom.toFixed(1)}×
               </span>
             </div>
@@ -1009,6 +1070,7 @@ export default function ScannerPage() {
 
             <button
               type="button"
+              data-feedback="custom"
               className="osee-shutter-ring"
               onClick={handleShutterPress}
               disabled={analyzing}
