@@ -23,16 +23,36 @@ export function useCamera() {
   const [facingMode, setFacingMode] = useState('environment');
   const [permissionState, setPermissionState] = useState('prompt');
   const [error, setError] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [maxZoom, setMaxZoom] = useState(4);
+  const [hardwareZoomSupported, setHardwareZoomSupported] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [screenLightOn, setScreenLightOn] = useState(false);
+
+  const zoomRef = useRef(1);
+  const hardwareZoomRef = useRef(false);
 
   const stopCamera = useCallback(() => {
     attemptIdRef.current += 1;
     if (streamRef.current) {
+      const track = streamRef.current.getVideoTracks?.()[0];
+      if (track && typeof track.applyConstraints === 'function') {
+        track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+      }
       stopMediaStream(streamRef.current);
       streamRef.current = null;
     }
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    zoomRef.current = 1;
+    hardwareZoomRef.current = false;
+    setZoom(1);
+    setHardwareZoomSupported(false);
+    setTorchSupported(false);
+    setTorchOn(false);
+    setScreenLightOn(false);
     setIsActive(false);
     setIsStarting(false);
   }, []);
@@ -127,6 +147,21 @@ export function useCamera() {
         }
 
         streamRef.current = stream;
+        const activeTrack = stream.getVideoTracks?.()[0];
+        const capabilities = activeTrack?.getCapabilities?.() || {};
+        const hasHwZoom = Boolean(capabilities.zoom && Number(capabilities.zoom.max) > 1);
+        const computedMaxZoom = hasHwZoom
+          ? Math.min(Number(capabilities.zoom.max) || 4, 6)
+          : 4;
+        hardwareZoomRef.current = hasHwZoom;
+        setHardwareZoomSupported(hasHwZoom);
+        setMaxZoom(computedMaxZoom);
+        setZoom(1);
+        zoomRef.current = 1;
+        setTorchSupported(Boolean(capabilities.torch));
+        setTorchOn(false);
+        setScreenLightOn(false);
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -183,6 +218,45 @@ export function useCamera() {
     }
   }, [facingMode, isActive, startCamera]);
 
+  const applyZoom = useCallback(
+    async (requestedZoom) => {
+      const clamped = Math.max(1, Math.min(maxZoom, Number(requestedZoom) || 1));
+      const rounded = Number(clamped.toFixed(2));
+      zoomRef.current = rounded;
+      setZoom(rounded);
+
+      const track = streamRef.current?.getVideoTracks?.()[0];
+      if (track && hardwareZoomRef.current && typeof track.applyConstraints === 'function') {
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: rounded }] });
+        } catch {
+          // If hardware constraint fails on this device, digital preview + crop fallback handles zoom
+          hardwareZoomRef.current = false;
+          setHardwareZoomSupported(false);
+        }
+      }
+      return rounded;
+    },
+    [maxZoom]
+  );
+
+  const toggleTorch = useCallback(async () => {
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    if (track && torchSupported && typeof track.applyConstraints === 'function') {
+      const next = !torchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: next }] });
+        setTorchOn(next);
+        return { mode: 'torch', active: next };
+      } catch {
+        setTorchSupported(false);
+      }
+    }
+    const nextLight = !screenLightOn;
+    setScreenLightOn(nextLight);
+    return { mode: 'screen', active: nextLight };
+  }, [torchSupported, torchOn, screenLightOn]);
+
   const capturePhoto = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !isActive || video.videoWidth === 0 || video.videoHeight === 0) {
@@ -190,13 +264,22 @@ export function useCamera() {
       return null;
     }
 
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const activeDigitalZoom = hardwareZoomRef.current ? 1 : Math.max(1, zoomRef.current);
+
+    const cropW = Math.round(vw / activeDigitalZoom);
+    const cropH = Math.round(vh / activeDigitalZoom);
+    const sx = Math.round((vw - cropW) / 2);
+    const sy = Math.round((vh - cropH) / 2);
+
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = vw;
+    canvas.height = vh;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
     const blob = await new Promise((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', 0.92)
@@ -221,6 +304,8 @@ export function useCamera() {
     };
   }, [stopCamera]);
 
+  const digitalZoomScale = hardwareZoomSupported ? 1 : zoom;
+
   return {
     videoRef,
     isActive,
@@ -228,6 +313,15 @@ export function useCamera() {
     facingMode,
     permissionState,
     error,
+    zoom,
+    maxZoom,
+    digitalZoomScale,
+    hardwareZoomSupported,
+    torchSupported,
+    torchOn,
+    screenLightOn,
+    applyZoom,
+    toggleTorch,
     startCamera,
     stopCamera,
     switchCamera,

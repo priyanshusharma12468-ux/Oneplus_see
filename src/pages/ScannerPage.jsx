@@ -10,6 +10,7 @@ import {
   Cpu,
   Crop,
   FileText,
+  Flashlight,
   FlipHorizontal,
   Image as ImageIcon,
   Languages,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
 import { Modal } from '../components/Modal.jsx';
@@ -174,11 +176,20 @@ export default function ScannerPage() {
     isActive: cameraActive,
     isStarting: cameraStarting,
     error: cameraError,
+    zoom,
+    maxZoom,
+    digitalZoomScale,
+    torchSupported,
+    torchOn,
+    screenLightOn,
+    applyZoom,
+    toggleTorch,
     startCamera,
     stopCamera,
     switchCamera,
     capturePhoto,
   } = useCamera();
+  const pinchStateRef = useRef({ active: false, startDist: 0, startZoom: 1 });
 
   const [initialPrefs] = useState(() => loadUserPreferences());
   const [mode, setMode] = useState(searchParams.get('mode') || initialPrefs.defaultMode || 'vision');
@@ -438,8 +449,17 @@ export default function ScannerPage() {
           playsInline
           muted
           autoPlay
-          style={{ display: cameraActive && !previewUrl ? 'block' : 'none' }}
+          style={{
+            display: cameraActive && !previewUrl ? 'block' : 'none',
+            transform: digitalZoomScale > 1 ? `scale(${digitalZoomScale})` : undefined,
+            transformOrigin: 'center center',
+            transition: 'transform 140ms ease',
+          }}
         />
+
+        {cameraActive && !previewUrl && screenLightOn && (
+          <div className="osee-screen-flash-fill" aria-hidden="true" />
+        )}
 
         {previewUrl && (
           <img
@@ -517,15 +537,43 @@ export default function ScannerPage() {
             </button>
 
             {cameraActive && !previewUrl && (
-              <button
-                type="button"
-                className="osee-glass-circle"
-                style={{ width: 38, height: 38 }}
-                onClick={switchCamera}
-                aria-label="Switch camera"
-              >
-                <FlipHorizontal size={16} />
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="osee-glass-circle"
+                  style={{
+                    width: 38,
+                    height: 38,
+                    background:
+                      torchOn || screenLightOn ? 'rgba(250, 204, 21, 0.92)' : undefined,
+                    color: torchOn || screenLightOn ? '#111827' : undefined,
+                  }}
+                  onClick={async () => {
+                    const res = await toggleTorch();
+                    if (res.mode === 'screen' && !torchSupported && res.active) {
+                      notify({
+                        title: 'Screen fill light on',
+                        message: 'Hardware LED torch unavailable; using bright screen fill.',
+                        type: 'info',
+                      });
+                    }
+                  }}
+                  aria-pressed={torchOn || screenLightOn}
+                  aria-label="Toggle flashlight"
+                  title={torchSupported ? 'Flashlight' : 'Screen fill light'}
+                >
+                  <Flashlight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="osee-glass-circle"
+                  style={{ width: 38, height: 38 }}
+                  onClick={switchCamera}
+                  aria-label="Switch camera"
+                >
+                  <FlipHorizontal size={16} />
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -641,8 +689,31 @@ export default function ScannerPage() {
           )}
         </AnimatePresence>
 
-        {/* Center Reticle Viewfinder */}
-        <div className="osee-reticle-stage">
+        {/* Center Reticle Viewfinder (supports two-finger pinch-to-zoom) */}
+        <div
+          className="osee-reticle-stage"
+          onTouchStart={(e) => {
+            if (!cameraActive || previewUrl || e.touches.length !== 2) return;
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            pinchStateRef.current = {
+              active: true,
+              startDist: Math.hypot(dx, dy) || 1,
+              startZoom: zoom,
+            };
+          }}
+          onTouchMove={(e) => {
+            if (!pinchStateRef.current.active || e.touches.length !== 2) return;
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const dist = Math.hypot(dx, dy);
+            const ratio = dist / pinchStateRef.current.startDist;
+            applyZoom(pinchStateRef.current.startZoom * ratio);
+          }}
+          onTouchEnd={() => {
+            pinchStateRef.current.active = false;
+          }}
+        >
           <div className="osee-reticle-corner tl" />
           <div className="osee-reticle-corner tr" />
           <div className="osee-reticle-corner bl" />
@@ -650,11 +721,18 @@ export default function ScannerPage() {
 
           {analyzing && (
             <div
-              className="osee-glass-pill osee-glass-pill--dark"
-              style={{ padding: '10px 18px', gap: 10, zIndex: 10 }}
+              style={{
+                zIndex: 12,
+                padding: '18px 24px',
+                borderRadius: 24,
+                background: 'rgba(18, 20, 26, 0.72)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                boxShadow: '0 16px 40px rgba(0, 0, 0, 0.35)',
+              }}
             >
-              <Loader2 size={16} className="spin-icon" />
-              <span>{stageLabel}</span>
+              <AnimatedOseeSparkle size={50} label={stageLabel} />
             </div>
           )}
 
@@ -745,7 +823,41 @@ export default function ScannerPage() {
         </div>
 
         {/* Bottom Action Controls */}
-        <div className="osee-camera-bottom" style={{ gap: 14 }}>
+        <div className="osee-camera-bottom" style={{ gap: 12 }}>
+          {/* Camera Zoom Controls (1x / 2x / 3x + smooth range slider) */}
+          {cameraActive && !previewUrl && !analyzing && (
+            <div className="osee-zoom-bar" aria-label="Camera zoom controls">
+              {[1, 2, 3]
+                .filter((preset) => preset <= maxZoom)
+                .map((preset) => {
+                  const isSelected = Math.abs(zoom - preset) < 0.22;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`osee-zoom-pill ${isSelected ? 'active' : ''}`}
+                      onClick={() => applyZoom(preset)}
+                    >
+                      {preset}×
+                    </button>
+                  );
+                })}
+              <input
+                type="range"
+                min={1}
+                max={maxZoom}
+                step={0.1}
+                value={zoom}
+                onChange={(e) => applyZoom(Number(e.target.value))}
+                className="osee-zoom-range"
+                aria-label="Fine zoom level"
+              />
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#facc15', minWidth: 30, textAlign: 'right' }}>
+                {zoom.toFixed(1)}×
+              </span>
+            </div>
+          )}
+
           {/* When photo is captured/chosen: crystal-clear Select Part + Scan Photo pills */}
           {previewUrl && !analyzing && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>

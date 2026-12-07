@@ -87,4 +87,21 @@ export const structuredAnalysisSchema = z.object({
     )
     .optional(),
   practicalTips: z.array(z.string()).optional(),
+  buyInfo: z
+    .object({
+      availableOnline: z.boolean(),
+      productName: z.string(),
+      searchQuery: z.string(),
+      estimatedPrice: z.string().nullable().optional(),
+      links: z.array(
+        z.object({
+          store: z.string(),
+          label: z.string(),
+          url: z.string().url(),
+          kind: z.enum(['direct', 'search']).default('search'),
+        })
+      ),
+    })
+    .nullable()
+    .optional(),
 });

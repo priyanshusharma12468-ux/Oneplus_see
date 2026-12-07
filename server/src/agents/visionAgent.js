@@ -27,6 +27,9 @@ Return valid JSON matching this schema:
   "visibleTextPresent": boolean,
   "containsFood": boolean,
   "needsExternalSpecs": boolean,
+  "isBuyableProduct": boolean (true if this is a physical retail product, gadget, book, medicine/supplement, apparel, or packaged item available to buy online),
+  "buySearchQuery": "Concise product search query with brand/model/type if buyable online, or empty string",
+  "estimatedPriceRange": "Optional approximate retail price range e.g. '₹1,200 - ₹1,800' or '$20 - $35', or null",
   "confidence": number between 0 and 1,
   "details": [
     { "label": "Short label", "value": "Concise value", "kind": "visual" }
@@ -71,6 +74,13 @@ export class VisionAgent extends BaseAgent {
         visibleTextPresent: Boolean(parsed.visibleTextPresent),
         containsFood: Boolean(parsed.containsFood) || category === 'food',
         needsExternalSpecs: Boolean(parsed.needsExternalSpecs) || category === 'product',
+        isBuyableProduct: Boolean(parsed.isBuyableProduct),
+        buySearchQuery:
+          typeof parsed.buySearchQuery === 'string' ? parsed.buySearchQuery.trim().slice(0, 120) : '',
+        estimatedPriceRange:
+          typeof parsed.estimatedPriceRange === 'string' && parsed.estimatedPriceRange.trim()
+            ? parsed.estimatedPriceRange.trim().slice(0, 50)
+            : null,
         confidence:
           typeof parsed.confidence === 'number'
             ? Math.max(0, Math.min(1, parsed.confidence))

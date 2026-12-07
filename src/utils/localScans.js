@@ -46,6 +46,7 @@ export function upsertLocalScan(scan) {
     nutritionProfile: scan.nutritionProfile || null,
     safetyPrecautions: Array.isArray(scan.safetyPrecautions) ? scan.safetyPrecautions : [],
     practicalTips: Array.isArray(scan.practicalTips) ? scan.practicalTips : [],
+    buyInfo: scan.buyInfo || null,
     detectedQr: scan.detectedQr || null,
     imageUrl: scan.imageUrl || null,
     createdAt: scan.createdAt || new Date().toISOString(),

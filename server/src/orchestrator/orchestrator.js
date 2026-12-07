@@ -10,6 +10,79 @@ import { eventBus } from '../services/eventBus.service.js';
 import { ApiError } from '../utils/apiError.js';
 import { classifyInitialIntent, selectFollowUpAgents } from './intentClassifier.js';
 
+const BUYABLE_CATEGORIES = new Set(['product', 'electronics', 'fashion', 'book', 'medicine']);
+const NON_BUYABLE_TITLE_RE = /^(blank image|solid .*color|visual subject|visual analysis|screenshot|selfie|landscape)$/i;
+
+function buildBuyInfo({ category, title, vision, sources }) {
+  const cleanTitle = String(title || '').trim();
+  const explicitQuery = String(vision.buySearchQuery || '').trim();
+  const availableOnline =
+    Boolean(vision.isBuyableProduct) ||
+    (BUYABLE_CATEGORIES.has(category) && Boolean(cleanTitle) && !NON_BUYABLE_TITLE_RE.test(cleanTitle));
+
+  if (!availableOnline) {
+    return null;
+  }
+
+  const searchQuery = explicitQuery || cleanTitle;
+  if (!searchQuery || NON_BUYABLE_TITLE_RE.test(searchQuery)) {
+    return null;
+  }
+
+  const encoded = encodeURIComponent(searchQuery);
+  const links = [];
+
+  // Include grounded external product/store links if ResearchAgent returned any
+  if (Array.isArray(sources)) {
+    for (const src of sources) {
+      if (src?.origin === 'retrieved' && typeof src?.url === 'string' && /^https?:\/\//i.test(src.url)) {
+        let host = 'Official / Web';
+        try {
+          host = new URL(src.url).hostname.replace(/^www\./, '');
+        } catch {
+          // keep fallback label
+        }
+        links.push({
+          store: host,
+          label: src.title ? src.title.slice(0, 48) : `View on ${host}`,
+          url: src.url,
+          kind: 'direct',
+        });
+        if (links.length >= 2) break;
+      }
+    }
+  }
+
+  links.push(
+    {
+      store: 'Amazon',
+      label: 'Buy on Amazon',
+      url: `https://www.amazon.in/s?k=${encoded}`,
+      kind: 'search',
+    },
+    {
+      store: 'Flipkart',
+      label: 'Buy on Flipkart',
+      url: `https://www.flipkart.com/search?q=${encoded}`,
+      kind: 'search',
+    },
+    {
+      store: 'Google Shopping',
+      label: 'Compare Prices',
+      url: `https://www.google.com/search?tbm=shop&q=${encoded}`,
+      kind: 'search',
+    }
+  );
+
+  return {
+    availableOnline: true,
+    productName: cleanTitle || searchQuery,
+    searchQuery,
+    estimatedPrice: vision.estimatedPriceRange || null,
+    links,
+  };
+}
+
 export class AIOrchestrator {
   constructor(agentsOverride = null) {
     this.agents = agentsOverride || {
@@ -335,6 +408,7 @@ export class AIOrchestrator {
       : [];
 
     const practicalTips = Array.isArray(vision.practicalTips) ? vision.practicalTips : [];
+    const buyInfo = buildBuyInfo({ category, title, vision, sources });
 
     return {
       success: true,
@@ -350,6 +424,7 @@ export class AIOrchestrator {
       nutritionProfile,
       safetyPrecautions,
       practicalTips,
+      buyInfo,
     };
   }
 }

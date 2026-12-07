@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { Clock, ScanLine, User } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
@@ -8,6 +9,8 @@ const NAV_ITEMS = [
 ];
 
 export function BottomNavigation() {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <nav className="osee-minimal-nav" aria-label="Main navigation">
       {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
@@ -17,8 +20,22 @@ export function BottomNavigation() {
           end={end}
           className={({ isActive }) => `osee-minimal-nav-item ${isActive ? 'active' : ''}`}
         >
-          <Icon size={20} strokeWidth={2} />
-          <span>{label}</span>
+          {({ isActive }) => (
+            <>
+              <motion.span
+                animate={
+                  prefersReducedMotion
+                    ? undefined
+                    : { scale: isActive ? 1.12 : 1, y: isActive ? -1 : 0 }
+                }
+                transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Icon size={20} strokeWidth={isActive ? 2.25 : 2} />
+              </motion.span>
+              <span>{label}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>

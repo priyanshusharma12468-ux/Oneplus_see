@@ -28,19 +28,20 @@ import {
   QrCode,
   Share2,
   Shirt,
+  ShoppingBag,
   Sparkles,
   Star,
   Utensils,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
 import { BottomSheet } from '../components/BottomSheet.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
 import { MarkdownText } from '../components/MarkdownText.jsx';
 import { Modal } from '../components/Modal.jsx';
-import { SkeletonLoader } from '../components/SkeletonLoader.jsx';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
@@ -65,6 +66,47 @@ const MACRO_ICONS = {
 };
 
 const TILE_PALETTES = ['sky', 'mint', 'amber', 'lavender', 'rose', 'teal'];
+
+const OVERVIEW_EMOJIS = {
+  electronics: '💻 Product overview',
+  product: '🛍️ Product overview',
+  food: '🥗 Food overview',
+  medicine: '💊 Medicine overview',
+  plant: '🌿 Botanical overview',
+  animal: '🐾 Species overview',
+  book: '📚 Book & media overview',
+  fashion: '👕 Style overview',
+  vehicle: '🚗 Vehicle overview',
+  landmark: '🏛️ Landmark overview',
+  document: '📄 Document overview',
+  code: '📱 Code & link overview',
+  object: '📦 Object overview',
+  general: '✨ Visual overview',
+};
+
+function resolveQuickBuyInfo(scan) {
+  if (scan?.buyInfo?.availableOnline && Array.isArray(scan.buyInfo.links) && scan.buyInfo.links.length > 0) {
+    return scan.buyInfo;
+  }
+  const cat = (scan?.category || '').toLowerCase();
+  const buyableCats = new Set(['product', 'electronics', 'fashion', 'book', 'medicine']);
+  const title = (scan?.title || '').trim();
+  if (!buyableCats.has(cat) || !title || /^(blank|solid |visual |sample|selfie)/i.test(title)) {
+    return null;
+  }
+  const encoded = encodeURIComponent(title);
+  return {
+    availableOnline: true,
+    productName: title,
+    searchQuery: title,
+    estimatedPrice: null,
+    links: [
+      { store: 'Amazon', label: 'Buy on Amazon', url: `https://www.amazon.in/s?k=${encoded}`, kind: 'search' },
+      { store: 'Flipkart', label: 'Buy on Flipkart', url: `https://www.flipkart.com/search?q=${encoded}`, kind: 'search' },
+      { store: 'Google Shopping', label: 'Compare Prices', url: `https://www.google.com/search?tbm=shop&q=${encoded}`, kind: 'search' },
+    ],
+  };
+}
 
 const CATEGORY_META = {
   food: {
@@ -448,9 +490,16 @@ export default function ResultsPage() {
   if (loading) {
     return (
       <div className="osee-desktop-stage">
-        <div className="osee-mobile-viewport" style={{ background: '#efede9', padding: 20 }}>
-          <SkeletonLoader variant="text" count={4} />
-          <SkeletonLoader variant="card" count={2} />
+        <div
+          className="osee-mobile-viewport"
+          style={{
+            background: '#1c1b18',
+            padding: 20,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <AnimatedOseeSparkle size={54} label="Loading..." subtleText />
         </div>
       </div>
     );
@@ -481,6 +530,8 @@ export default function ResultsPage() {
   const isCode = categoryLower === 'code';
   const meta = getCategoryMeta(categoryLower);
   const CategoryIcon = meta.icon;
+  const overviewHeading = OVERVIEW_EMOJIS[categoryLower] || OVERVIEW_EMOJIS.general;
+  const quickBuyInfo = resolveQuickBuyInfo(scan);
 
   const details = Array.isArray(scan.details) ? scan.details : [];
   const extractedTextItem = details.find((d) => d.kind === 'ocr' && d.label === 'Extracted Text');
@@ -786,6 +837,10 @@ export default function ResultsPage() {
                       )}
                     </div>
 
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: 8 }}>
+                      {overviewHeading}
+                    </h2>
+
                     <div style={{ color: '#1f2937' }}>
                       <MarkdownText content={scan.summary} />
                     </div>
@@ -811,10 +866,72 @@ export default function ResultsPage() {
                     )}
                   </section>
 
+                  {/* Quick Buy Online Card */}
+                  {quickBuyInfo && (
+                    <section id="osee-quick-buy-card" className="osee-card">
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          marginBottom: 10,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                          <ShoppingBag size={16} color="#ea580c" />
+                          <h2 style={{ fontSize: 15.5, fontWeight: 700, color: '#111827' }}>
+                            🛍️ Quick Buy online
+                          </h2>
+                        </div>
+                        {quickBuyInfo.estimatedPrice && (
+                          <span
+                            className="osee-category-chip"
+                            style={{ background: '#ffedd5', color: '#9a3412' }}
+                          >
+                            {quickBuyInfo.estimatedPrice}
+                          </span>
+                        )}
+                      </div>
+
+                      <p style={{ fontSize: 12.5, color: '#4b5563', marginBottom: 10, lineHeight: 1.4 }}>
+                        Shop <strong>{quickBuyInfo.productName}</strong> from trusted online stores:
+                      </p>
+
+                      <div className="osee-buy-links-list">
+                        {quickBuyInfo.links.map((link) => (
+                          <a
+                            key={`${link.store}-${link.url}`}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="osee-buy-link-btn"
+                          >
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                              <ShoppingBag size={14} />
+                              <span
+                                style={{
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {link.label}
+                              </span>
+                            </span>
+                            <ExternalLink size={14} style={{ flexShrink: 0 }} />
+                          </a>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
                   {/* Practical Care & Usage Tips Card */}
                   {practicalTips.length > 0 && (
                     <section className="osee-card">
-                      <div className="osee-card-kicker">Practical insights & tips</div>
+                      <h2 style={{ fontSize: 15.5, fontWeight: 700, color: '#111827', marginBottom: 10 }}>
+                        🛠️ Usage &amp; practical insights
+                      </h2>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {practicalTips.map((tip, idx) => (
                           <div key={idx} className="osee-tip-box">
@@ -831,8 +948,8 @@ export default function ResultsPage() {
                     <section className="osee-card">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                         <AlertTriangle size={17} color="#d97706" fill="#fef08a" />
-                        <h2 style={{ fontSize: 15.5, fontWeight: 700 }}>
-                          {isMedicine ? 'Medical & safety notice' : 'Safety precautions'}
+                        <h2 style={{ fontSize: 15.5, fontWeight: 700, color: '#111827' }}>
+                          {isMedicine ? '🛡️ Medical & safety notice' : '🛡️ Safety & maintenance advice'}
                         </h2>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1056,6 +1173,33 @@ export default function ResultsPage() {
             <MessageSquare size={15} />
             <span>Ask AI Follow-up</span>
           </button>
+
+          {quickBuyInfo && (
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById('osee-quick-buy-card')?.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'center',
+                });
+              }}
+              aria-label="Quick Buy online"
+              title="Quick Buy"
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 9999,
+                background: '#ffedd5',
+                color: '#c2410c',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <ShoppingBag size={16} />
+            </button>
+          )}
 
           {!scan.isSample && (
             <>
