@@ -49,7 +49,7 @@ export default function ChatPage() {
   const [draft, setDraft] = useState(autoSend ? '' : initialQuestion);
   const [fetchedScan, setFetchedScan] = useState(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
-  const messagesEndRef = useRef(null);
+  const chatMessagesRef = useRef(null);
   const fileInputRef = useRef(null);
   const autoSentRef = useRef(false);
 
@@ -72,7 +72,12 @@ export default function ChatPage() {
   }, [autoSend, initialQuestion, sendMessage]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    const container = chatMessagesRef.current;
+    if (!container) return;
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
   }, [messages, sending, prefersReducedMotion]);
 
   useEffect(() => {
@@ -150,7 +155,7 @@ export default function ChatPage() {
       animate="animate"
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
@@ -207,6 +212,7 @@ export default function ChatPage() {
                 gap: 10,
                 background: 'var(--bg-subtle)',
                 textAlign: 'left',
+                flexShrink: 0,
               }}
             >
               {attachedScan.imageUrl ? (
@@ -248,7 +254,7 @@ export default function ChatPage() {
             </button>
           )}
 
-          <div className="chat-messages">
+          <div ref={chatMessagesRef} className="chat-messages">
             {messages.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
@@ -275,7 +281,6 @@ export default function ChatPage() {
                 {error}
               </div>
             )}
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Suggested Prompts — Hidden Scrollbar Horizontal Strip */}

@@ -226,9 +226,9 @@
 }
 
 /* Chat Interface */
-.osee-app-scroll--chat {
+.osee-app-scroll.osee-app-scroll--chat {
   overflow: hidden;
-  padding: calc(14px + var(--safe-top)) 12px calc(74px + var(--safe-bottom));
+  padding: calc(14px + var(--safe-top)) 12px calc(76px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
 }
@@ -646,6 +646,7 @@
   min-height: 100dvh;
   background: #0d0f14;
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }
@@ -905,7 +906,8 @@
   position: relative;
   z-index: 4;
   margin-top: -26px;
-  flex: 1;
+  flex: 1 0 auto;
+  overflow-x: clip;
   border-top-left-radius: 28px;
   border-top-right-radius: 28px;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.16);
@@ -1432,6 +1434,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overflow: clip;
 }
 
 .osee-app-scroll {
@@ -1951,7 +1954,8 @@
 }
 
 :root[data-glance='on'][data-glance-level='ultra'] .osee-result-sheet {
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 :root[data-glance='on'] .osee-result-sheet::before {
