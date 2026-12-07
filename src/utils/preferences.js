@@ -8,6 +8,7 @@ export const DEFAULT_USER_PREFS = {
   defaultCropBeforeScan: false,
   edgeGlowEnabled: true,
   glanceEffectEnabled: true,
+  glanceLevel: 'ultra',
   hapticsEnabled: true,
   soundEffectsEnabled: true,
   responseDetailLevel: 'concise',
@@ -17,7 +18,9 @@ export const DEFAULT_USER_PREFS = {
 export function applyPreferenceEffects(prefs) {
   if (typeof document !== 'undefined') {
     const enabled = prefs?.glanceEffectEnabled !== false;
+    const level = prefs?.glanceLevel === 'soft' ? 'soft' : 'ultra';
     document.documentElement.dataset.glance = enabled ? 'on' : 'off';
+    document.documentElement.dataset.glanceLevel = enabled ? level : 'off';
   }
 }
 

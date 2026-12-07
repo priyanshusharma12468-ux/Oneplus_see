@@ -383,36 +383,80 @@ export default function ProfilePage() {
 
         <div style={{ height: 1, background: 'var(--border-subtle)' }} />
 
-        {/* App-Wide Glance Effect Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="osee-setting-icon osee-setting-icon--purple">
-              <Wand2 size={16} />
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>Glance Effect</div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-                Frosted glass &amp; ambient sheen app-wide
+        {/* App-Wide Glance Effect Toggle + 2-Level Intensity Control */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div className="osee-setting-icon osee-setting-icon--purple">
+                <Wand2 size={16} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>Glance Effect</div>
+                <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+                  Frosted liquid glass &amp; ambient sheen app-wide
+                </div>
               </div>
             </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs.glanceEffectEnabled !== false}
+              aria-label="Toggle app-wide Glance effect"
+              className={`osee-switch ${prefs.glanceEffectEnabled !== false ? 'on' : ''}`}
+              onClick={() => {
+                const nextEnabled = prefs.glanceEffectEnabled === false;
+                updatePref(
+                  { glanceEffectEnabled: nextEnabled },
+                  nextEnabled ? 'Glance effect enabled' : 'Glance effect turned off'
+                );
+              }}
+            >
+              <span className="osee-switch-thumb" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={prefs.glanceEffectEnabled !== false}
-            aria-label="Toggle app-wide Glance effect"
-            className={`osee-switch ${prefs.glanceEffectEnabled !== false ? 'on' : ''}`}
-            onClick={() => {
-              const nextEnabled = prefs.glanceEffectEnabled === false;
-              updatePref(
-                { glanceEffectEnabled: nextEnabled },
-                nextEnabled ? 'Glance effect enabled' : 'Glance effect turned off'
-              );
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              paddingLeft: 44,
+              opacity: prefs.glanceEffectEnabled !== false ? 1 : 0.55,
+              transition: 'opacity 160ms ease',
             }}
           >
-            <span className="osee-switch-thumb" />
-          </button>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Glance Level
+            </span>
+            <div className="osee-segmented" style={{ minWidth: 168, padding: 3 }}>
+              {[
+                { id: 'soft', label: 'Soft' },
+                { id: 'ultra', label: 'Ultra' },
+              ].map(({ id, label }) => {
+                const active =
+                  prefs.glanceEffectEnabled !== false &&
+                  (prefs.glanceLevel === 'soft' ? 'soft' : 'ultra') === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() =>
+                      updatePref(
+                        { glanceEffectEnabled: true, glanceLevel: id },
+                        `Glance set to ${label}`
+                      )
+                    }
+                    className={`osee-segmented-btn ${active ? 'active' : ''}`}
+                    style={{ minHeight: 30, fontSize: 12, paddingInline: 12 }}
+                  >
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <div style={{ height: 1, background: 'var(--border-subtle)' }} />
