@@ -830,6 +830,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  mask-image: radial-gradient(circle, transparent 62%, black 64%);
   background: conic-gradient(from 30deg, #a7dcff, #73f6ff, #ffdfbd, #f5b6ff, #a59aff, #a7dcff);
   box-shadow: 5px 3px 18px #63eaff55, -5px -3px 18px #c097ff66;
   pointer-events: none;
@@ -841,9 +842,12 @@
   width: 73px;
   height: 73px;
   border-radius: 9999px;
-  background: linear-gradient(145deg, white, #eff6ff);
-  border: 5px solid #121421;
-  box-shadow: inset 0 0 8px #cedfff;
+  background: radial-gradient(circle at 35% 22%, #ffffffed, #e3edff91);
+  background-clip: padding-box;
+  border: 5px solid #15173166;
+  box-shadow: inset 0 2px 4px #fff, 0 0 14px #97d7ff61;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3476,19 +3480,46 @@
   color: #e5e7eb;
 }
 
-/* LUMIO camera glass */
-.osee-cam-cluster, .osee-capture-modes, .osee-zoom-stack,
-.osee-hdr-pill, .osee-cam-sidebtn, .osee-gallery-thumb, .osee-cam-popover {
-  background: linear-gradient(155deg, #ffffff17, transparent 46%, #baebff0a), #0b0e1bb3;
-  border: 1px solid #ffffff26;
-  box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #b5eaff12, 0 6px 22px #02051440;
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  backdrop-filter: blur(22px) saturate(155%);
+/* Camera glass: the backdrop sets contrast while the edges catch light. */
+.osee-mobile-viewport {
+  --camera-glass: #0a0e203f;
+  --camera-panel: #101320a6;
+  --camera-tint: #ffffff14;
+  --camera-filter: blur(13px) saturate(165%) brightness(.72);
+  --camera-rim: inset 0 1px 1px #ffffff72, inset 1px 0 1px #ffffff2e,
+    inset 0 -1px 1px #c1e4ff47, 0 4px 14px #06102b26;
+  --camera-reflection: linear-gradient(145deg, #ffffff38, transparent 32% 72%, #c9eaff20);
+  background: var(--bg-page);
 }
 
-.osee-cam-popover {
-  background-color: #0e1122e6;
+.osee-cam-cluster, .osee-capture-modes, .osee-zoom-stack,
+.osee-hdr-pill, .osee-cam-sidebtn, .osee-gallery-thumb, .osee-cam-popover,
+.osee-compare-layout-switch, .osee-compare-slot, .osee-zoom-pip-pill,
+.osee-cam-chip--edge, .osee-glass-pill--dark, .osee-camera-ask {
+  background: var(--camera-reflection), var(--camera-glass);
+  border: 1px solid #ffffff36;
+  color: var(--text-primary);
+  box-shadow: var(--camera-rim);
+  -webkit-backdrop-filter: var(--camera-filter);
+  backdrop-filter: var(--camera-filter);
+}
+
+.osee-cam-popover, .osee-camera-ask {
+  background-color: var(--camera-panel);
   transform-origin: 35% top;
+}
+
+.osee-camera-ask button, .osee-mode-thumb, .osee-cam-popover-item svg,
+.osee-zoom-pip-chevron, .osee-compare-slot-upload {
+  box-shadow: inset 0 1px 1px #ffffff75, inset 0 -1px 1px #131b4324;
+}
+
+.osee-cam-popover-item svg {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--camera-tint);
 }
 
 .osee-cam-popover--right { transform-origin: 90% top; }
@@ -3502,16 +3533,22 @@
   backdrop-filter: none;
 }
 
-.osee-cam-cluster .osee-cam-iconbtn:not(.is-on) { background: transparent; }
-.osee-cam-cluster .osee-cam-chip {
-  height: 34px;
-  background: #ffffff14;
-  font-size: 14px;
+.osee-cam-cluster .osee-cam-iconbtn:not(.is-on),
+.osee-cam-cluster .osee-cam-chip:not(.osee-cam-chip--ai) {
+  background: var(--camera-reflection), var(--camera-tint);
+  box-shadow: inset 0 1px 1px #ffffff7a, inset 0 -1px 1px #202e5626, 0 2px 4px #1423470c;
+  color: var(--text-primary);
 }
 
-.osee-cam-cluster .osee-cam-chip--ai, .osee-capture-mode .osee-selection {
-  background: linear-gradient(150deg, #7975f2aa, #4238be99 65%, #554bc794);
-  box-shadow: inset 0 1px 4px #d8d5ff88, inset 0 0 0 1px #c1bcff66, 0 0 16px #7164ff66;
+.osee-cam-cluster .osee-cam-chip { height: 36px; font-size: 14px; }
+.osee-cam-cluster .osee-cam-iconbtn { width: 40px; height: 40px; }
+
+.osee-cam-cluster .osee-cam-chip--ai, .osee-capture-mode .osee-selection,
+.osee-compare-layout-btn.active {
+  color: white;
+  background: linear-gradient(155deg, #a59aff80, #5341c661 45%, #392b9b80), #4131aaa8;
+  box-shadow: inset 0 1px 2px #ffffffa6, inset 0 -1px 2px #c9c8ff85,
+    inset 0 0 0 1px #d3d0ff66, 0 2px 10px #4538a742;
 }
 
 .osee-cam-chip--edge { padding: 0 10px; font-size: 13px; }
@@ -3588,13 +3625,6 @@
   .osee-shutter-ring:active .osee-shutter-inner { scale: 0.86; }
 }
 
-/* The theme provider resolves System to light or dark on the document. */
-.osee-mobile-viewport {
-  --camera-panel: #101320e6;
-  --camera-tint: #ffffff20;
-  background: var(--bg-page);
-}
-
 .osee-camera-idle {
   position: absolute;
   inset: 0;
@@ -3605,7 +3635,9 @@
 .osee-mobile-viewport form input::placeholder { color: var(--text-secondary); }
 
 [data-theme="light"] .osee-mobile-viewport {
-  --camera-panel: #fffffff0;
+  --camera-glass: #f4f8ff4d;
+  --camera-panel: #f8fbffad;
+  --camera-filter: blur(13px) saturate(155%) contrast(.72) brightness(1.2);
   --camera-tint: #4556a014;
   box-shadow: 0 20px 58px #27345b24, 0 0 0 1px #384a781a;
 }
@@ -3614,15 +3646,6 @@
 [data-theme="light"] .osee-camera-idle {
   background: radial-gradient(ellipse at 95% 68%, #bde9f9, transparent 60%),
     radial-gradient(ellipse at 5% 20%, #d4d0ff, transparent 60%), #f5f7ff;
-}
-
-[data-theme="light"] :is(.osee-cam-cluster, .osee-capture-modes, .osee-zoom-stack,
-  .osee-hdr-pill, .osee-cam-sidebtn, .osee-gallery-thumb, .osee-cam-popover,
-  .osee-compare-layout-switch, .osee-compare-slot, .osee-zoom-pip-pill,
-  .osee-cam-chip--edge, .osee-glass-pill--dark) {
-  background: linear-gradient(145deg, #ffffff80, transparent 65%), #f9faffd9;
-  color: var(--text-primary);
-  box-shadow: inset 0 1px 0 white, 0 0 0 1px #192c5814, 0 5px 16px #192c581c;
 }
 
 [data-theme="light"] .osee-compare-slot.active {
@@ -3638,18 +3661,16 @@
   text-shadow: none;
 }
 
-[data-theme="light"] :is(.osee-cam-cluster .osee-cam-chip:not(.osee-cam-chip--ai),
-  .osee-zoom-pip-chevron, .osee-compare-slot-upload) { background: var(--camera-tint); }
-
-[data-theme="light"] :is(.osee-cam-cluster .osee-cam-chip--ai,
-  .osee-capture-mode .osee-selection, .osee-compare-layout-btn.active) {
-  color: white;
-  background: linear-gradient(140deg, #6556d9, #4535af);
+[data-theme="light"] .osee-zoom-dot .osee-selection {
+  background: linear-gradient(145deg, #ffffff73, #918cf833);
+  box-shadow: inset 0 0 0 1px #5d55c49c, inset 0 2px 3px #ffffffb0, 0 2px 6px #28235b20;
 }
 
-[data-theme="light"] .osee-zoom-dot .osee-selection {
-  background: #d9ddff;
-  box-shadow: inset 0 0 0 1px #7164da;
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root .osee-mobile-viewport {
+    --camera-glass: color-mix(in srgb, var(--bg-surface) 85%, transparent);
+    --camera-panel: var(--bg-surface);
+  }
 }
 
 [data-theme="light"] .osee-hdr-pill svg { color: #ac6200; }
@@ -3658,13 +3679,75 @@
   filter: drop-shadow(0 0 2px white);
 }
 [data-theme="light"] .osee-camera-bottom--look {
-  background: linear-gradient(transparent, #f3f6ff66);
+  background: linear-gradient(transparent, #f3f6ff16);
 }
-[data-theme="light"] .osee-shutter-inner { border-color: #626989; }
+[data-theme="light"] .osee-shutter-inner { border-color: #34406d59; }
 [data-theme="light"] .osee-home-indicator { background: #263050; }
 
 @media (max-height: 700px) {
   .osee-camera-bottom--look { gap: 8px; }
   .osee-reticle-stage { margin-block: 8px; min-height: 0; }
   .osee-hdr-row { margin-top: 6px; }
+}
+
+.live-object-card {
+  position: absolute;
+  z-index: 10;
+  width: min(220px, calc(100% - 56px));
+  max-height: 108px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid #ffffff52;
+  border-radius: 18px;
+  background: var(--camera-reflection), var(--camera-panel);
+  box-shadow: var(--camera-rim);
+  backdrop-filter: var(--camera-filter);
+  -webkit-backdrop-filter: var(--camera-filter);
+  color: var(--text-primary);
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.live-object-title { display: flex; gap: 7px; align-items: center; font-size: 14px; }
+.live-object-title strong { flex: 1; }
+.live-object-card[aria-expanded=true] .live-object-title svg:last-child { transform: rotate(180deg); }
+.live-object-extra { border-top: 1px solid var(--border-strong); padding-top: 5px; }
+.osee-compare-row > span { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .osee-mobile-viewport .live-object-card { transition: left 240ms ease, top 240ms ease, scale 180ms ease; }
+}
+
+.osee-compare-hint { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+
+/* Keep the three scanner modes reachable on compact phones. */
+.osee-camera-bottom .osee-capture-modes { max-width: calc(100vw - 14px); }
+.osee-camera-bottom .osee-capture-mode {
+  padding-inline: clamp(6px, 1.9vw, 10px);
+  gap: 4px;
+  font-size: clamp(11px, 3.1vw, 13px);
+}
+.osee-capture-mode .osee-mode-thumb { width: 20px; height: 20px; }
+.inside-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 20px;
+  color: var(--text-primary);
+  background: var(--camera-panel);
+  box-shadow: var(--camera-rim);
+}
+.inside-entry button {
+  background: var(--camera-tint);
+  border-radius: 16px;
+  font-weight: 650;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .osee-capture-mode:not(.active) .osee-mode-thumb { display: none; }
 }

@@ -653,7 +653,7 @@ export default function ResultsPage() {
                         <ArrowLeftRight size={12} />
                         <span>{comparison.comparisonType || 'Comparison'}</span>
                       </span>
-                      {comparison.winnerName && (
+                      {comparison.winnerSide !== 'tie' && comparison.winnerName && (
                         <span className="osee-compare-winner-pill">
                           <Trophy size={12} />
                           <span>Winner: {comparison.winnerName}</span>
@@ -677,7 +677,10 @@ export default function ResultsPage() {
                   {/* Side-by-Side Comparison Metrics */}
                   {Array.isArray(comparison.metrics) && comparison.metrics.length > 0 && (
                     <section className="osee-card">
-                      <div className="osee-card-kicker">Head-to-head specs &amp; criteria</div>
+                      <div className="osee-card-kicker">{comparison.comparisonType || 'Side by side'} · {comparison.metrics.length} criteria</div>
+                      {comparison.metrics.some(row => row.itemA === 'Unknown' || row.itemB === 'Unknown') && (
+                        <p className="osee-compare-hint">For missing details, try Two Frame with a clear photo of each label or spec sheet.</p>
+                      )}
                       <div className="osee-compare-table">
                         <div className="osee-compare-row osee-compare-row--head">
                           <span className="osee-compare-feature">Criteria</span>

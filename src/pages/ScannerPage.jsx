@@ -1,5 +1,7 @@
+import { LiveObjectCard } from '../components/LiveObjectCard.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
+  Box,
   ArrowLeft,
   ArrowLeftRight,
   ArrowUp,
@@ -18,7 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
@@ -44,6 +46,8 @@ function trackLight(event) {
   button.style.setProperty('--light-y', (event.clientY - bounds.top) + 'px');
 }
 
+const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
+
 const OSEE_MODES = [
   {
     id: 'auto',
@@ -51,7 +55,7 @@ const OSEE_MODES = [
     backendMode: 'auto',
     defaultPrompt: '',
     icon: Sparkles,
-    badgeBg: 'linear-gradient(135deg, #60a5fa, #2563eb)',
+    badgeBg: 'linear-gradient(135deg, #60a5faaa, #185bd8c9)',
   },
   {
     id: 'compare',
@@ -59,8 +63,9 @@ const OSEE_MODES = [
     backendMode: 'compare',
     defaultPrompt: '',
     icon: ArrowLeftRight,
-    badgeBg: 'linear-gradient(135deg, #a78bfa, #ec4899)',
+    badgeBg: 'linear-gradient(135deg, #9b77f1b0, #dc247fc9)',
   },
+  { id: 'inside', label: 'SeeThrough', icon: Box, badgeBg: 'linear-gradient(135deg,#59d6da,#136797)' },
 ];
 
 export default function ScannerPage() {
@@ -105,6 +110,7 @@ export default function ScannerPage() {
   const [initialPrefs] = useState(() => loadUserPreferences());
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
   const [mode, setMode] = useState(requestedMode === 'compare' ? 'compare' : 'auto');
+  const [exploring, setExploring] = useState(false);
   const [compareLayout, setCompareLayout] = useState('single');
   const [compareSlots, setCompareSlots] = useState({
     A: { file: null, url: null },
@@ -193,6 +199,11 @@ export default function ScannerPage() {
   const runAnalysisOnFile = useCallback(
     async (targetFile, secondTargetFile = null) => {
       if (!targetFile || scanInFlightRef.current) return;
+      if (modeRef.current === 'inside') {
+        stopCamera();
+        setExploring(true);
+        return;
+      }
       scanInFlightRef.current = true;
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -275,6 +286,10 @@ export default function ScannerPage() {
   } = useImageUpload({
     onFileReady: (readyFile) => {
       stopCamera();
+      if (modeRef.current === 'inside') {
+        setExploring(true);
+        return;
+      }
       if (cropBeforeScanRef.current) {
         setCropperOpen(true);
         return;
@@ -290,7 +305,7 @@ export default function ScannerPage() {
       fileInputRef.current?.click();
     } else if (
       initialPrefs.autoStartCamera &&
-      !previewUrl &&
+      !previewUrl && !exploring &&
       navigator?.mediaDevices?.getUserMedia
     ) {
       startCamera();
@@ -299,7 +314,7 @@ export default function ScannerPage() {
       abortControllerRef.current?.abort();
       stopCamera();
     };
-  }, [searchParams, previewUrl, startCamera, stopCamera, initialPrefs.autoStartCamera]);
+  }, [searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera]);
 
   const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
   const bothCompareSlotsReady = Boolean(compareSlots.A.file && compareSlots.B.file);
@@ -354,6 +369,11 @@ export default function ScannerPage() {
       if (captured) {
         const optimized = await selectFile(captured);
         if (optimized) {
+          if (mode === 'inside') {
+            stopCamera();
+            setExploring(true);
+            return;
+          }
           if (cropBeforeScanRef.current || !initialPrefs.autoScanUpload) {
             if (cropBeforeScanRef.current) {
               setCropperOpen(true);
@@ -434,6 +454,17 @@ export default function ScannerPage() {
     }
     fileInputRef.current?.click();
   };
+
+  if (exploring) {
+    return (
+      <Suspense fallback={<div className="osee-desktop-stage">Loading SeeThrough…</div>}>
+        <SeeThrough file={file} photo={previewUrl} onClose={() => {
+          clearImage();
+          setExploring(false);
+        }} />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="osee-desktop-stage">
@@ -644,6 +675,7 @@ export default function ScannerPage() {
               style={{ position: 'relative', zIndex: 14, padding: '0 16px', display: 'flow-root' }}
             >
               <form
+                className="osee-camera-ask"
                 onSubmit={handleAskSubmit}
                 style={{
                   marginTop: 10,
@@ -652,11 +684,6 @@ export default function ScannerPage() {
                   gap: 6,
                   padding: '5px 6px',
                   borderRadius: 9999,
-                  background: 'var(--camera-panel)',
-                  backdropFilter: 'blur(22px)',
-                  WebkitBackdropFilter: 'blur(22px)',
-                  border: '1px solid rgba(255, 255, 255, 0.24)',
-                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
                 }}
               >
                 <button
@@ -790,6 +817,11 @@ export default function ScannerPage() {
           <div className="osee-reticle-corner tr" />
           <div className="osee-reticle-corner bl" />
           <div className="osee-reticle-corner br" />
+
+          {cameraActive && mode === 'auto' && !previewUrl && !analyzing && (
+            <LiveObjectCard videoRef={videoRef} zoom={digitalZoomScale}
+              paused={isPinching || toolsOpen || showPromptBar || cropperOpen} />
+          )}
 
           {cameraActive && mode === 'compare' && compareLayout === 'single' && !previewUrl && !analyzing && (
             <div className="osee-compare-split-guide" aria-hidden="true">
@@ -974,7 +1006,7 @@ export default function ScannerPage() {
           </AnimatePresence>
 
           {/* When single photo is captured/chosen: Select Part + Scan / Compare Photo */}
-          {previewUrl && !isTwoFrameCompare && !analyzing && (
+          {previewUrl && mode !== 'inside' && !isTwoFrameCompare && !analyzing && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button
                 type="button"
@@ -1110,6 +1142,14 @@ export default function ScannerPage() {
             </div>
           )}
 
+          {mode === 'inside' && (
+            <div className="inside-entry">
+              <span>Freeze a frame for AI identification</span>
+              <button type="button" onClick={() => { stopCamera(); setExploring(true); }}>
+                {previewUrl ? 'Explore photo' : 'Model library'}
+              </button>
+            </div>
+          )}
           <div className="osee-capture-modes" role="group" aria-label="Scan mode">
             {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }) => {
               const active = mode === id;
@@ -1122,6 +1162,7 @@ export default function ScannerPage() {
                   className={`osee-capture-mode ${active ? 'active' : ''}`}
                   onClick={() => {
                     setMode(id);
+                    if (id === 'inside') setShowPromptBar(false);
                     setToolsOpen(false);
                     setAnalysisError('');
                   }}
@@ -1166,7 +1207,9 @@ export default function ScannerPage() {
                   ? bothCompareSlotsReady
                     ? 'Compare item A and B'
                     : `Capture item ${activeCompareSlot}`
-                  : previewUrl
+                  : mode === 'inside' && (previewUrl || cameraActive)
+                    ? 'Freeze and explore'
+                    : previewUrl
                     ? 'Analyze selected image'
                     : cameraActive
                       ? 'Capture photo'

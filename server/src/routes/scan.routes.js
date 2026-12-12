@@ -1,3 +1,4 @@
+import { seeThrough } from '../controllers/seeThrough.js';
 import { Router } from 'express';
 import { scanController } from '../controllers/scan.controller.js';
 import { authMiddleware } from '../middleware/auth.middleware.js';
@@ -7,6 +8,8 @@ import { validate } from '../middleware/validate.middleware.js';
 import { listScansQuerySchema, scanIdParamSchema, scanRequestBodySchema } from '../schemas/scan.schema.js';
 
 const router = Router();
+
+router.post('/seethrough', publicAiRateLimiter, uploadImageMiddleware, seeThrough);
 
 router.post(
   '/scan',

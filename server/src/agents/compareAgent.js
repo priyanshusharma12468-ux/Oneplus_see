@@ -1,3 +1,4 @@
+import { adaptComparison, criteria } from './comparisonProfiles.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
@@ -6,6 +7,11 @@ Compare the two items shown — this can be ANY category: smartphones, laptops, 
 - If two images are provided, Image 1 is Item A and Image 2 is Item B.
 - If one side-by-side image is provided, identify the left/first item as Item A and the right/second item as Item B.
 Be factual, specific, and balanced. Never invent model numbers or claims that aren't visible or well-established for an identified product.
+Choose the shared category from both items. Set comparisonType to the exact corresponding name and return one metrics row per listed field, using these exact labels in order:
+${criteria}
+For unrelated items use "Mixed" and only meaningful shared criteria. For other domains choose 3-5 relevant criteria.
+Use brief values. Mark missing or uncertain facts "Unknown" and use tie for unsupported or subjective rankings. If one item is missing, request a clearer photo in the verdict and do not invent a second item.
+Use comparable units and serving sizes. Never guess hidden parts, comfort, ingredient lists, prices, benchmarks, reviews, safety ratings or mileage. Only report prices and ratings with visible evidence. Give general skin suitability only from label evidence. Avoid arbitrary numeric scores. Use the user's focus for the verdict without replacing required criteria.
 Return strictly valid JSON matching this schema:
 {
   "category": "object | document | food | product | landmark | plant | animal | medicine | electronics | book | fashion | vehicle | general",
@@ -20,7 +26,7 @@ Return strictly valid JSON matching this schema:
     "itemA": {
       "name": "Short name of Item A",
       "subtitle": "Brand / type / key trait",
-      "score": "Short badge e.g. '8.8/10' or 'Best Value'",
+      "score": "Brief supported distinction or empty string",
       "pros": ["2-4 concise pros"],
       "cons": ["1-3 concise cons"],
       "bestFor": "Short phrase e.g. 'Daily value & lighter weight'"
@@ -28,7 +34,7 @@ Return strictly valid JSON matching this schema:
     "itemB": {
       "name": "Short name of Item B",
       "subtitle": "Brand / type / key trait",
-      "score": "Short badge e.g. '9.1/10' or 'Best Performance'",
+      "score": "Brief supported distinction or empty string",
       "pros": ["2-4 concise pros"],
       "cons": ["1-3 concise cons"],
       "bestFor": "Short phrase e.g. 'Pro camera & heavy use'"
@@ -96,35 +102,13 @@ export class CompareAgent extends BaseAgent {
     const rawComp = parsed.comparison && typeof parsed.comparison === 'object' ? parsed.comparison : {};
     const itemA = normalizeItem(rawComp.itemA, 'Item A');
     const itemB = normalizeItem(rawComp.itemB, 'Item B');
-    const winnerSide = ['A', 'B', 'tie'].includes(rawComp.winnerSide) ? rawComp.winnerSide : 'tie';
-    const category = SCAN_CATEGORIES.includes(parsed.category) ? parsed.category : 'product';
-
-    const metrics = Array.isArray(rawComp.metrics)
-      ? rawComp.metrics
-          .filter((m) => m && typeof m.feature === 'string' && m.feature.trim())
-          .slice(0, 8)
-          .map((m) => ({
-            feature: m.feature.trim(),
-            itemA: typeof m.itemA === 'string' ? m.itemA.trim() : '—',
-            itemB: typeof m.itemB === 'string' ? m.itemB.trim() : '—',
-            winner: ['A', 'B', 'tie'].includes(m.winner) ? m.winner : 'tie',
-          }))
-      : [];
-
+    const { category, comparisonType, metrics, winnerSide } = adaptComparison(
+      rawComp, SCAN_CATEGORIES.includes(parsed.category) ? parsed.category : 'product'
+    );
     const comparison = {
-      comparisonType:
-        typeof rawComp.comparisonType === 'string' && rawComp.comparisonType.trim()
-          ? rawComp.comparisonType.trim()
-          : 'Side-by-Side Comparison',
+      comparisonType,
       winnerSide,
-      winnerName:
-        typeof rawComp.winnerName === 'string' && rawComp.winnerName.trim()
-          ? rawComp.winnerName.trim()
-          : winnerSide === 'A'
-            ? itemA.name
-            : winnerSide === 'B'
-              ? itemB.name
-              : 'Tie / Depends on use',
+      winnerName: winnerSide === 'A' ? itemA.name : winnerSide === 'B' ? itemB.name : '',
       verdict:
         typeof rawComp.verdict === 'string' && rawComp.verdict.trim()
           ? rawComp.verdict.trim()
