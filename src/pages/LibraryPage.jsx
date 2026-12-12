@@ -1,6 +1,6 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { ArrowLeft, Bookmark, Clock, Heart, Search, Star, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { Modal } from '../components/Modal.jsx';
@@ -9,6 +9,36 @@ import { SkeletonLoader } from '../components/SkeletonLoader.jsx';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { useScans } from '../hooks/useScans.js';
 import { pageVariants } from '../utils/motion.js';
+
+function HistoryCard({ children, style, onClick, ...props }) {
+  const Card = onClick ? motion.button : motion.div;
+  const reduced = useReducedMotion();
+  const x = useMotionValue(0);
+  const scaleX = useTransform(x, [-20, 0, 20], [1.025, 1, 1.025]);
+  const dragged = useRef(false);
+
+  return (
+    <Card
+      {...props}
+      onClick={onClick}
+      className={onClick ? 'collection-card' : 'card history-card'}
+      style={{ ...style, x, scaleX }}
+      drag={reduced ? false : 'x'}
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={0.09}
+      dragMomentum={false}
+      dragTransition={{ bounceStiffness: 520, bounceDamping: 29 }}
+      onPointerDownCapture={() => { dragged.current = false; }}
+      onDragStart={() => { dragged.current = true; }}
+      onClickCapture={(event) => {
+        // A swipe starting on an action must never open or delete a scan.
+        if (dragged.current && event.detail) event.stopPropagation();
+      }}
+    >
+      {children}
+    </Card>
+  );
+}
 
 const HISTORY_BOXES = [
   {
@@ -220,7 +250,7 @@ export default function LibraryPage() {
           const count = counts[box.id] ?? 0;
 
           return (
-            <button
+            <HistoryCard
               key={box.id}
               type="button"
               onClick={() => handleSelectBox(box.id)}
@@ -237,7 +267,7 @@ export default function LibraryPage() {
                 alignItems: 'flex-start',
                 textAlign: 'left',
                 boxShadow: isActive ? `0 8px 20px -10px ${box.activeBorder}55` : 'none',
-                transition: 'transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease',
+                transition: 'box-shadow 0.16s ease, border-color 0.16s ease',
               }}
             >
               <div
@@ -282,7 +312,7 @@ export default function LibraryPage() {
                   {box.subtitle}
                 </div>
               </div>
-            </button>
+            </HistoryCard>
           );
         })}
       </section>
@@ -336,17 +366,7 @@ export default function LibraryPage() {
             const isImportant = importantScanIdSet.has(sid);
 
             return (
-              <div
-                key={sid}
-                className="card"
-                style={{
-                  padding: 12,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                  borderRadius: 18,
-                }}
-              >
+              <HistoryCard key={sid}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <button
                     type="button"
@@ -501,7 +521,7 @@ export default function LibraryPage() {
                     <span>Important</span>
                   </button>
                 </div>
-              </div>
+              </HistoryCard>
             );
           })}
         </div>
