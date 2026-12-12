@@ -1,3 +1,4 @@
+import { Modal } from '../components/Modal.jsx';
 import { LiveObjectCard } from '../components/LiveObjectCard.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -33,7 +34,7 @@ import { triggerFeedback } from '../utils/feedback.js';
 import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 import { upsertLocalScan } from '../utils/localScans.js';
 import { MOTION_EASE } from '../utils/motion.js';
-import { loadUserPreferences } from '../utils/preferences.js';
+import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage } from '../utils/qrDecoder.js';
 
 const glassSpring = { type: 'spring', stiffness: 420, damping: 31 };
@@ -108,6 +109,13 @@ export default function ScannerPage() {
   const [pipExpanded, setPipExpanded] = useState(true);
 
   const [initialPrefs] = useState(() => loadUserPreferences());
+  const [productNames, setProductNames] = useState(initialPrefs.liveProductNames === true);
+  const [productConsent, setProductConsent] = useState(false);
+  function enableNames(enabled) {
+    setProductNames(enabled);
+    saveUserPreferences({ liveProductNames: enabled });
+    setProductConsent(false);
+  }
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
   const [mode, setMode] = useState(requestedMode === 'compare' ? 'compare' : 'auto');
   const [exploring, setExploring] = useState(false);
@@ -662,7 +670,22 @@ export default function ScannerPage() {
             <Sun size={14} />
             <span>{hdrOn ? 'HDR On' : 'HDR Off'}</span>
           </button>
+          {mode === 'auto' && !previewUrl && !analyzing && (
+            <button type="button" className="osee-hdr-pill product-toggle"
+              aria-pressed={productNames}
+              onClick={() => productNames ? enableNames(false) : setProductConsent(true)}>
+              <Sparkles size={14} /> Product ID {productNames ? 'on' : 'off'}
+            </button>
+          )}
         </div>
+        <Modal open={productConsent} onClose={() => setProductConsent(false)} title="Show product names?"
+          footer={<>
+            <button className="btn btn-ghost" onClick={() => setProductConsent(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={() => enableNames(true)}>Enable Product ID</button>
+          </>}>
+          <p>While Auto detect is open, LUMIO sends occasional stills of the object or centre of the frame to Gemini to read product labels. They won’t appear in scan history.</p>
+          <p>This stays on until you tap Product ID again.</p>
+        </Modal>
 
         {/* Mobile-First Ask Bar */}
         <AnimatePresence>
@@ -819,8 +842,8 @@ export default function ScannerPage() {
           <div className="osee-reticle-corner br" />
 
           {cameraActive && mode === 'auto' && !previewUrl && !analyzing && (
-            <LiveObjectCard videoRef={videoRef} zoom={digitalZoomScale}
-              paused={isPinching || toolsOpen || showPromptBar || cropperOpen} />
+            <LiveObjectCard videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
+              paused={productConsent || isPinching || toolsOpen || showPromptBar || cropperOpen} />
           )}
 
           {cameraActive && mode === 'compare' && compareLayout === 'single' && !previewUrl && !analyzing && (
@@ -1142,14 +1165,6 @@ export default function ScannerPage() {
             </div>
           )}
 
-          {mode === 'inside' && (
-            <div className="inside-entry">
-              <span>Freeze a frame for AI identification</span>
-              <button type="button" onClick={() => { stopCamera(); setExploring(true); }}>
-                {previewUrl ? 'Explore photo' : 'Model library'}
-              </button>
-            </div>
-          )}
           <div className="osee-capture-modes" role="group" aria-label="Scan mode">
             {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }) => {
               const active = mode === id;

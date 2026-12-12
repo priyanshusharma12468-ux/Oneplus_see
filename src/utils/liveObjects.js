@@ -56,7 +56,7 @@ export function pickObject(detections, width, height) {
     const rank = result.score + 0.25 * Math.sqrt(area) - 0.8 * Math.hypot(x - 0.5, y - 0.5);
     if (best && best.rank >= rank) continue;
     best = {
-      label, rank, x, y, bottom: (box.originY + box.height) / height,
+      label, rank, x, y, box, bottom: (box.originY + box.height) / height,
       name: label === 'tv' ? 'TV' : label[0].toUpperCase() + label.slice(1),
       category: categories.get(label), description: descriptions[label],
       confidence: Math.round(result.score * 100),

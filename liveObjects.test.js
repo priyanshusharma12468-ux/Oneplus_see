@@ -47,3 +47,35 @@ test('the card stays inside the viewfinder and clear of zoom', () => {
     }
   }
 });
+
+import { createProductReader, productRegion } from './src/utils/productReader.js';
+
+test('moving to a different product of the same class discards old replies', async () => {
+  let resolve;
+  const queue = [];
+  const reader = createProductReader((blob,signal) => new Promise(done=>{
+    queue.push(signal); resolve = done;
+  }), { until:0 });
+  const update = (value, time) => reader.update('bottle',[value,value,value,255],async()=>true,time);
+  update(10,0);
+  update(10,850);
+  await new Promise(done=>setImmediate(done));
+  assert.equal(queue.length,1);
+  update(200,1100);
+  assert.ok(queue[0].aborted);
+  resolve({ name:'Old' });
+  await new Promise(done=>setImmediate(done));
+  assert.equal(update(200,6000),null);
+  await new Promise(done=>setImmediate(done));
+  resolve({ name:'New' });
+  await new Promise(done=>setImmediate(done));
+  assert.equal(update(200,6200).name,'New');
+  assert.equal(update(10,6800),null);
+  reader.reset();
+});
+
+test('product crops stay within bounds and skip people', () => {
+  const item = { label:'cup', box:{ originX:0,originY:0,width:100,height:100 } };
+  assert.deepEqual(productRegion(item,[],100,100),[0,0,1,1]);
+  assert.equal(productRegion(item,[detection('person')],100,100),null);
+});

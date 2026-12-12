@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Box, Download, Minus, Plus, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, BookOpen, Download, Minus, Plus, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { models } from '../utils/seeModels.js';
 import { createScene } from '../utils/seeScene.js';
 import { downloadModel } from '../utils/downloadModel.js';
@@ -7,8 +7,14 @@ import { apiFetch } from '../services/apiClient.js';
 import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 import '../styles/seeThrough.css';
 
-const tools = ['Diagram', 'X-ray', 'Explode', 'How it works', 'Flow', 'Section', 'Remove', 'Materials',
-  'Build', 'What if', 'Compare', 'Evolution', 'Quiz', 'AI Professor'];
+const groups = {
+  Explore: ['X-ray', 'Explode', 'Section', 'Remove', 'Flow', 'Compare'],
+  Learn: ['How it works', 'Materials', 'Build', 'What if', 'Evolution', 'Quiz', 'AI Professor'],
+};
+function toolLabel(tool, id) {
+  if (tool === 'Build') return id === 'flower' ? 'Growth' : 'Manufacturing';
+  return { Remove: 'Disassembly', Section: 'Cross-section', Flow: 'Energy & flow', 'What if': 'What if?' }[tool] || tool;
+}
 const levels = ['Beginner', 'Intermediate', 'Engineering'];
 const path = '/api/seethrough';
 
@@ -17,7 +23,7 @@ async function identify(file, signal) {
   body.append('image', file);
   const result = await apiFetch(path, { method: 'POST', body, signal });
   if (result.model === 'custom' && result.diagram?.parts?.length === 4) return result;
-  if (!Object.hasOwn(models, result.model)) throw new Error('No matching model. Choose a teaching example below.');
+  if (!Object.hasOwn(models, result.model)) throw new Error('No matching object. Centre one item in good light and keep its label visible.');
   return result;
 }
 
@@ -47,13 +53,6 @@ function Diagram({ scene, select, controls = true }) {
       </div>}
     </div>
   );
-}
-
-function ModelChoice({ value, choose }) {
-  return <select aria-label="Teaching model" value={value} onChange={e => choose(e.target.value)}>
-    {value === 'custom' && <option value="custom">Photo model</option>}
-    {Object.entries(models).map(([key, m]) => <option key={key} value={key}>{m.name}</option>)}
-  </select>;
 }
 
 function Professor({ context, compare = false }) {
@@ -87,7 +86,7 @@ function Professor({ context, compare = false }) {
 }
 
 function InternalCompare({ first, context, scene }) {
-  const [other, setOther] = useState({ model: first.model === 'phone' ? 'laptop' : 'phone' });
+  const [other, setOther] = useState(null);
   const [message, setMessage] = useState('');
   const request = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -100,33 +99,37 @@ function InternalCompare({ first, context, scene }) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    setOther(null);
     setMessage('Identifying second photo…');
     try {
       const result = await identify(await optimizeImageForUpload(file), controller.signal);
       if (!controller.signal.aborted) { setOther(result); setMessage(''); }
     } catch {
-      if (!controller.signal.aborted) setMessage('Could not match the second photo. Choose a model.');
+      if (!controller.signal.aborted) setMessage('Could not match the second photo. Try a clearer view.');
     }
   }
   return <>
     <div className="st-line">
-      <ModelChoice value={other.model} choose={model => { request.current?.abort(); setMessage(''); setOther({ model }); }} />
       <label className="st-upload">Second photo<input type="file" accept="image/*" onChange={load} /></label>
     </div>
     {message && <p>{message}</p>}
+    {other && <>
     <div className="st-pair">
       {[first, other].map((entry, i) => <div key={i}>
         <strong>{entry.name || lessonFor(entry).name}</strong>
-        <Diagram controls={false} scene={{ ...scene, id: entry.model, title: lessonFor(entry).name, shell: lessonFor(entry).shell, parts: lessonFor(entry).parts, focus: 0 }} />
+        <Diagram controls={false} scene={{ ...scene, yaw: entry.yaw, tilt: entry.tilt, id: entry.model, title: lessonFor(entry).name, shell: lessonFor(entry).shell, parts: lessonFor(entry).parts, focus: 0 }} />
         <p>{lessonFor(entry).flow}</p>
       </div>)}
     </div>
     <Professor compare key={JSON.stringify([other, context])}
       context={{ ...context, other: other.model, secondProduct: other.name }} />
+    </>}
   </>;
 }
 
-function Explorer({ subject, photo, choose, onClose }) {
+function Explorer({ subject, photo, onClose }) {
+  const [reading, setReading] = useState(false);
+  const [image, setImage] = useState(null);
   const { model: id, name, box } = subject;
   const model = lessonFor(subject);
   const [focus, select] = useState(0);
@@ -143,11 +146,11 @@ function Explorer({ subject, photo, choose, onClose }) {
   const [guess, setGuess] = useState(null);
   const panel = useRef(null);
   const partStrip = useRef(null);
-  const strip = useRef(null);
+  const [menu, setMenu] = useState(null);
   const part = model.parts[focus];
   const lesson = [part.purpose, part.connection, part.engineering].slice(0, level+1).join(' ');
   const selected = tool === 'Quiz' ? (guess === quiz ? quiz : -1) : focus;
-  const scene = { id, title: model.name, labelAll: tool === 'Diagram', shell: model.shell, parts: model.parts, focus: selected, reveal: tool === 'X-ray' ? reveal : tool === 'Diagram' ? 0.68 : 0.91,
+  const scene = { id, box, image, yaw: subject.yaw, tilt: subject.tilt, title: model.name, labelAll: tool === 'Diagram', shell: model.shell, parts: model.parts, focus: selected, reveal: tool === 'X-ray' ? reveal : tool === 'Diagram' ? 0.68 : 0.91,
     spread: tool === 'Explode' ? spread : 0, cut: tool === 'Section' ? cut : 1,
     hidden: tool === 'Remove' ? hidden : [], play: tool === 'How it works', paused: !running,
     flow: tool === 'Flow', step: tool === 'Build' ? step : 4 };
@@ -155,11 +158,11 @@ function Explorer({ subject, photo, choose, onClose }) {
   const sliders = { 'X-ray': [reveal, setReveal], Explode: [spread, setSpread], Section: [cut, setCut] };
   const slider = sliders[tool];
   const details = {
-    'How it works': model.flow, Flow: model.flow, Materials: part.material + '. ' + part.connection,
+    'How it works': model.flow, Flow: model.flow, Materials: 'Typical material · ' + part.material + '. ' + part.connection,
     'What if': part.failure, Build: model.parts[step].build,
     Evolution: model.past + ' ' + model.now,
   };
-  const text = tool === 'Diagram' ? (subject.overview || model.flow) + ' ' + lesson : details[tool] || lesson;
+  const text = tool === 'Diagram' ? (subject.visible || model.flow) + ' ' + lesson : details[tool] || lesson;
   const voice = useRef(null);
   function stopVoice() {
     if (voice.current) window.speechSynthesis?.cancel();
@@ -183,12 +186,13 @@ function Explorer({ subject, photo, choose, onClose }) {
     if (next === 'Quiz') setGuess(null);
     if (next === 'Explode') setSpread(1);
     panel.current.scrollTop = 0;
-    strip.current.children[tools.indexOf(next)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    setMenu(null);
   }
   function pick(i) {
+    setMenu(null);
     if (tool === 'Diagram' && partStrip.current) {
       const el = partStrip.current;
-      el.children[i]?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+
       panel.current.scrollTop = el.offsetTop;
     }
     stopVoice();
@@ -196,39 +200,59 @@ function Explorer({ subject, photo, choose, onClose }) {
     if (tool === 'Quiz') setGuess(i);
     else if (['Build','Evolution','How it works','Flow'].includes(tool)) switchTool('Diagram');
   }
-  // Centre the visible object within the diagram without distorting the photograph.
-  const bounded = box && box[2] > box[0] && box[3] > box[1];
-  const centre = bounded ? [(box[1]+box[3])/20, (box[0]+box[2])/20] : [50,50];
-  const photoScale = bounded ? Math.min(3, Math.max(1, 750/Math.max(box[2]-box[0], box[3]-box[1]))) : 1;
   return <>
     <header className="st-line">
       <button aria-label="Back to scanner" onClick={onClose}><ArrowLeft /></button>
       <div className="st-heading"><small>SEETHROUGH</small><strong>{name || model.name}</strong></div>
-      <ModelChoice value={id} choose={choose} />
+      <button aria-pressed={reading} onClick={() => { stopVoice(); setMenu(null); setReading(!reading); }}>
+        <BookOpen /> {reading ? '3D view' : 'Read'}
+      </button>
       <button aria-label="Download offline model" title="Download offline model" onClick={() => downloadModel(id, model)}><Download /></button>
     </header>
+    {reading ? <article className="st-reader">
+      <img src={photo} alt="Original scan" />
+      <small>Visible in your photo</small>
+      <h2>{name || model.name}</h2>
+      <p>{subject.visible}</p>
+      <div className="st-note">The diagram illustrates a typical design. A photo cannot confirm the internal layout or materials.</div>
+      <h3>How it works</h3>
+      <p>{model.flow}</p>
+      {model.parts.map((item,i) => <section key={item.name}>
+        <h3><span>{i+1}</span>{item.name}</h3>
+        <p>{item.purpose} {item.connection}</p>
+        <dl className="st-facts">
+          <dt>Typical material</dt><dd>{item.material}</dd>
+          <dt>Principle</dt><dd>{item.engineering}</dd>
+          <dt>If it fails</dt><dd>{item.failure}</dd>
+        </dl>
+        <button onClick={() => { select(i); setTool('Diagram'); setReading(false); }}>View in 3D</button>
+      </section>)}
+    </article> : <>
     {tool !== 'Compare' && <div className="st-stage">
-      {photo && <img src={photo} alt="Frozen scan" style={{ opacity: 1 - scene.reveal * 0.88,
-        objectPosition: centre.join('% ') + '%', transformOrigin: centre.join('% ') + '%',
-        transform: 'translate(' + (50-centre[0]) + '%, ' + (50-centre[1]) + '%) scale(' + photoScale + ')' }} />}
+      <img hidden src={photo} alt="" onLoad={e => setImage(e.currentTarget)} />
       <Diagram scene={scene} select={pick} />
       <span className="st-caption">Conceptual model · Drag to rotate</span>
     </div>}
-    <nav aria-label="Explore tools" className="st-tools">
-      <div className="st-strip" ref={strip}>
-      {tools.map(t => <button key={t} aria-pressed={t === tool} onClick={() => switchTool(t)}>
-        {t === 'Build' ? id === 'flower' ? 'Growth' : 'Manufacturing' : t}
-      </button>)}
-      </div>
-      <label className="st-menu">All ▾
-        <select aria-label="All tools" value={tool} onChange={e => switchTool(e.target.value)}>
-          {tools.map(t => <option key={t} value={t}>
-            {t === 'Build' ? id === 'flower' ? 'Growth' : 'Manufacturing' : t}
-          </option>)}
-        </select>
-      </label>
+    <nav aria-label="SeeThrough tools" className="st-tools">
+      <button aria-pressed={!menu && tool === 'Diagram'} onClick={() => switchTool('Diagram')}>Diagram</button>
+      {Object.entries(groups).map(([name, items]) =>
+        <button key={name} aria-expanded={menu === name} aria-controls="st-options"
+          aria-pressed={menu ? menu === name : items.includes(tool)}
+          onClick={() => {
+            setMenu(menu === name ? null : name);
+            panel.current.scrollTop = 0;
+          }}>{name}<span aria-hidden="true">{menu === name ? '−' : '+'}</span></button>
+      )}
     </nav>
     <section ref={panel} className="st-panel">
+      <div id="st-options" hidden={!menu}>
+        {menu && <div className="st-options">
+          {groups[menu].map(item => <button key={item} aria-pressed={tool === item}
+            onClick={() => switchTool(item)}>{toolLabel(item,id)}</button>)}
+        </div>}
+      </div>
+      <div hidden={Boolean(menu)}>
+      {tool !== 'Diagram' && tool !== 'Compare' && !slider && <small>{toolLabel(tool,id)}</small>}
       {tool === 'Compare' ? <>
         <h3>Internal comparison</h3>
         <p>Typical layouts. Actual parts vary by model.</p>
@@ -249,16 +273,19 @@ function Explorer({ subject, photo, choose, onClose }) {
           {guess === quiz && <button onClick={() => { setQuiz((quiz+1)%model.parts.length); setGuess(null); }}>Next question</button>}
         </> : <>
           {tool === 'Diagram' && <div className="st-overview">
-            <h3>Inside {name || model.name}</h3>
-            <p>{subject.overview || model.flow}</p>
-            {subject.overview && <p>{model.flow}</p>}
+            <small>Visible in your photo</small>
+            <p>{subject.visible}</p>
+            <small>Typical internal design</small>
+            <p>{model.flow}</p>
           </div>}
-          {tool !== 'Build' && <div className="st-strip" ref={partStrip} aria-label="Components">
-            {model.parts.map((p,i) => <button key={p.name} aria-pressed={i === focus} onClick={() => pick(i)}>
-              {tool === 'Diagram' ? (i+1)+' · ' : ''}{p.name}{scene.hidden.includes(i) && ' · removed'}</button>)}
-          </div>}
-          <div className="st-line">
-            <strong>{tool === 'Evolution' ? 'Then and now' : ['How it works','Flow'].includes(tool) ? model.name : part.name}</strong>
+          <div className="st-line st-part-line" ref={partStrip}>
+            {['Evolution','How it works','Flow','Build'].includes(tool)
+              ? <strong>{tool === 'Evolution' ? 'Then and now' : tool === 'Build' ? part.name : model.name}</strong>
+              : <select aria-label="Component" className="st-part" value={focus} onChange={event=>pick(+event.target.value)}>
+                  {model.parts.map((p,i) => <option key={p.name} value={i}>
+                    {i+1} · {p.name}{scene.hidden.includes(i) && ' · removed'}
+                  </option>)}
+                </select>}
             {!details[tool] && <select aria-label="Learning level" value={level} onChange={e => { stopVoice(); setLevel(+e.target.value); }}>
               {levels.map((l,i) => <option value={i} key={l}>{l}</option>)}
             </select>}
@@ -268,7 +295,7 @@ function Explorer({ subject, photo, choose, onClose }) {
           <p>{tool === 'Diagram' ? lesson : text}</p>
           {tool === 'Diagram' && <>
             <dl className="st-facts">
-              <dt>Material</dt><dd>{part.material}</dd>
+              <dt>Typical material</dt><dd>{part.material}</dd>
               {level === 0 && <><dt>Connection</dt><dd>{part.connection}</dd></>}
               <dt>If it fails</dt><dd>{part.failure}</dd>
             </dl>
@@ -286,45 +313,37 @@ function Explorer({ subject, photo, choose, onClose }) {
           {tool === 'AI Professor' && <Professor key={JSON.stringify(context)} context={context} />}
         </>}
       </>}
+      </div>
     </section>
+    </>}
   </>;
 }
 
 export default function SeeThrough({ file, photo, onClose }) {
   const [subject, setSubject] = useState(null);
-  const [message, setMessage] = useState(file ? 'Creating a labeled 3D diagram…' : '');
-  const request = useRef(null);
+  const [message, setMessage] = useState('');
   useEffect(() => {
-    if (!file) return;
     const controller = new AbortController();
-    request.current = controller;
     const timer = setTimeout(async () => {
-      if (controller.signal.aborted) return;
       try {
         const result = await identify(file, controller.signal);
         if (!controller.signal.aborted) setSubject(result);
       } catch (error) {
-        if (!controller.signal.aborted) setMessage(error.message.startsWith('No matching') ? error.message : 'Identification unavailable. Choose a model to explore.');
+        if (!controller.signal.aborted) setMessage(error.message.startsWith('No matching')
+          ? error.message : 'Identification unavailable. Check your connection and try again.');
       }
     }, 50);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [file]);
-  function choose(model) {
-    request.current?.abort();
-    setSubject({ model });
-  }
   return <div className="osee-desktop-stage">
     <main className="osee-mobile-viewport see-through">
-      {subject ? <Explorer key={subject.model} subject={subject} photo={photo} choose={choose} onClose={onClose}/> :
-        <div className="st-library">
-          <button onClick={onClose}><ArrowLeft /> Scanner</button>
-          {photo && <img alt="Frozen frame" src={photo} />}
+      {subject ? <Explorer subject={subject} photo={photo} onClose={onClose}/> :
+        <div className="st-scan">
+          <img alt="Frozen frame" src={photo} />
           <small>SEETHROUGH</small>
-          <h2>Explore inside</h2>
-          <p>These 3D models illustrate typical parts. The camera cannot see through objects.</p>
+          <h2>{message ? 'No diagram yet' : 'Examining your photo…'}</h2>
           {message && <p role="status">{message}</p>}
-          {Object.entries(models).map(([key,m]) =>
-            <button key={key} onClick={() => choose(key)}><Box />{m.name}</button>)}
+          <button onClick={onClose}><ArrowLeft /> {message ? 'Retake photo' : 'Cancel'}</button>
         </div>}
     </main>
   </div>;

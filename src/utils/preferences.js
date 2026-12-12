@@ -4,6 +4,7 @@ export const DEFAULT_USER_PREFS = {
   displayName: 'OSee User',
   defaultMode: 'auto',
   autoStartCamera: true,
+  liveProductNames: false,
   autoScanUpload: false,
   defaultCropBeforeScan: false,
   edgeGlowEnabled: true,

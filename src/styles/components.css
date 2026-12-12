@@ -3730,24 +3730,13 @@
   font-size: clamp(11px, 3.1vw, 13px);
 }
 .osee-capture-mode .osee-mode-thumb { width: 20px; height: 20px; }
-.inside-entry {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11px;
-  padding: 5px 6px 5px 12px;
-  border-radius: 20px;
-  color: var(--text-primary);
-  background: var(--camera-panel);
-  box-shadow: var(--camera-rim);
-}
-.inside-entry button {
-  background: var(--camera-tint);
-  border-radius: 16px;
-  font-weight: 650;
-  padding: 8px 10px;
-  white-space: nowrap;
-}
 @media (max-width: 359px) {
   .osee-capture-mode:not(.active) .osee-mode-thumb { display: none; }
 }
+
+.osee-hdr-row { gap: 8px; }
+.osee-hdr-row .product-toggle svg { color: currentColor; }
+.product-toggle[aria-pressed=true] { box-shadow: var(--camera-rim), inset 0 0 0 1px #9187ff; }
+.live-object-title strong { min-width: 0; overflow-wrap: anywhere; }
+.live-object-card[aria-expanded=true] { max-height: 150px; }
+.live-object-card { overflow-wrap: anywhere; }

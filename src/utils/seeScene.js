@@ -11,8 +11,8 @@ export function createScene(canvas, onSelect) {
   const pointers = new Map();
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   function reset() {
-    yaw = state.id === 'camera' ? -0.48 : -0.24;
-    tilt = state.id === 'laptop' ? 0.68 : 0.24;
+    yaw = Number.isFinite(state.yaw) ? state.yaw * Math.PI/180 : -0.35;
+    tilt = Number.isFinite(state.tilt) ? state.tilt * Math.PI/180 : 0.24;
     zoom = 1;
   }
   function draw(now = 0) {
@@ -207,6 +207,22 @@ export function createScene(canvas, onSelect) {
       paths.push([[0,-2.48,0],[0,0,0],[0.8,1.54,0],[0,1.89,0]]);
     }
 
+    // Fit the same detected region at every reveal level, even when the shell is clipped.
+    const photo = state.image;
+    if (photo?.naturalWidth && state.box) {
+      const [top,left,bottom,right] = state.box;
+      const [pw,ph] = [photo.naturalWidth,photo.naturalHeight];
+      const centreX = pw*(left+right)/2000, centreY = ph*(top+bottom)/2000;
+      const sizes = {camera:[4.36,3,3],phone:[2.45,4.7,0.94],laptop:[5,3.4,0.68],engine:[4.86,4,2],flower:[4.8,4.5,4.8]};
+      const [sx,sy,sz] = sizes[id] ?? state.shell.size;
+      const a = state.yaw*Math.PI/180, b = state.tilt*Math.PI/180;
+      const projectedWidth = sx*Math.abs(cos(a)) + sz*Math.abs(sin(a));
+      const projectedHeight = sy*Math.abs(cos(b)) + Math.abs(sin(b))*(sx*Math.abs(sin(a))+sz*Math.abs(cos(a)));
+      const fit = scale * Math.min(projectedWidth/(pw*(right-left)/1000), projectedHeight/(ph*(bottom-top)/1000));
+      ctx.globalAlpha = state.labelAll ? 0.7 : Math.max(0.06, 1 - reveal*0.96);
+      ctx.drawImage(photo,w/2-centreX*fit,h/2-centreY*fit,pw*fit,ph*fit);
+      ctx.globalAlpha = 1;
+    }
     hit = [];
     faces.sort((a,b)=>a.depth-b.depth);
     for(const {i,points,alpha,colour} of faces) {
@@ -216,9 +232,10 @@ export function createScene(canvas, onSelect) {
       const light = ctx.createLinearGradient(0,h*0.15,0,h*0.88);
       light.addColorStop(0,colour);
       light.addColorStop(1,'#13283d');
-      ctx.globalAlpha = i === 4 ? alpha : alpha * Math.min(1, reveal * 2.5);
+      ctx.globalAlpha = i === 4 ? alpha : alpha * Math.min(1, reveal * 2.5) * (state.labelAll && photo ? 0.54 : 1);
       ctx.fillStyle = light;
       ctx.fill();
+      if (state.labelAll) ctx.globalAlpha = Math.min(1, alpha + 0.1);
       ctx.strokeStyle = i===focus ? '#ecfeff' : colour;
       ctx.lineWidth = i===focus ? 1.05 : 0.62;
       ctx.stroke();

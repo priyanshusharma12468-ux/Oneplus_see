@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { apiFetch } from '../services/apiClient.js';
+import { createProductReader, productRegion } from '../utils/productReader.js';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ScanLine } from 'lucide-react';
 import runtime from '../../node_modules/@mediapipe/tasks-vision/vision_bundle.mjs?url';
 import loader from '../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url';
@@ -9,6 +11,39 @@ import { createTracker, pickObject, positionCard } from '../utils/liveObjects.js
 
 function files(wasmLoaderPath, wasmBinaryPath) {
   return { wasmLoaderPath, wasmBinaryPath };
+}
+
+async function lookupProduct(image, signal) {
+  const body = new FormData();
+  body.append('image', image, 'label.jpg');
+  const data = await apiFetch('/api/product-id', { method: 'POST', body, signal });
+  return data.product || null;
+}
+
+function sampleProduct(reader, grid, canvas, video, zoom, target, detections) {
+  const region = productRegion(target, detections, canvas.width, canvas.height);
+  if (!region) return reader.reset();
+  const [x, y, w, h] = region;
+  grid.drawImage(canvas, x*canvas.width, y*canvas.height, w*canvas.width, h*canvas.height, 0, 0, 16, 16);
+  const pixels = grid.getImageData(0, 0, 16, 16).data;
+  // Skip blank views. Capture at camera resolution only when a lookup is due.
+  let min = 255, max = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    min = Math.min(min, pixels[i+1]);
+    max = Math.max(max, pixels[i+1]);
+  }
+  if (max - min < 36) return reader.reset();
+  return reader.update(target?.label || 'centre', pixels, () => {
+    const scale = Math.max(video.clientWidth/video.videoWidth, video.clientHeight/video.videoHeight) * zoom;
+    const vw = video.clientWidth / scale, vh = video.clientHeight / scale;
+    const crop = document.createElement('canvas');
+    const resize = Math.min(1, 960 / Math.max(w*vw, h*vh));
+    crop.width = Math.round(w*vw*resize);
+    crop.height = Math.round(h*vh*resize);
+    crop.getContext('2d').drawImage(video, (video.videoWidth-vw)/2+x*vw, (video.videoHeight-vh)/2+y*vh,
+      w*vw, h*vh, 0, 0, crop.width, crop.height);
+    return new Promise(resolve => crop.toBlob(resolve, 'image/jpeg', 0.88));
+  }, performance.now());
 }
 
 function ObjectInfo({ object }) {
@@ -26,14 +61,15 @@ function ObjectInfo({ object }) {
       <span>{object.category} · {object.description}</span>
       {expanded && (
         <span className="live-object-extra">
-          {object.confidence}% confidence · {object.x < 0.35 ? 'Left' : object.x > 0.65 ? 'Right' : 'Centre'} of frame
+          {object.detail || <>{object.confidence}% confidence · {object.x < 0.35 ? 'Left' : object.x > 0.65 ? 'Right' : 'Centre'} of frame</>}
         </span>
       )}
     </button>
   );
 }
 
-export function LiveObjectCard({ videoRef, zoom, paused }) {
+export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
+  const cooldown = useRef({ until: 0 });
   const [object, setObject] = useState(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -60,6 +96,17 @@ export function LiveObjectCard({ videoRef, zoom, paused }) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { alpha: false });
     const track = createTracker();
+    const reader = createProductReader(lookupProduct, cooldown.current);
+    const thumbnail = document.createElement('canvas');
+    thumbnail.width = thumbnail.height = 16;
+    const grid = thumbnail.getContext('2d', { willReadFrequently: true });
+    const visibility = () => {
+      if (document.hidden) {
+        reader.reset();
+        setObject(null);
+      }
+    };
+    document.addEventListener('visibilitychange', visibility);
     let timer, stopped = false;
     let lastTime = -1;
     const capture = async () => {
@@ -92,8 +139,16 @@ export function LiveObjectCard({ videoRef, zoom, paused }) {
       const video = videoRef.current;
       const stage = video?.parentElement.querySelector('.osee-reticle-stage');
       const next = pickObject(data.detections, canvas.width, canvas.height);
-      const visible = next && stage && !document.hidden && stage.clientHeight >= 112;
-      setObject(track(visible ? { ...next, ...positionCard(next, video, stage) } : null));
+      const visible = stage && !document.hidden && stage.clientHeight >= 112;
+      const tracked = track(visible && next ? { ...next, ...positionCard(next, video, stage) } : null);
+      let product;
+      if (productNames && visible && video.readyState >= 2 && video.clientWidth && video.clientHeight) {
+        product = sampleProduct(reader, grid, canvas, video, zoom, next, data.detections);
+      } else reader.reset();
+      if (product) {
+        const anchor = next ?? { x: 0.5, bottom: 0.72 };
+        setObject({ ...product, ...positionCard(anchor, video, stage), label: 'product-' + product.name });
+      } else setObject(visible ? tracked : null);
       timer = setTimeout(capture, 220);
     }
     worker.addEventListener('message', receive);
@@ -103,10 +158,12 @@ export function LiveObjectCard({ videoRef, zoom, paused }) {
     }, 0);
     return () => {
       stopped = true;
+      reader.reset();
+      document.removeEventListener('visibilitychange', visibility);
       clearTimeout(timer);
       worker.removeEventListener('message', receive);
     };
-  }, [worker, videoRef, zoom, paused, error]);
+  }, [worker, videoRef, zoom, paused, error, productNames]);
 
   if (paused) return null;
   if (error) return (

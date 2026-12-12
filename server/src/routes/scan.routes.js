@@ -1,3 +1,4 @@
+import { identifyProduct } from '../controllers/productId.js';
 import { seeThrough } from '../controllers/seeThrough.js';
 import { Router } from 'express';
 import { scanController } from '../controllers/scan.controller.js';
@@ -9,6 +10,7 @@ import { listScansQuerySchema, scanIdParamSchema, scanRequestBodySchema } from '
 
 const router = Router();
 
+router.post('/product-id', publicAiRateLimiter, uploadImageMiddleware, identifyProduct);
 router.post('/seethrough', publicAiRateLimiter, uploadImageMiddleware, seeThrough);
 
 router.post(

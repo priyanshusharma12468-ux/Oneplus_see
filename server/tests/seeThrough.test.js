@@ -17,7 +17,7 @@ test('SeeThrough validates the image and limits matches to supported teaching mo
       setAIProvider({
         async generate({ image }) {
           assert.equal(image.mimeType, 'image/png');
-          return { parsedJson: { model, name: 'Sample', box: [100,100,900,900] } };
+          return { parsedJson: { model, name: 'Sample', confidence: 0.94, visible: 'A distinct outer case', box: [100,100,900,900] } };
         },
       });
       const res = await send(png);
@@ -54,7 +54,7 @@ test('accepts a bounded photo diagram and rejects invalid geometry', async () =>
   }));
   const diagram = { shell: { shape: 'box', size: [4,4,2] }, flow: 'Air moves', past: 'Earlier form', now: 'Today', parts };
   try {
-    setAIProvider({ async generate() { return { parsedJson: { model: 'custom', name: 'Fan', diagram } }; } });
+    setAIProvider({ async generate() { return { parsedJson: { model: 'custom', name: 'Fan', confidence: 0.94, visible: 'A round grille', box: [100,100,900,900], diagram } }; } });
     const send = () => request(app).post(path).attach('image', png, 'fan.png');
     const result = await send();
     assert.equal(result.body.diagram.parts[2].name, 'Blades');
@@ -62,4 +62,17 @@ test('accepts a bounded photo diagram and rejects invalid geometry', async () =>
     parts[2].size[0] = 900;
     assert.equal((await send()).body.model, null);
   } finally { setAIProvider(previous); }
+});
+
+test('declines uncertain matches, broken bounds and unsubstantiated product variants', async () => {
+  const original = getAIProvider();
+  try {
+    const base = {model:'phone', name:'Example Ultra 200', visible:'A flat glass front', box:[32,40,980,720], confidence:0.93};
+    for(const [patch, expected] of [[{}, 'Smartphone'], [{confidence:0.48}, null], [{box:[900,20,100,300]}, null], [{visible:''}, null]]) {
+      setAIProvider({ async generate() { return { parsedJson:{...base,...patch} }; } });
+      const res = await request(app).post(path).attach('image',png,'photo.png');
+      assert.equal(res.body.name ?? null, expected);
+      if (!expected) assert.equal(res.body.model, null);
+    }
+  } finally { setAIProvider(original); }
 });
