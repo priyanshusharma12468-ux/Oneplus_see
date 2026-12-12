@@ -115,11 +115,9 @@ export default function ScannerPage() {
   const uploadTargetSlotRef = useRef('A');
   const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
   const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
-  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [hdrOn, setHdrOn] = useState(true);
   const [frameRatio, setFrameRatio] = useState('4:3');
-  const [captureLook, setCaptureLook] = useState(searchParams.get('prompt') ? 'live' : 'photo');
   const [cropBeforeScan, setCropBeforeScan] = useState(Boolean(initialPrefs.defaultCropBeforeScan));
   const [cropperOpen, setCropperOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -130,7 +128,6 @@ export default function ScannerPage() {
     (nextZoomVal) => {
       applyZoom(nextZoomVal);
       triggerFeedback('zoom');
-      setModeMenuOpen(false);
     },
     [applyZoom]
   );
@@ -216,7 +213,6 @@ export default function ScannerPage() {
         modeRef.current === 'compare' ? 'Comparing both items...' : 'Understanding image...'
       );
       setAnalysisError('');
-      setModeMenuOpen(false);
       stopCamera();
 
       try {
@@ -499,19 +495,12 @@ export default function ScannerPage() {
             src={previewUrl}
             alt="Selected scan target"
             className="osee-camera-feed"
-            style={{ objectFit: 'contain', background: '#0c0e13' }}
+            style={{ objectFit: 'contain', background: 'var(--bg-page)' }}
           />
         )}
 
         {!cameraActive && !previewUrl && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background:
-                'radial-gradient(ellipse at 95% 68%, #29607a52, transparent 55%), radial-gradient(ellipse at 5% 20%, #6258bc55, transparent 58%), #10121e',
-            }}
-          />
+          <div className="osee-camera-idle" aria-hidden="true" />
         )}
 
         {/* Camera chrome: flash, AI, aspect, settings, and HDR */}
@@ -547,11 +536,11 @@ export default function ScannerPage() {
               type="button"
               className="osee-cam-chip osee-cam-chip--ai"
               onClick={() => {
-                setModeMenuOpen((v) => !v);
+                setShowPromptBar((open) => !open);
                 setToolsOpen(false);
               }}
-              aria-expanded={modeMenuOpen}
-              aria-label="AI scan mode"
+              aria-expanded={showPromptBar}
+              aria-label="Ask AI"
             >
               AI
             </button>
@@ -570,7 +559,7 @@ export default function ScannerPage() {
               className="osee-cam-iconbtn"
               onClick={() => {
                 setToolsOpen((v) => !v);
-                setModeMenuOpen(false);
+                setShowPromptBar(false);
               }}
               aria-expanded={toolsOpen}
               aria-label="Camera tools"
@@ -578,42 +567,6 @@ export default function ScannerPage() {
               <Settings size={18} />
             </button>
           </div>
-
-          <AnimatePresence>
-            {modeMenuOpen && (
-              <motion.div
-                className="osee-cam-popover"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: -8, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.96 }}
-                transition={prefersReducedMotion ? { duration: 0 } : glassSpring}
-              >
-                {OSEE_MODES.map((item) => {
-                  const Icon = item.icon;
-                  const active = item.id === mode;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setMode(item.id);
-                        setModeMenuOpen(false);
-                        setAnalysisError('');
-                        if (item.id === 'auto') setCaptureLook('photo');
-                      }}
-                      className={`osee-cam-popover-item ${active ? 'is-active' : ''}`}
-                    >
-                      <span className="osee-mode-thumb" style={{ background: item.badgeBg }}>
-                        <Icon size={13} />
-                      </span>
-                      <span style={{ flex: 1 }}>{item.label}</span>
-                      {active && <span className="osee-cam-popover-dot" />}
-                    </button>
-                  );
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
 
           <AnimatePresence>
             {toolsOpen && (
@@ -657,18 +610,6 @@ export default function ScannerPage() {
                   className="osee-cam-popover-item"
                   onClick={() => {
                     setToolsOpen(false);
-                    setCaptureLook('live');
-                    setShowPromptBar(true);
-                  }}
-                >
-                  <Sparkles size={15} />
-                  <span>{prompt ? 'Focus set' : 'Ask'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="osee-cam-popover-item"
-                  onClick={() => {
-                    setToolsOpen(false);
                     navigate('/profile');
                   }}
                 >
@@ -680,7 +621,7 @@ export default function ScannerPage() {
           </AnimatePresence>
         </div>
 
-        <div className="osee-hdr-row" inert={modeMenuOpen || toolsOpen}>
+        <div className="osee-hdr-row" inert={toolsOpen}>
           <button
             type="button"
             className={`osee-hdr-pill ${hdrOn ? 'is-on' : ''}`}
@@ -711,7 +652,7 @@ export default function ScannerPage() {
                   gap: 6,
                   padding: '5px 6px',
                   borderRadius: 9999,
-                  background: 'rgba(22, 24, 30, 0.82)',
+                  background: 'var(--camera-panel)',
                   backdropFilter: 'blur(22px)',
                   WebkitBackdropFilter: 'blur(22px)',
                   border: '1px solid rgba(255, 255, 255, 0.24)',
@@ -720,17 +661,14 @@ export default function ScannerPage() {
               >
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowPromptBar(false);
-                    setCaptureLook('photo');
-                  }}
+                  onClick={() => setShowPromptBar(false)}
                   aria-label="Close Ask bar"
                   style={{
                     width: 32,
                     height: 32,
                     borderRadius: 9999,
-                    background: 'rgba(255, 255, 255, 0.12)',
-                    color: '#ffffff',
+                    background: 'var(--camera-tint)',
+                    color: 'var(--text-primary)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -758,7 +696,7 @@ export default function ScannerPage() {
                     background: 'transparent',
                     border: 'none',
                     outline: 'none',
-                    color: '#ffffff',
+                    color: 'var(--text-primary)',
                     fontSize: 14,
                     paddingInline: 4,
                   }}
@@ -773,7 +711,7 @@ export default function ScannerPage() {
                       width: 28,
                       height: 28,
                       borderRadius: 9999,
-                      color: 'rgba(255, 255, 255, 0.7)',
+                      color: 'var(--text-secondary)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -792,8 +730,8 @@ export default function ScannerPage() {
                     width: 32,
                     height: 32,
                     borderRadius: 9999,
-                    background: prompt.trim() ? '#ffffff' : 'rgba(255, 255, 255, 0.2)',
-                    color: prompt.trim() ? '#111827' : 'rgba(255, 255, 255, 0.5)',
+                    background: prompt.trim() ? 'var(--text-primary)' : 'var(--camera-tint)',
+                    color: prompt.trim() ? 'var(--text-inverse)' : 'var(--text-tertiary)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -825,7 +763,6 @@ export default function ScannerPage() {
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             setIsPinching(true);
-            setModeMenuOpen(false);
             pinchStateRef.current = {
               active: true,
               startDist: Math.hypot(dx, dy) || 1,
@@ -854,7 +791,7 @@ export default function ScannerPage() {
           <div className="osee-reticle-corner bl" />
           <div className="osee-reticle-corner br" />
 
-          {mode === 'compare' && compareLayout === 'single' && !previewUrl && !analyzing && (
+          {cameraActive && mode === 'compare' && compareLayout === 'single' && !previewUrl && !analyzing && (
             <div className="osee-compare-split-guide" aria-hidden="true">
               <span>Item A</span>
               <span className="osee-compare-split-line" />
@@ -901,7 +838,7 @@ export default function ScannerPage() {
               style={{
                 padding: 22,
                 textAlign: 'center',
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -924,7 +861,7 @@ export default function ScannerPage() {
               >
                 <Camera size={24} />
               </div>
-              <p style={{ fontSize: 13.5, color: 'rgba(255,255,255,0.86)', lineHeight: 1.45 }}>
+              <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                 {cameraError ||
                   uploadError ||
                   (isDragging
@@ -951,7 +888,7 @@ export default function ScannerPage() {
                   type="button"
                   className="osee-glass-pill"
                   onClick={() => handleTriggerGalleryUpload()}
-                  style={{ fontSize: 13, background: 'rgba(255, 255, 255, 0.92)', color: '#111827' }}
+                  style={{ fontSize: 13, background: 'var(--text-primary)', color: 'var(--text-inverse)' }}
                 >
                   <ImageIcon size={14} />
                   <span>{isTwoFrameCompare ? `Upload ${activeCompareSlot}` : 'Choose Photo'}</span>
@@ -1055,8 +992,8 @@ export default function ScannerPage() {
                 style={{
                   fontSize: 13,
                   padding: '0 15px',
-                  background: '#ffffff',
-                  color: '#111827',
+                  background: 'var(--text-primary)',
+                  color: 'var(--text-inverse)',
                   fontWeight: 650,
                 }}
               >
@@ -1139,8 +1076,8 @@ export default function ScannerPage() {
                   style={{
                     fontSize: 13,
                     padding: '0 16px',
-                    background: '#ffffff',
-                    color: '#111827',
+                    background: 'var(--text-primary)',
+                    color: 'var(--text-inverse)',
                     fontWeight: 700,
                   }}
                 >
@@ -1173,50 +1110,30 @@ export default function ScannerPage() {
             </div>
           )}
 
-          <div className="osee-capture-modes" role="tablist" aria-label="Capture mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={captureLook === 'photo'}
-              className={`osee-capture-mode ${captureLook === 'photo' ? 'active' : ''}`}
-              onClick={() => {
-                setCaptureLook('photo');
-                setMode('auto');
-                setShowPromptBar(false);
-              }}
-            >
-              {captureLook === 'photo' && modeHighlight}
-              Photo
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={false}
-              className="osee-capture-mode"
-              onClick={() => {
-                notify({
-                  title: 'Video',
-                  message: 'Video capture is not available yet. Photo and Live AI still scan the frame.',
-                  type: 'info',
-                });
-              }}
-            >
-              Video
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={captureLook === 'live'}
-              className={`osee-capture-mode ${captureLook === 'live' ? 'active' : ''}`}
-              onClick={() => {
-                setCaptureLook('live');
-                setMode('auto');
-                setShowPromptBar(true);
-              }}
-            >
-              {captureLook === 'live' && modeHighlight}
-              Live AI
-            </button>
+          <div className="osee-capture-modes" role="group" aria-label="Scan mode">
+            {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }) => {
+              const active = mode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={analyzing}
+                  className={`osee-capture-mode ${active ? 'active' : ''}`}
+                  onClick={() => {
+                    setMode(id);
+                    setToolsOpen(false);
+                    setAnalysisError('');
+                  }}
+                >
+                  {active && modeHighlight}
+                  <span className="osee-mode-thumb" style={{ background: badgeBg }} aria-hidden="true">
+                    <Icon size={14} />
+                  </span>
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="osee-shutter-row">
