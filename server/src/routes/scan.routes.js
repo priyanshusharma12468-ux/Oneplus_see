@@ -1,15 +1,18 @@
+import { detectRegions, simulate } from '../controllers/simulation.js';
 import { identifyProduct } from '../controllers/productId.js';
 import { seeThrough } from '../controllers/seeThrough.js';
 import { Router } from 'express';
 import { scanController } from '../controllers/scan.controller.js';
 import { authMiddleware } from '../middleware/auth.middleware.js';
 import { publicAiRateLimiter } from '../middleware/rateLimit.middleware.js';
-import { uploadImageMiddleware } from '../middleware/upload.middleware.js';
+import { simulationUpload, uploadImageMiddleware } from '../middleware/upload.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
 import { listScansQuerySchema, scanIdParamSchema, scanRequestBodySchema } from '../schemas/scan.schema.js';
 
 const router = Router();
 
+router.post('/simulation/regions', publicAiRateLimiter, uploadImageMiddleware, detectRegions);
+router.post('/simulation', publicAiRateLimiter, simulationUpload, simulate);
 router.post('/product-id', publicAiRateLimiter, uploadImageMiddleware, identifyProduct);
 router.post('/seethrough', publicAiRateLimiter, uploadImageMiddleware, seeThrough);
 

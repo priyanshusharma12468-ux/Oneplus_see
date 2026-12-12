@@ -148,6 +148,28 @@ export class GeminiAIProvider {
     return Boolean(this.client);
   }
 
+  async editImage({ images, prompt }) {
+    if (!this.client) throw new ApiError(503, 'AI_PROVIDER_NOT_CONFIGURED', 'Image editing needs a Gemini API key on the server.');
+    const parts = images.map(({ buffer, mimeType }) => ({
+      inlineData: { mimeType, data: buffer.toString('base64') },
+    }));
+    try {
+      const response = await generateWithTimeout(this.client, {
+        model: config.GEMINI_IMAGE_MODEL,
+        contents: [{ role: 'user', parts: [...parts, { text: prompt }] }],
+        config: { responseModalities: ['IMAGE'] },
+      }, 52000);
+      const output = response.candidates?.[0]?.content?.parts?.find(p => !p.thought && p.inlineData?.data);
+      if (!output) throw new ApiError(422, 'NO_RENDER', 'No edit was produced. Try a different selection or description.');
+      return Buffer.from(output.inlineData.data, 'base64');
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      if (isAuthError(error)) throw new ApiError(503, 'EDIT_ACCESS', 'The server needs access to the Gemini image model.');
+      if (error.status === 429) throw new ApiError(429, 'EDIT_LIMIT', 'Image editing is at its usage limit. Try later.');
+      throw new ApiError(502, 'EDIT_UNAVAILABLE', 'Image editing is unavailable. Try again later.');
+    }
+  }
+
   async generate({
     model = config.GEMINI_MODEL_FAST,
     systemInstruction,

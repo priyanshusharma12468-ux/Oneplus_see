@@ -73,6 +73,7 @@ export async function apiFetch(path, options = {}) {
   }
 
   const contentType = response.headers.get('content-type') || '';
+  if (response.ok && contentType.startsWith('image/')) return response.blob();
   const data = contentType.includes('application/json') ? await response.json() : null;
 
   if (!response.ok) {

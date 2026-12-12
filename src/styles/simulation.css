@@ -1,0 +1,108 @@
+.simulation {
+  padding:var(--safe-top) 0 var(--safe-bottom);
+  background:var(--bg-page);
+  color:var(--text-primary);
+  font-size:14px;
+  --sim-accent: #5944c9;
+  --sim-hair: color-mix(in srgb,var(--text-primary) 13%,transparent);
+  overflow-y:auto;
+}
+.simulation header, .vs-row, .vs-regions, .vs-prompt, .vs-options {
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+.simulation header { padding:10px 14px; flex:none; }
+.simulation header div { flex:1; text-align:left; padding-left:4px; }
+.simulation header h2 { font-size:17px; letter-spacing:-.035em; }
+.simulation small { color:var(--text-secondary); font-size:11px; }
+.simulation header small { font-size:10px; letter-spacing:.16em; font-weight:750; }
+.simulation :is(button,.vs-file,select,.vs-options input[type=text]) {
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  gap:5px;
+  border-radius:18px;
+  padding:8px 11px;
+  min-height:36px;
+  border:1px solid var(--sim-hair);
+  background:var(--bg-surface);
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--text-primary);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:scale 180ms ease;
+}
+.simulation button:active { scale:.96; }
+.simulation :is(button:disabled) { opacity:.48; cursor:default; }
+.simulation button[aria-pressed=true], .simulation button[aria-expanded=true] {
+  background:var(--sim-accent);
+  color:white;
+  border-color:transparent;
+  box-shadow:inset 0 1px 1px #ffffff4a;
+}
+.simulation svg:not(.vs-image svg) { width:16px; height:16px; flex:none; }
+.simulation header button { width:38px; height:38px; }
+.vs-frame {
+  position:relative;
+  margin:0 10px;
+  background:#0c101a;
+  overflow:hidden;
+  border-radius:22px;
+  display:grid;
+  place-items:center;
+  flex:1 0 185px;
+}
+.vs-image { position:absolute; }
+.vs-image canvas, .vs-image svg { position:absolute; inset:0; width:100%; height:100%; }
+.vs-image svg { touch-action:none; cursor:crosshair; user-select:none; }
+.vs-image polygon { filter:drop-shadow(0 0 2px #201f54); }
+.vs-image [data-action=resize] { cursor:nwse-resize; }
+.vs-body {
+  overflow-y:auto;
+  flex:0 0 auto;
+  max-height:min(42dvh,370px);
+  padding:12px 14px 5px;
+  scrollbar-width:thin;
+}
+.vs-row > * { flex:1; }
+.vs-row { flex-wrap:wrap; }
+.vs-body p { color:var(--text-secondary); margin:9px 1px; line-height:1.45; font-size:13px; overflow-wrap:anywhere; }
+.vs-regions { overflow-x:auto; scrollbar-width:thin; padding-bottom:4px; }
+.vs-regions button { min-height:30px; padding:5px 11px; }
+.vs-regions small { white-space:nowrap; }
+.vs-prompt {
+  margin:7px 0 9px;
+  border:1px solid var(--sim-hair);
+  border-radius:19px;
+  background:var(--bg-surface);
+  padding:8px 9px 8px 13px;
+}
+.vs-prompt:focus-within, .vs-file:focus-within { outline:2px solid #8878ed; }
+.vs-prompt textarea { font-size:16px; line-height:1.35; resize:none; background:none; border:0; outline:0; flex:1; min-width:0; }
+.vs-file { position:relative; overflow:hidden; }
+.vs-file input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
+.vs-options { flex-wrap:wrap; margin-top:12px; }
+.vs-options label { display:flex; align-items:center; gap:6px; font-size:13px; }
+.vs-options input[type=color] { padding:0; width:34px; height:34px; border:0; background:transparent; }
+.vs-options input[placeholder] { background:var(--bg-surface); border:1px solid var(--sim-hair); padding:11px; border-radius:16px; width:100%; font-size:16px; }
+.vs-options p { margin:0; }
+.simulation footer { padding:8px 14px 14px; flex:none; }
+.simulation button.vs-main {
+  min-height:46px;
+  width:100%;
+  color:white;
+  font-size:15px;
+  border-radius:23px;
+  background:linear-gradient(120deg,#5c48cc,#4932b2);
+}
+.vs-busy { display:flex; align-items:center; justify-content:center; gap:9px; padding:18px 0 25px; }
+.simulation [role=alert] { color:var(--accent-danger); padding:8px 16px; font-size:13px; }
+@media(max-width:365px) {
+  .simulation .vs-row button { padding-inline:6px; font-size:12px; }
+  .vs-row { gap:4px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .simulation button:active { scale:1; }
+}

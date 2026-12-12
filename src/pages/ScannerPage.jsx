@@ -2,6 +2,7 @@ import { Modal } from '../components/Modal.jsx';
 import { LiveObjectCard } from '../components/LiveObjectCard.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
+  WandSparkles,
   Box,
   ArrowLeft,
   ArrowLeftRight,
@@ -47,6 +48,8 @@ function trackLight(event) {
   button.style.setProperty('--light-y', (event.clientY - bounds.top) + 'px');
 }
 
+const VisualSimulation = lazy(() => import('../components/VisualSimulation.jsx'));
+const opensEditor = mode => mode === 'inside' || mode === 'simulate';
 const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
 
 const OSEE_MODES = [
@@ -66,6 +69,7 @@ const OSEE_MODES = [
     icon: ArrowLeftRight,
     badgeBg: 'linear-gradient(135deg, #9b77f1b0, #dc247fc9)',
   },
+  { id: 'simulate', label: 'Simulate', icon: WandSparkles, badgeBg: 'linear-gradient(135deg,#ffb46e,#c84c72)' },
   { id: 'inside', label: 'SeeThrough', icon: Box, badgeBg: 'linear-gradient(135deg,#59d6da,#136797)' },
 ];
 
@@ -117,7 +121,7 @@ export default function ScannerPage() {
     setProductConsent(false);
   }
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
-  const [mode, setMode] = useState(requestedMode === 'compare' ? 'compare' : 'auto');
+  const [mode, setMode] = useState(OSEE_MODES.some(item => item.id === requestedMode) ? requestedMode : 'auto');
   const [exploring, setExploring] = useState(false);
   const [compareLayout, setCompareLayout] = useState('single');
   const [compareSlots, setCompareSlots] = useState({
@@ -207,7 +211,7 @@ export default function ScannerPage() {
   const runAnalysisOnFile = useCallback(
     async (targetFile, secondTargetFile = null) => {
       if (!targetFile || scanInFlightRef.current) return;
-      if (modeRef.current === 'inside') {
+      if (opensEditor(modeRef.current)) {
         stopCamera();
         setExploring(true);
         return;
@@ -294,7 +298,7 @@ export default function ScannerPage() {
   } = useImageUpload({
     onFileReady: (readyFile) => {
       stopCamera();
-      if (modeRef.current === 'inside') {
+      if (opensEditor(modeRef.current)) {
         setExploring(true);
         return;
       }
@@ -377,7 +381,7 @@ export default function ScannerPage() {
       if (captured) {
         const optimized = await selectFile(captured);
         if (optimized) {
-          if (mode === 'inside') {
+          if (opensEditor(mode)) {
             stopCamera();
             setExploring(true);
             return;
@@ -464,9 +468,10 @@ export default function ScannerPage() {
   };
 
   if (exploring) {
+    const Editor = mode === 'simulate' ? VisualSimulation : SeeThrough;
     return (
-      <Suspense fallback={<div className="osee-desktop-stage">Loading SeeThrough…</div>}>
-        <SeeThrough file={file} photo={previewUrl} onClose={() => {
+      <Suspense fallback={<div className="osee-desktop-stage">Loading editor…</div>}>
+        <Editor file={file} photo={previewUrl} onClose={() => {
           clearImage();
           setExploring(false);
         }} />
@@ -1029,7 +1034,7 @@ export default function ScannerPage() {
           </AnimatePresence>
 
           {/* When single photo is captured/chosen: Select Part + Scan / Compare Photo */}
-          {previewUrl && mode !== 'inside' && !isTwoFrameCompare && !analyzing && (
+          {previewUrl && !opensEditor(mode) && !isTwoFrameCompare && !analyzing && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button
                 type="button"
@@ -1173,11 +1178,12 @@ export default function ScannerPage() {
                   key={id}
                   type="button"
                   aria-pressed={active}
+                  title={id === 'simulate' ? 'Visual Simulation' : label}
                   disabled={analyzing}
                   className={`osee-capture-mode ${active ? 'active' : ''}`}
                   onClick={() => {
                     setMode(id);
-                    if (id === 'inside') setShowPromptBar(false);
+                    if (opensEditor(id)) setShowPromptBar(false);
                     setToolsOpen(false);
                     setAnalysisError('');
                   }}
@@ -1222,7 +1228,9 @@ export default function ScannerPage() {
                   ? bothCompareSlotsReady
                     ? 'Compare item A and B'
                     : `Capture item ${activeCompareSlot}`
-                  : mode === 'inside' && (previewUrl || cameraActive)
+                  : mode === 'simulate' && (previewUrl || cameraActive)
+                    ? 'Capture for visual simulation'
+                    : mode === 'inside' && (previewUrl || cameraActive)
                     ? 'Freeze and explore'
                     : previewUrl
                     ? 'Analyze selected image'
