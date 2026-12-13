@@ -67,12 +67,22 @@ function trace(ctx, points, source=ctx.canvas) {
   ctx.closePath();
 }
 
-export function selectionMask(source, points) {
+// Keep the lossless image + mask + optional reference within the upload budget.
+export function editSource(source) {
+  const scale=Math.min(1,Math.sqrt(720000/(source.width*source.height)));
+  if (scale===1) return source;
+  const resized=canvas(Math.max(1,Math.floor(source.width*scale)),Math.max(1,Math.floor(source.height*scale)));
+  resized.getContext('2d').drawImage(source,0,0,resized.width,resized.height);
+  return resized;
+}
+
+export function selectionMask(source, points, transparent=false) {
   const mask = canvas(source.width,source.height);
   const ctx = mask.getContext('2d');
   ctx.fillStyle='black';
   ctx.fillRect(0,0,mask.width,mask.height);
   trace(ctx,points);
+  if(transparent) ctx.globalCompositeOperation='destination-out';
   ctx.fillStyle='white';
   ctx.fill('evenodd');
   return encode(mask,'image/png');

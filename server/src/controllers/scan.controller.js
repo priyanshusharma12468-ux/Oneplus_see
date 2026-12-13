@@ -21,6 +21,7 @@ function formatInMemoryScan(record) {
     createdAt: record.createdAt,
     category: record.result?.category || 'general',
     title: record.result?.title || 'Scan',
+    directAnswer: record.result?.directAnswer,
     summary: record.result?.summary || '',
     details: record.result?.details || [],
     agentsUsed: record.result?.agentsUsed || [],
@@ -131,6 +132,7 @@ export const scanController = {
 
       const responsePayload = {
         ...result,
+        prompt: scanRecord.prompt,
         scanId,
         jobId,
         imageUrl: scanRecord.imageData,

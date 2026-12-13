@@ -117,3 +117,21 @@ test('image magic-byte validator accepts valid PNG/JPEG and rejects spoofed buff
   };
   assert.throws(() => validateUploadedImage(spoofedFile, 1024 * 1024), /does not match/);
 });
+
+test('photo questions return a dedicated answer independently of the general summary',async t=>{
+  const previous=getAIProvider();
+  t.after(()=>setAIProvider(previous));
+  const question='What colour is the rectangle?';
+  setAIProvider({
+    async generate({prompt}) {
+      return {parsedJson:{category:'general',title:'Rectangle',summary:'A geometric illustration.',
+        directAnswer:prompt.includes(question)?'Blue.':'',details:[],confidence:0.96},usage:{}};
+    },
+  });
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+  const res=await request(app).post('/api/scan').field('mode','auto').field('prompt',question).attach('image',png,'photo.png');
+  assert.equal(res.status,201);
+  assert.equal(res.body.prompt,question);
+  assert.equal(res.body.directAnswer,'Blue.');
+  assert.equal(res.body.summary,'A geometric illustration.');
+});

@@ -31,6 +31,7 @@ export const structuredAnalysisSchema = z.object({
   category: z.enum(SCAN_CATEGORIES),
   title: z.string().min(1),
   summary: z.string().min(1),
+  directAnswer: z.string().optional(),
   details: z.array(
     z.object({
       label: z.string().min(1),

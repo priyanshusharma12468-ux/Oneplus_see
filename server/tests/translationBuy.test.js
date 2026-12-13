@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { setAIProvider,getAIProvider,GeminiAIProvider } from '../src/services/aiProvider.service.js';
+
+const app=createApp();
+function mock(t,generate){
+  const previous=getAIProvider();
+  t.after(()=>setAIProvider(previous));
+  setAIProvider({generate});
+}
+const menu='Contiene leche. 12,50 EUR. $9.';
+test('translation filters unprinted warnings, ambiguous currency and mismatched amounts',async t=>{
+  mock(t,async()=>({parsedJson:{language:'es',original:menu,translated:'Contains milk. 12.50 EUR. $9.',
+    highlights:[{kind:'Allergen',quote:'leche',meaning:'milk'},{kind:'Warning',quote:'nuts',meaning:'nuts'}],
+    prices:[{quote:'12,50 EUR',amount:12.50,currency:'EUR'},{quote:'12,50 EUR',amount:1250,currency:'EUR'},{quote:'$9',amount:9,currency:'USD'}]}}));
+  const res=await request(app).post('/api/camera-translate').field('text',menu).field('target','en');
+  assert.equal(res.status,200);
+  assert.equal(res.body.translation.highlights.length,1);
+  assert.equal(res.body.translation.prices.length,1);
+  assert.equal(res.body.translation.prices[0].amount,12.5);
+});
+test('live OCR handles a blank photo, and reply requires source and intent',async t=>{
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+  mock(t,async ({image,prompt})=>{
+    if(JSON.parse(prompt).task==='live'){
+      assert.equal(image.mimeType,'image/png');
+      return {parsedJson:{original:''}};
+    }
+    return {parsedJson:{answer:'Gracias',meaning:'Thank you'}};
+  });
+  const res=await request(app).post('/api/camera-translate').field('task','live').field('target','en').attach('image',png,'test.png');
+  assert.equal(res.body.translation,null);
+  const reply={task:'reply',target:'en',text:menu};
+  assert.equal((await request(app).post('/api/camera-translate').send(reply)).status,400);
+  assert.equal((await request(app).post('/api/camera-translate').send({...reply,question:'Say thanks'})).body.answer,'Gracias');
+});
+
+const guide={model:'Sample 128GB',exact:true,verdict:'Consider',reason:'Fits your needs',check:'Check the warranty',
+  offers:[{store:'Example',model:'Sample 128GB',price:500},{store:'Unverified',model:'Sample 128GB',price:350}]};
+test('price comparison uses only matched grounding segments and respects maximum budget',async t=>{
+  const provider=new GeminiAIProvider('test-api-key');
+  provider.client.models.generateContent=async()=>({text:JSON.stringify(guide),candidates:[{groundingMetadata:{
+    groundingChunks:[{web:{uri:'https://example.com/offer',title:'Example'}}],
+    groundingSupports:[{groundingChunkIndices:[0],segment:{text:JSON.stringify(guide.offers[0])}}],
+  }}]});
+  mock(t,provider.generate.bind(provider));
+  const res=await request(app).post('/api/smart-buy').send({product:guide.model,budget:400});
+  assert.equal(res.status,200);
+  assert.equal(res.body.guide.prices.length,1);
+  assert.equal(res.body.guide.prices[0].store,'Example');
+  assert.equal(res.body.guide.verdict,'Wait');
+});
+test('no invented listings when search is rate limited or model ambiguous',async t=>{
+  mock(t,async ({useSearchGrounding})=>{
+    if(useSearchGrounding)throw Object.assign(new Error('Limit'),{statusCode:429});
+    return {parsedJson:{...guide,exact:false}};
+  });
+  const res=await request(app).post('/api/smart-buy').send({product:'blue device'});
+  assert.equal(res.body.guide.researched,false);
+  assert.equal(res.body.guide.verdict,'Check model');
+  assert.deepEqual(res.body.guide.prices,[]);
+});

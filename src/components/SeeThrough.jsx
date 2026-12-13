@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Download, Minus, Plus, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, BookOpen, Box, ChevronLeft, ChevronRight, Download, Eye, Layers, Lightbulb, Link2, Minus, Plus, RotateCcw, Settings2, TriangleAlert, Volume2, VolumeX, Waypoints } from 'lucide-react';
 import { models } from '../utils/seeModels.js';
 import { createScene } from '../utils/seeScene.js';
 import { downloadModel } from '../utils/downloadModel.js';
@@ -81,7 +81,7 @@ function Professor({ context, compare = false }) {
         value={question} onChange={e => setQuestion(e.target.value)} />}
       <button disabled={busy || (!compare && !question.trim())}>{busy ? 'Thinking…' : compare ? 'Explain differences' : 'Ask'}</button>
     </div>
-    {answer && <p aria-live="polite">{answer}</p>}
+    {answer && <div aria-live="polite"><LessonCard icon={Lightbulb} label="Explanation">{answer}</LessonCard></div>}
   </form>;
 }
 
@@ -127,8 +127,42 @@ function InternalCompare({ first, context, scene }) {
   </>;
 }
 
+function known(value) {
+  return value && !/^unknown[.!]?$/i.test(value.trim());
+}
+
+function LessonCard({ icon:Icon, label, children, tone='blue' }) {
+  if (!known(children)) return null;
+  return <section className="st-lesson" data-tone={tone}>
+    <h4><Icon aria-hidden="true"/>{label}</h4>
+    <p>{children}</p>
+  </section>;
+}
+
+function PartGuide({part,level}) {
+  return <div className="st-guide">
+    <LessonCard icon={Lightbulb} label="What it does">{part.purpose}</LessonCard>
+    <LessonCard icon={Link2} tone="purple" label="How it connects">{part.connection}</LessonCard>
+    {level===0 ? <details className="st-more">
+      <summary>Materials and possible problems</summary>
+      <PartFacts part={part} level={level}/>
+    </details> : <PartFacts part={part} level={level}/>}
+  </div>;
+}
+
+function PartFacts({part,level}) {
+  return <>
+    <LessonCard icon={Layers} label="Typical material">{part.material}</LessonCard>
+    {level===2 && <LessonCard icon={Settings2} tone="purple" label="Engineering principle">{part.engineering}</LessonCard>}
+    <LessonCard icon={TriangleAlert} tone="amber" label="What could go wrong">{part.failure}</LessonCard>
+    {!known(part.material) && !known(part.failure) && <p>These details are uncertain for this design.</p>}
+  </>;
+}
+
 function Explorer({ subject, photo, onClose }) {
   const [reading, setReading] = useState(false);
+  const [large,setLarge] = useState(false);
+  const reader=useRef(null);
   const [image, setImage] = useState(null);
   const { model: id, name, box } = subject;
   const model = lessonFor(subject);
@@ -148,7 +182,8 @@ function Explorer({ subject, photo, onClose }) {
   const partStrip = useRef(null);
   const [menu, setMenu] = useState(null);
   const part = model.parts[focus];
-  const lesson = [part.purpose, part.connection, part.engineering].slice(0, level+1).join(' ');
+  const lesson = [part.purpose,part.connection,level>0 && part.material,level===2 && part.engineering,
+    level>0 && part.failure].filter(known).join(' ');
   const selected = tool === 'Quiz' ? (guess === quiz ? quiz : -1) : focus;
   const scene = { id, box, image, yaw: subject.yaw, tilt: subject.tilt, title: model.name, labelAll: tool === 'Diagram', shell: model.shell, parts: model.parts, focus: selected, reveal: tool === 'X-ray' ? reveal : tool === 'Diagram' ? 0.68 : 0.91,
     spread: tool === 'Explode' ? spread : 0, cut: tool === 'Section' ? cut : 1,
@@ -162,7 +197,9 @@ function Explorer({ subject, photo, onClose }) {
     'What if': part.failure, Build: model.parts[step].build,
     Evolution: model.past + ' ' + model.now,
   };
-  const text = tool === 'Diagram' ? (subject.visible || model.flow) + ' ' + lesson : details[tool] || lesson;
+  const text = reading || tool==='Diagram'
+    ? [subject.visible,model.flow,part.name,lesson].filter(known).join(' ')
+    : details[tool] || lesson;
   const voice = useRef(null);
   function stopVoice() {
     if (voice.current) window.speechSynthesis?.cancel();
@@ -200,34 +237,61 @@ function Explorer({ subject, photo, onClose }) {
     if (tool === 'Quiz') setGuess(i);
     else if (['Build','Evolution','How it works','Flow'].includes(tool)) switchTool('Diagram');
   }
+  function turnPage(i) {
+    stopVoice();
+    select(i);
+    const chapter=reader.current.querySelector('.st-chapter');
+    if (chapter) reader.current.scrollTop=chapter.offsetTop-12;
+  }
+  function toggleReader() {
+    stopVoice();
+    setMenu(null);
+    if (reading) setTool('Diagram');
+    setReading(!reading);
+  }
+  const levelPicker=<select aria-label="Learning level" value={level}
+    onChange={event=>{stopVoice();setLevel(Number(event.target.value));}}>
+    {levels.map((label,i)=><option key={label} value={i}>{label}</option>)}
+  </select>;
+  const voiceButton=window.speechSynthesis && <button aria-label={speaking ? 'Stop narration' : 'Narrate'}
+    onClick={narrate}>{speaking?<VolumeX/>:<Volume2/>}</button>;
   return <>
     <header className="st-line">
       <button aria-label="Back to scanner" onClick={onClose}><ArrowLeft /></button>
       <div className="st-heading"><small>SEETHROUGH</small><strong>{name || model.name}</strong></div>
-      <button aria-pressed={reading} onClick={() => { stopVoice(); setMenu(null); setReading(!reading); }}>
-        <BookOpen /> {reading ? '3D view' : 'Read'}
+      <button aria-pressed={reading} onClick={toggleReader}>
+        {reading ? <><Box/>3D view</> : <><BookOpen/>Read</>}
       </button>
       <button aria-label="Download offline model" title="Download offline model" onClick={() => downloadModel(id, model)}><Download /></button>
     </header>
-    {reading ? <article className="st-reader">
-      <img src={photo} alt="Original scan" />
-      <small>Visible in your photo</small>
-      <h2>{name || model.name}</h2>
-      <p>{subject.visible}</p>
-      <div className="st-note">The diagram illustrates a typical design. A photo cannot confirm the internal layout or materials.</div>
-      <h3>How it works</h3>
-      <p>{model.flow}</p>
-      {model.parts.map((item,i) => <section key={item.name}>
-        <h3><span>{i+1}</span>{item.name}</h3>
-        <p>{item.purpose} {item.connection}</p>
-        <dl className="st-facts">
-          <dt>Typical material</dt><dd>{item.material}</dd>
-          <dt>Principle</dt><dd>{item.engineering}</dd>
-          <dt>If it fails</dt><dd>{item.failure}</dd>
-        </dl>
-        <button onClick={() => { select(i); setTool('Diagram'); setReading(false); }}>View in 3D</button>
-      </section>)}
-    </article> : <>
+    {reading ? <>
+      <div className="st-reading-tools st-line">
+        {levelPicker}
+        <button aria-label="Large text" aria-pressed={large} onClick={()=>setLarge(!large)}>Aa</button>
+        {voiceButton}
+      </div>
+      <article ref={reader} className="st-reader" data-large={large}>
+        <div className="st-book-cover">
+          <img src={photo} alt="Original scan"/>
+          <div><small>Your photo</small><h2>{name || model.name}</h2><p>{subject.visible}</p></div>
+        </div>
+        <LessonCard icon={Waypoints} label="How it works">{model.flow}</LessonCard>
+        <p className="st-boundary">This guide shows a typical design. The parts and materials inside your object may differ.</p>
+        <div className="st-chapter" aria-live="polite">
+          <small>Part {focus+1} of {model.parts.length}</small>
+          <h3>{part.name}</h3>
+        </div>
+        <PartGuide key={focus} part={part} level={level}/>
+        <button className="st-open-part" onClick={toggleReader}><Box/>View {part.name} in 3D</button>
+      </article>
+      <nav aria-label="Read components" className="st-pages st-line">
+        <button disabled={!focus} aria-label="Previous part" onClick={()=>turnPage(focus-1)}><ChevronLeft/></button>
+        <select aria-label="Read about a part" value={focus} onChange={e=>turnPage(Number(e.target.value))}>
+          {model.parts.map((item,i)=><option value={i} key={item.name}>{i+1}. {item.name}</option>)}
+        </select>
+        <button disabled={focus===model.parts.length-1} aria-label="Next part" onClick={()=>turnPage(focus+1)}><ChevronRight/></button>
+      </nav>
+    </> : <>
     {tool !== 'Compare' && <div className="st-stage">
       <img hidden src={photo} alt="" onLoad={e => setImage(e.currentTarget)} />
       <Diagram scene={scene} select={pick} />
@@ -252,7 +316,7 @@ function Explorer({ subject, photo, onClose }) {
         </div>}
       </div>
       <div hidden={Boolean(menu)}>
-      {tool !== 'Diagram' && tool !== 'Compare' && !slider && <small>{toolLabel(tool,id)}</small>}
+      {tool === 'Quiz' && <small>Quick quiz</small>}
       {tool === 'Compare' ? <>
         <h3>Internal comparison</h3>
         <p>Typical layouts. Actual parts vary by model.</p>
@@ -272,11 +336,9 @@ function Explorer({ subject, photo, onClose }) {
           {guess !== null && <p aria-live="polite">{guess === quiz ? 'Correct!' : 'Try again.'}</p>}
           {guess === quiz && <button onClick={() => { setQuiz((quiz+1)%model.parts.length); setGuess(null); }}>Next question</button>}
         </> : <>
-          {tool === 'Diagram' && <div className="st-overview">
-            <small>Visible in your photo</small>
-            <p>{subject.visible}</p>
-            <small>Typical internal design</small>
-            <p>{model.flow}</p>
+          {tool==='Diagram' && <div className="st-overview">
+            <LessonCard icon={Eye} label="Visible in your photo">{subject.visible}</LessonCard>
+            <LessonCard icon={Waypoints} tone="purple" label="How this type of object works">{model.flow}</LessonCard>
           </div>}
           <div className="st-line st-part-line" ref={partStrip}>
             {['Evolution','How it works','Flow','Build'].includes(tool)
@@ -286,19 +348,15 @@ function Explorer({ subject, photo, onClose }) {
                     {i+1} · {p.name}{scene.hidden.includes(i) && ' · removed'}
                   </option>)}
                 </select>}
-            {!details[tool] && <select aria-label="Learning level" value={level} onChange={e => { stopVoice(); setLevel(+e.target.value); }}>
-              {levels.map((l,i) => <option value={i} key={l}>{l}</option>)}
-            </select>}
-            {'speechSynthesis' in window && <button aria-label={speaking ? 'Stop narration' : 'Narrate'} onClick={narrate}>
-              {speaking ? <VolumeX /> : <Volume2 />}</button>}
+            {!details[tool] && levelPicker}
+            {voiceButton}
           </div>
-          <p>{tool === 'Diagram' ? lesson : text}</p>
+          {tool==='Diagram' ? <PartGuide key={focus} level={level} part={part}/> :
+            tool==='Evolution' ? <>
+              <LessonCard icon={Layers} label="Earlier designs">{model.past}</LessonCard>
+              <LessonCard icon={Waypoints} label="Current designs">{model.now}</LessonCard>
+            </> : <LessonCard icon={Lightbulb} label={toolLabel(tool,id)}>{text}</LessonCard>}
           {tool === 'Diagram' && <>
-            <dl className="st-facts">
-              <dt>Typical material</dt><dd>{part.material}</dd>
-              {level === 0 && <><dt>Connection</dt><dd>{part.connection}</dd></>}
-              <dt>If it fails</dt><dd>{part.failure}</dd>
-            </dl>
             <button onClick={() => switchTool('AI Professor')}>Ask about {part.name}</button>
           </>}
           {['How it works','Flow'].includes(tool) && <button onClick={() => setRunning(!running)}>{running ? 'Pause' : 'Play'}</button>}
@@ -339,7 +397,13 @@ export default function SeeThrough({ file, photo, onClose, trackLight }) {
     <main className="osee-mobile-viewport see-through" onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight}>
       {subject ? <Explorer subject={subject} photo={photo} onClose={onClose}/> :
         <div className="st-scan">
-          <img alt="Frozen frame" src={photo} />
+          <div className="st-scan-frame">
+            <img alt="Frozen frame" src={photo} />
+            {!message && <svg className="st-progress" role="progressbar" aria-label="Examining photo">
+              <rect className="st-progress-track" pathLength="100" rx="18"/>
+              <rect className="st-progress-line" pathLength="100" rx="18"/>
+            </svg>}
+          </div>
           <small>SEETHROUGH</small>
           <h2>{message ? 'No diagram yet' : 'Examining your photo…'}</h2>
           {message && <p role="status">{message}</p>}

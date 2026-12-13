@@ -1,3 +1,4 @@
+import SmartBuy from '../components/SmartBuy.jsx';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -265,6 +266,8 @@ export default function ChatPage() {
               messages.map((msg) => <ChatMessage key={msg.id} message={msg} />)
             )}
 
+            {messages.at(-1)?.metadata?.productQuery && <SmartBuy key={messages.at(-1).id}
+              product={messages.at(-1).metadata.productQuery}/>}
             {sending && <TypingIndicator />}
 
             {error && (

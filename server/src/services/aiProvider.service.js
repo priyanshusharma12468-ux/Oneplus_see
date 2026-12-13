@@ -42,12 +42,13 @@ function safeParseJson(rawText) {
   }
 }
 
-function extractGroundingSources(response) {
-  const chunks = response?.candidates?.[0]?.groundingMetadata?.groundingChunks;
+function extractGroundingSources(response, includeEvidence) {
+  const metadata=response?.candidates?.[0]?.groundingMetadata;
+  const chunks = metadata?.groundingChunks;
   if (!Array.isArray(chunks)) return [];
   const seen = new Set();
   const sources = [];
-  for (const chunk of chunks) {
+  for (const [index,chunk] of chunks.entries()) {
     const web = chunk?.web;
     if (web?.uri && !seen.has(web.uri)) {
       seen.add(web.uri);
@@ -55,6 +56,9 @@ function extractGroundingSources(response) {
         title: web.title || web.uri,
         url: web.uri,
         origin: 'retrieved',
+        ...(includeEvidence && {support: (metadata.groundingSupports || [])
+          .filter(item=>item.groundingChunkIndices?.includes(index))
+          .map(item=>item.segment?.text).filter(Boolean)}),
       });
     }
   }
@@ -180,6 +184,7 @@ export class GeminiAIProvider {
     responseMimeType = 'application/json',
     temperature = 0.2,
     useSearchGrounding = false,
+    includeEvidence = false,
   }) {
     if (!this.client) {
       throw new ApiError(
@@ -307,7 +312,7 @@ export class GeminiAIProvider {
         outputTokens,
         estimatedCostUsd: estimateCostUsd(responseModel, inputTokens, outputTokens),
       },
-      groundingSources: extractGroundingSources(response),
+      groundingSources: extractGroundingSources(response,includeEvidence),
     };
   }
 }

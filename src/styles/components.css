@@ -3876,3 +3876,63 @@
 @media (prefers-reduced-motion:no-preference) {
   .osee-mobile-viewport .camera-shortcuts button[data-tool]:enabled:active { scale:1.025 .92; }
 }
+
+/* Keep the preview clear while retaining access to the original question. */
+.osee-review {
+  display:flex;justify-content:center;align-items:center;gap:12px;
+  padding:calc(16px + var(--safe-top)) 15px 4px;position:relative;z-index:16;
+}
+.osee-review .osee-glass-pill {
+  min-height:44px;padding:0 21px;font-size:15px;font-weight:650;gap:8px;
+  background:var(--camera-reflection),var(--camera-panel);
+  border:1px solid #ffffff60;color:var(--text-primary);box-shadow:var(--camera-rim);
+  -webkit-backdrop-filter:var(--camera-filter);backdrop-filter:var(--camera-filter)
+}
+.osee-review .osee-review-ai {
+  color:white;background:linear-gradient(145deg,#716bd7e8,#4030a7ed);
+  box-shadow:var(--camera-rim),0 4px 18px #6355ed42;
+}
+.osee-review-ai[aria-expanded=true] {outline:2px solid #879cff;outline-offset:2px}
+.osee-review-progress {
+  position:absolute;inset:0;display:grid;place-items:center;background:#08112548;
+  z-index:9;pointer-events:none;
+}
+.osee-review-progress .osee-live-sparkle-wrap {
+  background:#0e172dc4;border:1px solid #ffffff52;border-radius:24px;
+  box-shadow:var(--camera-rim);padding:15px 22px;max-width:90%;
+}
+.osee-review-error {
+  position:absolute;bottom:calc(24px + var(--safe-bottom));left:16px;right:16px;
+  background:var(--bg-surface);color:var(--text-primary);padding:14px;border-radius:18px;box-shadow:var(--camera-rim)
+}
+.has-answer .osee-result-backdrop {height:calc(94px + var(--safe-top))}
+.osee-answer {
+  margin:4px 16px 18px;padding:18px;border-radius:22px;
+  background:linear-gradient(135deg,#8982f414,transparent 60%),var(--bg-surface);
+  border:1px solid #8474f62e;color:var(--text-primary);box-shadow:0 5px 18px #1615470a;
+  font-size:16px;line-height:1.62;overflow-wrap:anywhere
+}
+.osee-answer>div:first-child {display:flex;align-items:center;gap:9px;color:var(--text-secondary);font-size:14px;font-weight:600;margin-bottom:10px}
+.osee-answer svg {flex:none;color:#8c79f5}
+.osee-answer .ai-prose {color:var(--text-primary);font-size:16px}
+:is(.osee-result-scroll,.st-reader,.st-panel,.vs-body,.tr-scroll,.osee-chat-messages) {
+  overscroll-behavior-y:contain;scroll-behavior:auto;-webkit-overflow-scrolling:touch;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .camera-gear {transition:transform .18s cubic-bezier(.2,.85,.25,1)}
+  [aria-expanded=true]>.camera-gear {transform:rotate(50deg) scale(1.08)}
+  .camera-shortcuts button[data-tool] {
+    animation:tool-in .14s cubic-bezier(.18,.8,.3,1) backwards;transform-origin:90% 50%;
+  }
+  .camera-shortcuts [data-tool=product] {animation-delay:18ms}
+  .camera-shortcuts [data-tool=crop] {animation-delay:36ms}
+  .camera-shortcuts [data-tool=settings] {animation-delay:54ms}
+  .osee-answer {animation:answer-in .2s ease-out}
+  .osee-mobile-viewport .osee-review button:enabled:active {scale:.92 .96}
+}
+@keyframes tool-in {
+  from {opacity:0;transform:perspective(550px) rotateY(-14deg) translate3d(9px,-3px,-10px)}
+}
+@keyframes answer-in {
+  from {opacity:.55;transform:perspective(700px) rotateX(-5deg) translateY(8px)}
+}

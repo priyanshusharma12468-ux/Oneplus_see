@@ -3,7 +3,7 @@ import { Modal } from '../components/Modal.jsx';
 import { LiveObjectCard } from '../components/LiveObjectCard.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  WandSparkles,
+  Languages, WandSparkles,
   Box,
   ArrowLeft,
   ArrowLeftRight,
@@ -39,18 +39,20 @@ import { MOTION_EASE } from '../utils/motion.js';
 import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage } from '../utils/qrDecoder.js';
 
-const glassSpring = { type: 'spring', stiffness: 420, damping: 31 };
+const glassSpring = { type: 'spring', stiffness: 620, damping: 39, mass:.72 };
 
 function trackLight(event) {
   const button = event.target.closest('button:enabled');
-  if (!button || !event.isPrimary) return;
+  if (!button || !event.isPrimary || (event.pointerType==='touch' && event.type==='pointermove')) return;
   const bounds = button.getBoundingClientRect();
   button.style.setProperty('--light-x', (event.clientX - bounds.left) + 'px');
   button.style.setProperty('--light-y', (event.clientY - bounds.top) + 'px');
 }
 
 const VisualSimulation = lazy(() => import('../components/VisualSimulation.jsx'));
-const opensEditor = mode => mode === 'inside' || mode === 'simulate';
+const Translation = lazy(() => import('../components/Translation.jsx'));
+const LiveTranslation = lazy(() => import('../components/LiveTranslation.jsx'));
+const opensEditor = mode => mode === 'translate' || mode === 'inside' || mode === 'simulate';
 const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
 
 const OSEE_MODES = [
@@ -71,6 +73,7 @@ const OSEE_MODES = [
     badgeBg: 'linear-gradient(135deg, #9b77f1b0, #dc247fc9)',
   },
   { id: 'simulate', label: 'Simulate', icon: WandSparkles, badgeBg: 'linear-gradient(135deg,#ffb46e,#c84c72)' },
+  { id:'translate', label:'Translate', icon:Languages, badgeBg:'linear-gradient(145deg,#38c8bd,#2364bf)' },
   { id: 'inside', label: 'SeeThrough', icon: Box, badgeBg: 'linear-gradient(135deg,#59d6da,#136797)' },
 ];
 
@@ -85,6 +88,7 @@ export default function ScannerPage() {
   );
   const { notify } = useNotifications();
   const fileInputRef = useRef(null);
+  const retaking=useRef(false);
   const nativeCameraInputRef = useRef(null);
   const abortControllerRef = useRef(null);
   const scanInFlightRef = useRef(false);
@@ -123,6 +127,8 @@ export default function ScannerPage() {
   }
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
   const [mode, setMode] = useState(OSEE_MODES.some(item => item.id === requestedMode) ? requestedMode : 'auto');
+  const [offlineTranslation,setOfflineTranslation] = useState(!navigator.onLine);
+  const [translationTarget,setTranslationTarget] = useState(initialPrefs.defaultTranslateLanguage);
   const [exploring, setExploring] = useState(false);
   const [compareLayout, setCompareLayout] = useState('single');
   const [compareSlots, setCompareSlots] = useState({
@@ -192,6 +198,7 @@ export default function ScannerPage() {
 
   useEffect(() => {
     return () => {
+      abortControllerRef.current?.abort();
       if (compareSlotsRef.current.A.url) URL.revokeObjectURL(compareSlotsRef.current.A.url);
       if (compareSlotsRef.current.B.url) URL.revokeObjectURL(compareSlotsRef.current.B.url);
     };
@@ -248,13 +255,16 @@ export default function ScannerPage() {
       const selectedModeConfig =
         OSEE_MODES.find((m) => m.id === modeRef.current) || OSEE_MODES[0];
 
-      let effectivePrompt = promptRef.current.trim() || selectedModeConfig.defaultPrompt || '';
-      if (initialPrefs.responseDetailLevel === 'detailed' && modeRef.current !== 'compare') {
+      const question=promptRef.current.trim();
+      let effectivePrompt = question || selectedModeConfig.defaultPrompt || '';
+      if (!question && initialPrefs.responseDetailLevel === 'detailed' && modeRef.current !== 'compare') {
         effectivePrompt = effectivePrompt
           ? `${effectivePrompt} Provide thorough practical details and rich attributes.`
           : 'Provide thorough practical insights, specifications, and 5-6 detailed attribute boxes.';
       }
 
+      setToolsOpen(false);
+      setShowPromptBar(false);
       setAnalyzing(true);
       setStageLabel(
         modeRef.current === 'compare' ? 'Comparing both items...' : 'Understanding image...'
@@ -276,6 +286,7 @@ export default function ScannerPage() {
           compareLayout: isCompare ? compareLayoutRef.current : 'single',
           signal: controller.signal,
           onStage: (evt) => {
+            if (controller.signal.aborted) return;
             if (evt?.message) {
               setStageLabel(evt.message);
             } else if (evt?.stage) {
@@ -285,8 +296,10 @@ export default function ScannerPage() {
         });
 
         const [qrInfo, result] = await Promise.all([qrPromise, analysisPromise]);
+        if (controller.signal.aborted) return;
         const enrichedResult = {
           ...result,
+          prompt:question,
           category: qrInfo ? 'code' : result.category,
           detectedQr: qrInfo || null,
         };
@@ -294,17 +307,17 @@ export default function ScannerPage() {
         triggerFeedback('success');
         navigate(`/results/${result.scanId}`, { state: { scan: enrichedResult } });
       } catch (err) {
-        if (err.code !== 'ABORTED') {
+        if (!controller.signal.aborted && err.code !== 'ABORTED') {
           const message = err.message || 'Image analysis failed.';
           setAnalysisError(message);
           notify({ title: 'Analysis failed', message, type: 'error' });
         }
       } finally {
-        scanInFlightRef.current = false;
         if (abortControllerRef.current === controller) {
-          abortControllerRef.current = null;
+          scanInFlightRef.current=false;
+          abortControllerRef.current=null;
+          setAnalyzing(false);
         }
-        setAnalyzing(false);
       }
     },
     [initialPrefs.responseDetailLevel, navigate, notify, stopCamera]
@@ -330,26 +343,26 @@ export default function ScannerPage() {
         setCropperOpen(true);
         return;
       }
-      if (initialPrefs.autoScanUpload) {
+      if (initialPrefs.autoScanUpload || (showPromptBar && prompt.trim())) {
         runAnalysisOnFile(readyFile);
       }
     },
   });
 
   useEffect(() => {
-    if (searchParams.get('upload') === '1') {
+    if (previewUrl || exploring) return;
+    if (retaking.current) {
+      retaking.current=false;
+      startCamera(undefined,null,{immediate:true});
+    } else if (searchParams.get('upload') === '1') {
       fileInputRef.current?.click();
     } else if (
       initialPrefs.autoStartCamera &&
-      !previewUrl && !exploring &&
       navigator?.mediaDevices?.getUserMedia
     ) {
       startCamera();
     }
-    return () => {
-      abortControllerRef.current?.abort();
-      stopCamera();
-    };
+    return stopCamera;
   }, [searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera]);
 
   const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
@@ -410,6 +423,10 @@ export default function ScannerPage() {
             setExploring(true);
             return;
           }
+          if (showPromptBar && prompt.trim()) {
+            await runAnalysisOnFile(optimized);
+            return;
+          }
           if (cropBeforeScanRef.current || !initialPrefs.autoScanUpload) {
             if (cropBeforeScanRef.current) {
               setCropperOpen(true);
@@ -431,6 +448,7 @@ export default function ScannerPage() {
     e?.preventDefault();
     if (analyzing) return;
     const trimmed = prompt.trim();
+    if (!trimmed && file) return runAnalysisOnFile(file);
     if (!trimmed) {
       setShowPromptBar(false);
       return;
@@ -459,28 +477,23 @@ export default function ScannerPage() {
     navigate(`/chat?q=${encodeURIComponent(trimmed)}&auto=1`);
   };
 
-  const handleTopLeftAction = () => {
-    if (analyzing) {
-      abortControllerRef.current?.abort();
-      clearImage();
-      clearCompareSlots();
-      startCamera();
-      return;
+  function retake() {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current=null;
+    scanInFlightRef.current=false;
+    setAnalyzing(false);
+    setToolsOpen(false);
+    setShowPromptBar(false);
+    setPrompt('');
+    setAnalysisError('');
+    retaking.current=Boolean(previewUrl);
+    clearImage();
+    if (isTwoFrameCompare) clearCompareSlots();
+    // The camera effect restarts when the preview disappears.
+    if (!previewUrl && !cameraActive) {
+      startCamera(undefined,null,{immediate:true});
     }
-    if (isTwoFrameCompare && anyCompareSlotsFilled) {
-      clearCompareSlots();
-      setAnalysisError('');
-      startCamera();
-      return;
-    }
-    if (previewUrl) {
-      clearImage();
-      setAnalysisError('');
-      startCamera();
-      return;
-    }
-    navigate('/history');
-  };
+  }
 
   const handleTriggerGalleryUpload = (explicitSlot = null) => {
     if (isTwoFrameCompare) {
@@ -517,11 +530,15 @@ export default function ScannerPage() {
     if (Math.abs(dx) > Math.max(32, Math.abs(dy) * 1.4)) selectMode(modeIndex + (dx < 0 ? 1 : -1));
   }
 
+  const reviewing=Boolean(previewUrl && !isTwoFrameCompare);
+  const frozen=reviewing || analyzing;
+
   if (exploring) {
-    const Editor = mode === 'simulate' ? VisualSimulation : SeeThrough;
+    const Editor = mode === 'translate' ? Translation : mode === 'simulate' ? VisualSimulation : SeeThrough;
     return (
       <Suspense fallback={<div className="osee-desktop-stage">Loading editor…</div>}>
-        <Editor trackLight={trackLight} file={file} photo={previewUrl} onClose={() => {
+        <Editor offline={offlineTranslation} setOffline={setOfflineTranslation}
+          target={translationTarget} setTarget={setTranslationTarget} initialQuestion={prompt} trackLight={trackLight} file={file} photo={previewUrl} onClose={() => {
           clearImage();
           setExploring(false);
         }} />
@@ -598,7 +615,10 @@ export default function ScannerPage() {
         )}
 
         {previewUrl && (
-          <img
+          <motion.img
+            initial={prefersReducedMotion ? false : {scale:1.035, rotateX:3,transformPerspective:900}}
+            animate={{scale:1,rotateX:0}}
+            transition={{duration:.2,ease:MOTION_EASE}}
             src={previewUrl}
             alt="Selected scan target"
             className="osee-camera-feed"
@@ -610,18 +630,21 @@ export default function ScannerPage() {
           <div className="osee-camera-idle" aria-hidden="true" />
         )}
 
-        {/* Camera chrome: flash, AI, aspect, settings, and HDR */}
+        {frozen ? <motion.div className="osee-review" initial={prefersReducedMotion?false:{y:-8,opacity:0}}
+          animate={{y:0,opacity:1}} transition={{duration:.16,ease:MOTION_EASE}}>
+          <button type="button" className="osee-glass-pill osee-retake" onClick={retake}>
+            <RefreshCw size={16}/>Retake
+          </button>
+          <button type="button" className="osee-glass-pill osee-review-ai" aria-label="Ask AI"
+            aria-expanded={showPromptBar} disabled={analyzing}
+            onClick={()=>setShowPromptBar(open=>!open)}>
+            {analyzing ? <Loader2 size={17} className="spin-icon"/> : <Sparkles size={17}/>} AI
+          </button>
+        </motion.div> : <>
         <div className="osee-camera-topbar osee-camera-topbar--look">
-          {(analyzing || previewUrl || (isTwoFrameCompare && anyCompareSlotsFilled)) && (
-            <button
-              type="button"
-              className="osee-cam-chip osee-cam-chip--edge"
-              onClick={handleTopLeftAction}
-            >
-              {analyzing ? 'Cancel' : isTwoFrameCompare ? 'Reset' : 'Retake'}
-            </button>
+          {isTwoFrameCompare && anyCompareSlotsFilled && (
+            <button type="button" className="osee-cam-chip osee-cam-chip--edge" onClick={retake}>Reset</button>
           )}
-
           <div className="osee-cam-cluster">
             <button
               type="button"
@@ -672,7 +695,7 @@ export default function ScannerPage() {
               aria-expanded={toolsOpen}
               aria-label="Camera tools"
             >
-              <Settings size={18} />
+              <Settings size={18} className="camera-gear" />
             </button>
           </div>
 
@@ -680,10 +703,10 @@ export default function ScannerPage() {
             {toolsOpen && (
               <motion.div
                 className="osee-cam-popover osee-cam-popover--right camera-shortcuts"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: -8, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.96 }}
-                transition={prefersReducedMotion ? { duration: 0 } : glassSpring}
+                initial={prefersReducedMotion ? false : { opacity:0,y:-7,scale:.94,rotateX:-15,rotateY:7,transformPerspective:700 }}
+                animate={{opacity:1,y:0,scale:1,rotateX:0,rotateY:0}}
+                exit={prefersReducedMotion ? undefined : {opacity:0,y:-5,scale:.96,rotateX:-9,transition:{duration:.1}}}
+                transition={{duration:prefersReducedMotion?0:.17,ease:MOTION_EASE}}
               >
                 <button
                   type="button"
@@ -760,14 +783,15 @@ export default function ScannerPage() {
           <p>Turn this off in the camera settings menu.</p>
         </Modal>
 
+        </>}
         {/* Mobile-First Ask Bar */}
         <AnimatePresence>
-          {showPromptBar && (
+          {showPromptBar && !analyzing && (
             <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, height: 0, scale: 0.92 }}
-              animate={{ opacity: 1, height: 'auto', scale: 1 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0, scale: 0.92 }}
-              transition={prefersReducedMotion ? { duration: 0 } : glassSpring}
+              initial={prefersReducedMotion ? false : {opacity:0,y:-6,scale:.97,rotateX:-8,transformPerspective:620}}
+              animate={{opacity:1,y:0,scale:1,rotateX:0}}
+              exit={prefersReducedMotion ? undefined : {opacity:0,scale:.97,y:-4}}
+              transition={{duration:prefersReducedMotion?0:.15,ease:MOTION_EASE}}
               style={{ position: 'relative', zIndex: 14, padding: '0 16px', display: 'flow-root' }}
             >
               <form
@@ -805,10 +829,12 @@ export default function ScannerPage() {
                   type="text"
                   enterKeyHint="send"
                   autoFocus
+                  maxLength={1000}
+                  aria-label="Ask about the photo"
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder={
-                    cameraActive || previewUrl
+                    reviewing ? 'Ask a question or tap ↑ to scan' : cameraActive
                       ? 'Ask about what you are scanning...'
                       : 'Ask OSee AI anything...'
                   }
@@ -820,7 +846,7 @@ export default function ScannerPage() {
                     border: 'none',
                     outline: 'none',
                     color: 'var(--text-primary)',
-                    fontSize: 14,
+                    fontSize: 16,
                     paddingInline: 4,
                   }}
                 />
@@ -847,14 +873,14 @@ export default function ScannerPage() {
 
                 <button
                   type="submit"
-                  disabled={analyzing || !prompt.trim()}
-                  aria-label={cameraActive || previewUrl ? 'Scan with question' : 'Send question'}
+                  disabled={analyzing || (!reviewing && !prompt.trim())}
+                  aria-label={reviewing && !prompt.trim() ? 'Analyze photo' : cameraActive || previewUrl ? 'Scan with question' : 'Send question'}
                   style={{
                     width: 32,
                     height: 32,
                     borderRadius: 9999,
-                    background: prompt.trim() ? 'var(--text-primary)' : 'var(--camera-tint)',
-                    color: prompt.trim() ? 'var(--text-inverse)' : 'var(--text-tertiary)',
+                    background: reviewing || prompt.trim() ? 'var(--text-primary)' : 'var(--camera-tint)',
+                    color: reviewing || prompt.trim() ? 'var(--text-inverse)' : 'var(--text-tertiary)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -868,6 +894,11 @@ export default function ScannerPage() {
           )}
         </AnimatePresence>
 
+        {frozen && analyzing && <div className="osee-review-progress">
+          <AnimatedOseeSparkle size={42} label={prompt.trim()?'Answering your question…':stageLabel}/>
+        </div>}
+        {reviewing && analysisError && <div className="osee-review-error" role="alert">{analysisError}</div>}
+        {!frozen && <>
         {/* Center Reticle Viewfinder (supports two-finger pinch, double-tap & wheel zoom) */}
         <div
           className="osee-reticle-stage"
@@ -917,6 +948,14 @@ export default function ScannerPage() {
           <div className="osee-reticle-corner bl" />
           <div className="osee-reticle-corner br" />
 
+          {mode==='translate' && !previewUrl && !analyzing && (
+            <Suspense fallback={null}>
+              <LiveTranslation offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}
+                active={cameraActive && !isPinching && !toolsOpen && !showPromptBar && !productConsent}
+                target={translationTarget} setTarget={setTranslationTarget}
+                openReader={()=>{stopCamera();setExploring(true);}} />
+            </Suspense>
+          )}
           {cameraActive && mode === 'auto' && !previewUrl && !analyzing && (
             <LiveObjectCard videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
               paused={productConsent || isPinching || toolsOpen || showPromptBar || cropperOpen} />
@@ -958,11 +997,7 @@ export default function ScannerPage() {
             </div>
           )}
 
-          {analyzing && (
-            <div style={{ zIndex: 12, pointerEvents: 'none' }}>
-              <AnimatedOseeSparkle size={50} label={stageLabel} />
-            </div>
-          )}
+
 
           {!cameraActive && !previewUrl && !analyzing && (
             <div
@@ -1103,36 +1138,6 @@ export default function ScannerPage() {
               </motion.div>
             )}
           </AnimatePresence>
-
-          {/* When single photo is captured/chosen: Select Part + Scan / Compare Photo */}
-          {previewUrl && !opensEditor(mode) && !isTwoFrameCompare && !analyzing && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button
-                type="button"
-                className="osee-glass-pill osee-glass-pill--dark"
-                onClick={() => setCropperOpen(true)}
-                style={{ fontSize: 13, padding: '0 14px' }}
-              >
-                <Crop size={14} />
-                <span>Select specific part</span>
-              </button>
-              <button
-                type="button"
-                className="osee-glass-pill"
-                onClick={() => runAnalysisOnFile(file)}
-                style={{
-                  fontSize: 13,
-                  padding: '0 15px',
-                  background: 'var(--text-primary)',
-                  color: 'var(--text-inverse)',
-                  fontWeight: 650,
-                }}
-              >
-                {mode === 'compare' ? <ArrowLeftRight size={14} /> : <Sparkles size={14} />}
-                <span>{mode === 'compare' ? 'Compare both items' : 'Scan full photo'}</span>
-              </button>
-            </div>
-          )}
 
           {/* Two-Frame Compare Dual Slot Bar (Capture or Upload A + B) */}
           {isTwoFrameCompare && !analyzing && (
@@ -1314,6 +1319,7 @@ export default function ScannerPage() {
                   ? bothCompareSlotsReady
                     ? 'Compare item A and B'
                     : `Capture item ${activeCompareSlot}`
+                  : mode === 'translate' && (previewUrl || cameraActive) ? 'Capture and translate text'
                   : mode === 'simulate' && (previewUrl || cameraActive)
                     ? 'Capture for visual simulation'
                     : mode === 'inside' && (previewUrl || cameraActive)
@@ -1355,6 +1361,7 @@ export default function ScannerPage() {
         </div>
 
         <div className="osee-home-indicator" aria-hidden="true" />
+        </>}
 
         {/* Interactive Image Region Selector */}
         <AnimatePresence>

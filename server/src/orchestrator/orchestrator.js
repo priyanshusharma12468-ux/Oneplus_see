@@ -311,6 +311,7 @@ export class AIOrchestrator {
 
     return {
       reply: res.data.reply,
+      productQuery: res.data.productQuery,
       suggestedQuestions: res.data.suggestedQuestions,
       logEntry: res.logEntry,
     };
@@ -324,6 +325,7 @@ export class AIOrchestrator {
         scanId,
         category: SCAN_CATEGORIES.includes(comp.category) ? comp.category : 'product',
         title: comp.title || 'Item Comparison',
+        directAnswer: comp.directAnswer,
         summary: comp.summary || 'Side-by-side comparison complete.',
         details: (comp.details || []).filter((item) => item && item.label && item.value),
         agentsUsed,
@@ -451,6 +453,7 @@ export class AIOrchestrator {
       scanId,
       category,
       title,
+      directAnswer: vision.directAnswer,
       summary: summaryParts.filter(Boolean).join(' ').trim() || 'Visual analysis complete.',
       details: details.filter((item) => item && item.label && item.value),
       agentsUsed,

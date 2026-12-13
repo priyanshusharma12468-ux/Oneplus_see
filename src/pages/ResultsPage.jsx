@@ -1,3 +1,4 @@
+import SmartBuy from '../components/SmartBuy.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -524,6 +525,8 @@ export default function ResultsPage() {
   }
 
   const categoryLower = (scan.category || 'general').toLowerCase();
+  const question=(scan.prompt || '').trim();
+  const answer=question && scan.directAnswer?.trim();
   const comparison = scan.comparison || null;
   const isCompare = Boolean(comparison);
   const isFood = !isCompare && categoryLower === 'food';
@@ -557,7 +560,7 @@ export default function ResultsPage() {
   return (
     <div className="osee-desktop-stage">
       <div className="osee-mobile-viewport">
-        <div className="osee-result-scroll">
+        <div className={answer ? "osee-result-scroll has-answer" : "osee-result-scroll"}>
           {/* Top Backdrop Peek + Corner Thumbnail */}
           <div className="osee-result-backdrop">
             {scan.imageUrl && (
@@ -583,9 +586,9 @@ export default function ResultsPage() {
           {/* Sliding Adaptive Pastel Sheet */}
           <motion.div
             className={`osee-result-sheet ${meta.sheetClass}`}
-            initial={prefersReducedMotion ? false : { y: 42, opacity: 0.92 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.28, ease: MOTION_EASE }}
+            initial={prefersReducedMotion ? false : { y: 18, opacity: 0.92, rotateX: -3, transformPerspective: 950 }}
+            animate={{ y: 0, opacity: 1, rotateX:0 }}
+            transition={{ duration: 0.19, ease: MOTION_EASE }}
           >
             {/* Header Row: Off | Category Mode Title | Share */}
             <header className="osee-sheet-header">
@@ -594,17 +597,22 @@ export default function ResultsPage() {
                 className="osee-glass-pill"
                 onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
               >
-                Off
+                Back
               </button>
 
               <div className="osee-sheet-title">
-                {isCompare ? 'Smart Comparison' : meta.sheetTitle}
+                {answer ? 'AI answer' : isCompare ? 'Smart Comparison' : meta.sheetTitle}
               </div>
 
               <button type="button" className="osee-glass-pill" onClick={() => setShareSheetOpen(true)}>
                 Share
               </button>
             </header>
+
+            {answer && <section className="osee-answer" aria-label="Answer to your question">
+              <div><Sparkles size={17} aria-hidden="true"/><span dir="auto">{question}</span></div>
+              <div dir="auto"><MarkdownText content={answer}/></div>
+            </section>}
 
             {/* Sticker Cutout Hero + Tilted Title Banner */}
             <section className="osee-sticker-hero">
@@ -983,7 +991,7 @@ export default function ResultsPage() {
                     </h2>
 
                     <div style={{ color: 'var(--text-primary)' }}>
-                      <MarkdownText content={scan.summary} />
+                      {scan.summary!==answer && <MarkdownText content={scan.summary} />}
                     </div>
 
                     {displayTiles.length > 0 && (
@@ -1007,35 +1015,10 @@ export default function ResultsPage() {
                     )}
                   </section>
 
-                  {/* Quick Buy Online Card */}
+                  {/* Smart Buy and store searches */}
                   {quickBuyInfo && (
                     <section id="osee-quick-buy-card" className="osee-card">
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          marginBottom: 10,
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                          <ShoppingBag size={16} color="#ea580c" />
-                          <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)' }}>
-                            🛍️ Quick Buy online
-                          </h2>
-                        </div>
-                        {quickBuyInfo.estimatedPrice && (
-                          <span className="osee-category-chip osee-price-chip">
-                            {quickBuyInfo.estimatedPrice}
-                          </span>
-                        )}
-                      </div>
-
-                      <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 10, lineHeight: 1.4 }}>
-                        Shop <strong>{quickBuyInfo.productName}</strong> from trusted online stores:
-                      </p>
-
+                      {categoryLower!=='medicine' && <SmartBuy key={currentScanKey} product={quickBuyInfo.searchQuery || quickBuyInfo.productName}/>}
                       <div className="osee-buy-links-list">
                         {quickBuyInfo.links.map((link) => (
                           <a
@@ -1319,8 +1302,8 @@ export default function ResultsPage() {
                   block: 'center',
                 });
               }}
-              aria-label="Quick Buy online"
-              title="Quick Buy"
+              aria-label="Smart Buy"
+              title="Smart Buy"
             >
               <ShoppingBag size={16} />
             </button>

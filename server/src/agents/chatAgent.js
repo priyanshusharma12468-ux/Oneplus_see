@@ -9,6 +9,7 @@ Format your "reply" cleanly and concisely:
 - Avoid bloated intros or repetitive disclaimers.
 Return valid JSON:
 {
+  "productQuery": "Only for a retail product search or buying question, give a concise brand, item and model query, otherwise empty string. Never guess a model. Exclude medicine.",
   "reply": "Well-structured, concise response grounded in the scan and conversation history",
   "suggestedQuestions": ["2-3 logical, short follow-up questions"]
 }`;
@@ -55,6 +56,7 @@ export class ChatAgent extends BaseAgent {
     const parsed = response.parsedJson || {};
     return {
       data: {
+        productQuery: typeof parsed.productQuery==='string' ? parsed.productQuery.trim().slice(0,160) : '',
         reply: parsed.reply || response.text || 'I could not generate a response right now.',
         suggestedQuestions: Array.isArray(parsed.suggestedQuestions)
           ? parsed.suggestedQuestions.slice(0, 3)

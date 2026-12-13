@@ -5,7 +5,7 @@ export const pageVariants = {
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.22, ease: MOTION_EASE },
+    transition: { duration: 0.17, ease: MOTION_EASE },
   },
   exit: {
     opacity: 0,
@@ -19,7 +19,7 @@ export const cardVariants = {
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.24, ease: MOTION_EASE },
+    transition: { duration: 0.18, ease: MOTION_EASE },
   },
 };
 
@@ -30,14 +30,14 @@ export const modalBackdropVariants = {
 };
 
 export const modalPanelVariants = {
-  initial: { opacity: 0, scale: 0.97, y: 8 },
-  animate: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.2, ease: MOTION_EASE } },
+  initial: { opacity: 0, scale: 0.97, y: 6, rotateX:-6, transformPerspective:800 },
+  animate: { opacity: 1, scale: 1, y: 0, rotateX:0, transition: { duration: 0.16, ease: MOTION_EASE } },
   exit: { opacity: 0, scale: 0.98, y: 6, transition: { duration: 0.15 } },
 };
 
 export const sheetPanelVariants = {
   initial: { y: '100%' },
-  animate: { y: 0, transition: { duration: 0.26, ease: MOTION_EASE } },
+  animate: { y: 0, transition: { duration: 0.2, ease: MOTION_EASE } },
   exit: { y: '100%', transition: { duration: 0.2, ease: MOTION_EASE } },
 };
 

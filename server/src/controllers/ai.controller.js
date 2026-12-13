@@ -109,7 +109,7 @@ export const aiController = {
         content: m.content,
       }));
 
-      const { reply, suggestedQuestions } = await orchestrator.runChat({
+      const { reply, suggestedQuestions, productQuery } = await orchestrator.runChat({
         userId,
         conversationId: conversation.id,
         scanContext,
@@ -125,7 +125,7 @@ export const aiController = {
         role: 'assistant',
         content: reply,
         attachment_scan_id: effectiveScanId || null,
-        metadata: { suggestedQuestions },
+        metadata: { suggestedQuestions, productQuery },
         created_at: new Date().toISOString(),
       };
 

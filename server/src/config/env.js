@@ -12,6 +12,8 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
   SUPABASE_STORAGE_BUCKET: z.string().default('osee-scans'),
   GEMINI_API_KEY: z.string().optional().default(''),
+  SIMULATION_OPENAI_API_KEY: z.string().trim().default(''),
+  SIMULATION_OPENAI_MODEL: z.string().trim().min(1).default('gpt-image-2.5-flare'),
   GEMINI_IMAGE_MODEL: z.string().default('gemini-3.1-flash-image'),
   GEMINI_MODEL_FAST: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_MODEL_REASONING: z.string().default('gemini-3.5-flash-lite'),

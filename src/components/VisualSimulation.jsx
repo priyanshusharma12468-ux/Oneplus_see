@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Download, ImagePlus, Lasso, Loader2, Mic, Move, SlidersHorizontal, SquareDashed, Undo2, WandSparkles, X } from 'lucide-react';
 import { apiFetch } from '../services/apiClient.js';
-import { applyEdit, localPreview, requestedColour, bounds, clamp, encode, hasArea, loadCanvas, selectionMask, transformSelection } from '../utils/simulation.js';
+import { editSource, applyEdit, localPreview, requestedColour, bounds, clamp, encode, hasArea, loadCanvas, selectionMask, transformSelection } from '../utils/simulation.js';
 import { validateImageFile } from '../utils/imageOptimizer.js';
 import '../styles/simulation.css';
 
@@ -81,6 +81,14 @@ function PhotoStage({ source, points, setPoints, tool, setTool, locked, select }
 }
 
 export default function VisualSimulation({ photo, onClose, trackLight }) {
+  const [provider,setProvider]=useState('');
+  useEffect(()=>{
+    const controller=new AbortController();
+    apiFetch('/api/simulation/provider',{signal:controller.signal})
+      .then(data=>setProvider(data?.provider || 'gemini'))
+      .catch(()=>{if(!controller.signal.aborted) setProvider('gemini');});
+    return ()=>controller.abort();
+  },[]);
   const [history,setHistory]=useState([]);
   const [points,setPoints]=useState([]);
   const [regions,setRegions]=useState([]);
@@ -204,8 +212,11 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
     setError('');
     try {
       const form=new FormData();
-      form.append('image',await encode(current),'source.jpg');
-      form.append('mask',await selectionMask(current,points),'selection.png');
+      const openAI=provider==='openai';
+      const source=openAI ? editSource(current) : current;
+      form.append('provider',provider);
+      form.append('image',await encode(source,openAI?'image/png':'image/jpeg'),openAI?'source.png':'source.jpg');
+      form.append('mask',await selectionMask(source,points,openAI),'selection.png');
       if(reference) form.append('reference',reference.blob,'reference.jpg');
       form.append('instruction',description);
       if(colour) form.append('colour',colour);
@@ -218,7 +229,7 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
     } catch(err) {
       if (controller.signal.aborted) return;
       if (err.status===429 || err.status>=500 || err.status===0) {
-        const reason=err.status===429 ? 'AI image quota reached.' : 'AI editing is unavailable.';
+        const reason=err.status===429 ? 'AI image quota reached.' : err.code?.startsWith('EDIT_') ? err.message : 'AI editing is unavailable.';
         if (canPreview && !material && !size.trim() && !reference && !/\b(add|replace|remove|put|move|insert)\b/i.test(instruction)) {
           preview();
           setCaption(reason+' Showing an on-device colour preview only.');
@@ -259,7 +270,7 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
     <main className="osee-mobile-viewport simulation" onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight}>
       <header>
         <button aria-label="Back to scanner" onClick={onClose}><ArrowLeft/></button>
-        <div><small>LUMIO</small><h2>Visual Simulation</h2></div>
+        <div><small>LUMIO{provider==='openai'?' · OpenAI edits':''}</small><h2>Visual Simulation</h2></div>
         {history.length>1 && !busy && <button aria-label="Undo last change" onClick={()=>editAgain(true)}><Undo2/></button>}
       </header>
       {current && <PhotoStage source={view==='original'?history[0]:current} points={points}
@@ -316,7 +327,7 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
         {editing ? <>
           {canPreview && (instruction.trim() || material || size.trim()) &&
             <button disabled={!ready||listening} onClick={preview}>{localLabel}</button>}
-          <button className="vs-main" disabled={!ready||!description||listening}
+          <button className="vs-main" disabled={!ready||!description||listening||!provider}
             onClick={simulate}><WandSparkles/>{!ready ? 'Select an area' :
               canPreview && !instruction.trim() && !material && !size.trim() ? localLabel : 'Simulate'}</button>
         </> :
