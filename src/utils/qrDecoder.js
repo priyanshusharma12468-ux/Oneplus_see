@@ -1,4 +1,4 @@
-import jsQR from 'jsqr';
+import {trackWorker} from '../performance/engine.js';
 
 export function extractSafeHttpUrl(rawText) {
   if (!rawText || typeof rawText !== 'string') return null;
@@ -52,42 +52,42 @@ async function loadImageElement(source) {
   }
 }
 
-function tryJsQrOnRegion(img, sx, sy, sw, sh, maxSize, enhanceContrast = false) {
-  const scale = Math.min(1, maxSize / Math.max(sw, sh));
-  const width = Math.max(32, Math.round(sw * scale));
-  const height = Math.max(32, Math.round(sh * scale));
-
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
-  const imageData = ctx.getImageData(0, 0, width, height);
-
-  if (enhanceContrast) {
-    const data = imageData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      const boosted = lum > 125 ? 255 : lum < 95 ? 0 : (lum - 95) * 8.5;
-      data[i] = boosted;
-      data[i + 1] = boosted;
-      data[i + 2] = boosted;
+async function decodePasses(img,passes,signal){
+  if(globalThis.Worker && globalThis.OffscreenCanvas && globalThis.createImageBitmap){
+    let worker,bitmap,timer,cancel;
+    try{
+      bitmap=await createImageBitmap(img);
+      if(signal?.aborted)return null;
+      worker=trackWorker(new Worker(new URL('../performance/qr.worker.js',import.meta.url),{type:'module'}));
+      return await new Promise((resolve,reject)=>{
+        cancel=()=>resolve(null);
+        timer=setTimeout(cancel,5000);
+        signal?.addEventListener('abort',cancel,{once:true});
+        worker.onerror=reject;
+        worker.onmessage=e=>resolve(e.data);
+        worker.postMessage({bitmap,passes},[bitmap]);
+      });
+    }catch{ /* Fall back to the same decoder on the main thread. */ }
+    finally{
+      if(cancel)signal?.removeEventListener('abort',cancel);
+      clearTimeout(timer);worker?.terminate();bitmap?.close();
     }
   }
-
-  const decoded = jsQR(imageData.data, width, height, {
-    inversionAttempts: 'attemptBoth',
-  });
-  return decoded?.data || null;
+  const {tryJsQrOnRegion}=await import('../performance/qrPass.js');
+  for(const args of passes){
+    if(signal?.aborted)return null;
+    const result=tryJsQrOnRegion(img,...args);
+    if(result)return result;
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  return null;
 }
 
 /**
  * Decodes QR codes / barcodes from a File or image URL using native BarcodeDetector
  * when available plus multi-pass jsQR (full frame, center crop, high-contrast).
  */
-export async function decodeQrFromImage(source) {
+export async function decodeQrFromImage(source,signal) {
   if (!source) return null;
 
   try {
@@ -124,19 +124,8 @@ export async function decodeQrFromImage(source) {
       [Math.round(w * 0.15), Math.round(h * 0.1), Math.round(w * 0.7), Math.round(h * 0.7), 900, true],
     ];
 
-    for (const [sx, sy, sw, sh, maxSize, contrast] of passes) {
-      const value = tryJsQrOnRegion(img, sx, sy, sw, sh, maxSize, contrast);
-      if (value) {
-        const rawValue = value.trim();
-        return {
-          rawValue,
-          format: 'qr_code',
-          url: extractSafeHttpUrl(rawValue),
-        };
-      }
-    }
-
-    return null;
+    const rawValue=(await decodePasses(img,passes,signal))?.trim();
+    return rawValue?{rawValue,format:'qr_code',url:extractSafeHttpUrl(rawValue)}:null;
   } catch {
     return null;
   }

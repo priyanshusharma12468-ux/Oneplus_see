@@ -50,7 +50,7 @@ import { useNotifications } from '../hooks/useNotifications.js';
 import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
-import { generateScanPdfFile } from '../utils/exportScanPdf.js';
+
 import { loadLocalScans, upsertLocalScan } from '../utils/localScans.js';
 import { MOTION_EASE } from '../utils/motion.js';
 import { LANGUAGE_OPTIONS } from '../utils/oseeOptions.js';
@@ -362,20 +362,20 @@ export default function ResultsPage() {
 
   // Auto-decode any QR code inside scan.imageUrl if not already attached
   useEffect(() => {
-    if (scan?.detectedQr || !scan?.imageUrl) {
+    if (scan?.qrChecked || scan?.detectedQr || !scan?.imageUrl) {
       return undefined;
     }
 
-    let active = true;
-    decodeQrFromImage(scan.imageUrl).then((qr) => {
-      if (active && qr) {
+    const controller=new AbortController();
+    decodeQrFromImage(scan.imageUrl,controller.signal).then((qr) => {
+      if (!controller.signal.aborted && qr) {
         setDecodedQrState({ scanKey: currentScanKey, qr });
       }
     });
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [scan, currentScanKey]);
+  }, [scan?.imageUrl,scan?.detectedQr,scan?.qrChecked,currentScanKey]);
 
   const handleSave = async () => {
     if (!scan || scan.isSample) return;
@@ -407,6 +407,7 @@ export default function ResultsPage() {
     if (!scan || exportingPdf) return;
     setExportingPdf(true);
     try {
+      const {generateScanPdfFile}=await import('../utils/exportScanPdf.js');
       const { blob, file, fileName } = await generateScanPdfFile(scan, {
         qrInfo: effectiveQr,
         translatedText: translationResult,

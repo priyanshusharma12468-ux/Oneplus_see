@@ -3,6 +3,7 @@ import { translate } from '../controllers/translation.js';
 import { detectRegions, simulate, editorInfo } from '../controllers/simulation.js';
 import { identifyProduct } from '../controllers/productId.js';
 import { seeThrough } from '../controllers/seeThrough.js';
+import { reconstruct, meshJob, meshCapabilities } from '../controllers/reconstruction.js';
 import { Router } from 'express';
 import { scanController } from '../controllers/scan.controller.js';
 import { authMiddleware, optionalScanAuth } from '../middleware/auth.middleware.js';
@@ -20,6 +21,9 @@ router.post('/simulation/regions', publicAiRateLimiter, uploadImageMiddleware, d
 router.post('/simulation', publicAiRateLimiter, simulationUpload, simulate);
 router.post('/product-id', publicAiRateLimiter, uploadImageMiddleware, identifyProduct);
 router.post('/seethrough', publicAiRateLimiter, uploadImageMiddleware, seeThrough);
+router.get('/seethrough/mesh', meshCapabilities);
+router.post('/seethrough/mesh', publicAiRateLimiter, uploadImageMiddleware, reconstruct);
+router.get('/seethrough/mesh/:job', meshJob);
 
 router.post(
   '/scan',

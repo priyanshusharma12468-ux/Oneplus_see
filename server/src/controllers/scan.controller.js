@@ -197,7 +197,8 @@ export const scanController = {
         );
       }
 
-      return sendSuccess(res, { scans });
+      const offset=Number(req.query.offset)||0,limit=Number(req.query.limit)||30;
+      return sendSuccess(res,{scans:scans.slice(offset,offset+limit),total:scans.length,next:offset+limit<scans.length?offset+limit:null});
     } catch (err) {
       return next(err);
     }

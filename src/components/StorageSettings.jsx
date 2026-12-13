@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react';
+import {cacheBytes} from '../performance/cache.js';
+import {useCallback,useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {ChevronRight,Download,Trash2} from 'lucide-react';
 import {cleanScanCache,loadLocalScans} from '../utils/localScans.js';
@@ -7,6 +8,7 @@ import {languages,localTranslate} from '../utils/translation.js';
 
 const mb=value=>(value/1048576).toFixed(1)+' MB';
 export function StorageSettings({prefs,toggle}){
+  const [bytes,setBytes]=useState(null);
   const [space,setSpace]=useState(null);
   const [ready,setReady]=useState(false);
   const [from,setFrom]=useState('en');
@@ -16,15 +18,16 @@ export function StorageSettings({prefs,toggle}){
   const [scans,setScans]=useState(loadLocalScans);
   const [confirm,setConfirm]=useState(false);
   const [pack,setPack]=useState('');
-  async function refresh(){
+  const refresh=useCallback(async()=>{
+    setBytes(await cacheBytes(!prefs.cacheExplanations));
     setReady(await installed().catch(()=>false));
     setSpace(await navigator.storage?.estimate?.().catch(()=>null));
     setScans(loadLocalScans());
-  }
+  },[prefs.cacheExplanations]);
   useEffect(()=>{
     const timer=setTimeout(()=>{cleanScanCache();refresh();},0);
     return ()=>clearTimeout(timer);
-  },[prefs.cacheExplanations,prefs.autoCleanup]);
+  },[refresh,prefs.autoCleanup]);
   useEffect(()=>{
     let active=true;
     if(window.Translator && from!==to) window.Translator.availability({sourceLanguage:from,targetLanguage:to})
@@ -60,6 +63,12 @@ export function StorageSettings({prefs,toggle}){
         <Trash2/><span className="account-copy">{confirm?'Confirm clearing local image previews':'Clear cached images'}</span>
       </button>
       {confirm && <button className="account-row" onClick={()=>setConfirm(false)}>Cancel</button>}
+    </section>
+    <section className="account-glass">
+      <button className="account-row" disabled={!bytes} onClick={async()=>setBytes(await cacheBytes(true))}><Trash2/>
+        <span className="account-copy">Clear AI and model cache<small>{bytes===null?'Storage unavailable':mb(bytes)} · This account</small></span>
+      </button>
+      <p>Signed-in scans reuse matching translations and model estimates for 24 hours. Raw photos are excluded from this cache.</p>
     </section>
     <section><h2>Offline recognition</h2><div className="account-glass">
       {toggle('localRecognition','On-device recognition','Detect common objects in Auto detect. Product names and new AI explanations require internet.')}

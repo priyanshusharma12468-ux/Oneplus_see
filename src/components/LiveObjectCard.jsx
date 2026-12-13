@@ -1,8 +1,8 @@
 import {canDownload,installed} from '../utils/offline.js';
-import {performanceProfile} from '../utils/preferences.js';
+import {trackWorker,quality} from '../performance/engine.js';
 import { apiFetch } from '../services/apiClient.js';
 import { createProductReader, productRegion } from '../utils/productReader.js';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ScanLine } from 'lucide-react';
 import runtime from '../../node_modules/@mediapipe/tasks-vision/vision_bundle.mjs?url';
 import loader from '../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url';
@@ -76,7 +76,8 @@ export function FocusCorners({ bounds }) {
   </div>;
 }
 
-export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
+export const LiveObjectCard=memo(ObjectCard);
+function ObjectCard({ videoRef, zoom, paused, productNames }) {
   const cooldown = useRef({ until: 0 });
   const [object, setObject] = useState(null);
   const [error, setError] = useState(false);
@@ -88,7 +89,7 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
     async function start(){
       if(!canDownload() && !(await installed())) return;
       if(stopped) return;
-      detector = new Worker('/live-detector.js');
+      detector = trackWorker(new Worker('/live-detector.js'));
       const fail = (event) => {
         console.warn('Live detection unavailable', event.message || event.data?.error);
         setError(true);
@@ -101,15 +102,16 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
       };
       detector.postMessage({ runtime, simd: files(loader, binary), scalar: files(scalarLoader, scalarBinary) });
     }
-    start().catch(()=>{if(!stopped)setError(true);});
-    return () => {stopped=true;detector?.terminate();};
+    // Avoid spinning up the detector while the user swipes through Auto.
+    const warmup=setTimeout(()=>start().catch(()=>{if(!stopped)setError(true);}),200);
+    return () => {stopped=true;clearTimeout(warmup);detector?.terminate();};
   }, [retry]);
 
   useEffect(() => {
     if (!worker || paused || error) return;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { alpha: false });
-    const {interval}=performanceProfile();
+
     const track = createTracker();
     const reader = createProductReader(lookupProduct, cooldown.current);
     const thumbnail = document.createElement('canvas');
@@ -136,8 +138,9 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
       const scale = Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight) * zoom;
       const w = video.clientWidth / scale;
       const h = video.clientHeight / scale;
-      canvas.width = Math.round(480 * w / Math.max(w, h));
-      canvas.height = Math.round(480 * h / Math.max(w, h));
+      const width=Math.round(480*w/Math.max(w,h)),height=Math.round(480*h/Math.max(w,h));
+      if(canvas.width!==width)canvas.width=width;
+      if(canvas.height!==height)canvas.height=height;
       try {
         ctx.drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h,
           0, 0, canvas.width, canvas.height);
@@ -166,7 +169,7 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
         const anchor = next ?? { x: 0.5, bottom: 0.72 };
         setObject({ ...product, ...positionCard(anchor, frame, area), bounds: tracked?.bounds, label: 'product-' + product.name });
       } else setObject(visible ? tracked : null);
-      timer = setTimeout(capture, interval);
+      timer = setTimeout(capture, quality().interval);
     }
     worker.addEventListener('message', receive);
     timer = setTimeout(() => {

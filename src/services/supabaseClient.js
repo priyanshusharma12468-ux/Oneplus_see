@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '').trim();
@@ -19,12 +19,22 @@ export const isSupabaseClientConfigured = Boolean(
     !isPlaceholder(supabaseAnonKey)
 );
 
-export const supabase = isSupabaseClientConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
-  : null;
+export let supabase=null;
+let pending;
+export function needsCloudSession(){
+  if(!isSupabaseClientConfigured)return false;
+  try{
+    const ref=new URL(supabaseUrl).hostname.split('.')[0];
+    return Boolean(localStorage.getItem('sb-'+ref+'-auth-token') || /[?#&](access_token|code|error_description)=/.test(location.href));
+  }catch{return true;}
+}
+export function loadClient(){
+  if(!isSupabaseClientConfigured)return Promise.resolve(null);
+  if(!pending)pending=import('@supabase/supabase-js').then(({createClient})=>{
+    supabase=createClient(supabaseUrl,supabaseAnonKey,{auth:{
+      persistSession:true,autoRefreshToken:true,detectSessionInUrl:true
+    }});
+    return supabase;
+  }).catch(error=>{pending=null;throw error;});
+  return pending;
+}

@@ -53,7 +53,41 @@ export async function identityHeaders(){
   return {'X-Luminous-Guest':guestId()};
 }
 
-export async function apiFetch(path, options = {}) {
+import {coalesce,schedule} from '../performance/scheduler.js';
+import {metrics} from '../performance/engine.js';
+import {cached} from '../performance/cache.js';
+
+export function apiFetch(path,options={}){
+  const get=!options.method||options.method==='GET';
+  const ai=!get && /^\/api\/(product-id|camera-translate|simulation|seethrough|smart-buy|chat)(\/|$)/.test(path);
+  const form=options.body instanceof FormData?options.body:null;
+  const live=path==='/api/product-id'||form?.get('task')==='live';
+  const startedAs=currentOwner();
+  const run=async signal=>{
+    if(startedAs!==currentOwner()||signal?.aborted)throw new DOMException('Cancelled','AbortError');
+    metrics.requests++;
+    try{return await request(path,{...options,signal});}
+    catch(err){
+      if(get && !signal?.aborted && [502,504].includes(err.status)){
+        await new Promise(resolve=>setTimeout(resolve,350));
+        if(signal?.aborted||startedAs!==currentOwner())throw new DOMException('Cancelled','AbortError');
+        return request(path,{...options,signal});
+      }
+      throw err;
+    }finally{metrics.requests--;}
+  };
+  if(get && !options.signal && /^\/api\/(scans|saved|health)([/?]|$)/.test(path))return coalesce(path,()=>run());
+  if(!ai)return run(options.signal);
+  return schedule(signal=>{
+    const load=()=>run(signal);
+    if(!live && form && (path==='/api/seethrough'||(path==='/api/seethrough/mesh'&&!form.has('partcrafter'))||form.get('task')==='read')){
+      const params=Array.from(form).filter(([,v])=>typeof v==='string');
+      return cached([path,JSON.stringify(params),form.get('image')||''],load);
+    }
+    return load();
+  },options.signal,live);
+}
+async function request(path,options) {
   const owner=currentOwner();
   const headers = new Headers(options.headers || {});
   if(!['/api/auth/signin','/api/auth/signup','/api/auth/login'].includes(path)){
@@ -82,7 +116,7 @@ export async function apiFetch(path, options = {}) {
   }
 
   const contentType = response.headers.get('content-type') || '';
-  if (response.ok && contentType.startsWith('image/')) return response.blob();
+  if (response.ok && (contentType.startsWith('image/') || contentType.startsWith('model/gltf-binary'))) return response.blob();
   const data = contentType.includes('application/json') ? await response.json() : null;
 
   if(owner!==currentOwner()) throw new Error('Account changed. Please retry.');

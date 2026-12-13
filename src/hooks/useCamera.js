@@ -1,3 +1,6 @@
+import {openCamera,releaseStream,resolution as constraintsFor} from '../performance/camera.js';
+import {subscribeQuality} from '../performance/engine.js';
+import {encodeHDR} from '../performance/capture.js';
 import {performanceProfile} from '../utils/preferences.js';
 import { createZoomWriter } from '../utils/cameraZoom.js';
 import { cameraFrame, toneMap } from '../utils/cameraFrame.js';
@@ -5,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 function stopMediaStream(stream) {
   if (!stream) return;
+  releaseStream(stream);
   for (const track of stream.getTracks()) {
     try {
       track.stop();
@@ -19,6 +23,9 @@ export function useCamera() {
   const streamRef = useRef(null);
   const attemptIdRef = useRef(0);
   const mountedRef = useRef(true);
+  const facing=useRef('environment');
+  const resume=useRef(false);
+  const device=useRef(null);
   const cameraIndexRef = useRef(0);
 
   const [isActive, setIsActive] = useState(false);
@@ -40,6 +47,7 @@ export function useCamera() {
   const hardwareZoomRef = useRef(false);
 
   const stopCamera = useCallback(() => {
+    resume.current=false;
     attemptIdRef.current += 1;
     if (streamRef.current) {
       const track = streamRef.current.getVideoTracks?.()[0];
@@ -66,18 +74,19 @@ export function useCamera() {
     setIsStarting(false);
   }, []);
 
-  const tryOpenStream = async (constraints) => {
-    return navigator.mediaDevices.getUserMedia(constraints);
-  };
+
 
   const startCamera = useCallback(
-    async (requestedFacing = facingMode, preferredDeviceId = null, { immediate = false } = {}) => {
+    async (requestedFacing = facing.current, preferredDeviceId = device.current, { immediate = false } = {}) => {
       if (!navigator?.mediaDevices?.getUserMedia) {
         setPermissionState('unsupported');
         setError('Camera access requires HTTPS or localhost in a supported browser.');
         return false;
       }
 
+      if(!mountedRef.current)return false;
+      if(document.hidden){resume.current=true;return false;}
+      if(streamRef.current?.active && requestedFacing===facing.current && preferredDeviceId===device.current)return true;
       const hadActiveStream = Boolean(streamRef.current);
       stopCamera();
 
@@ -100,8 +109,8 @@ export function useCamera() {
         let stream = null;
         let lastError = null;
 
-        const {width,height}=performanceProfile();
-        const resolution={width:{ideal:width},height:{ideal:height}};
+        const resolution=constraintsFor(performanceProfile());
+        const tryOpenStream=c=>openCamera(c,()=>mountedRef.current && attemptIdRef.current===attemptId && !document.hidden);
         const candidateConstraints = preferredDeviceId
           ? [{ video: { ...resolution, deviceId: { exact: preferredDeviceId } }, audio: false }]
           : [
@@ -121,6 +130,7 @@ export function useCamera() {
             break;
           } catch (err) {
             lastError = err;
+            if(err?.name==='AbortError')throw err;
             if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
               throw err;
             }
@@ -156,6 +166,8 @@ export function useCamera() {
           return false;
         }
 
+        facing.current=requestedFacing;
+        device.current=preferredDeviceId;
         streamRef.current = stream;
         const activeTrack = stream.getVideoTracks?.()[0];
         const capabilities = activeTrack?.getCapabilities?.() || {};
@@ -193,6 +205,7 @@ export function useCamera() {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
+        if(attemptId!==attemptIdRef.current || !mountedRef.current)return false;
         setPermissionState('granted');
         setIsActive(true);
         return true;
@@ -220,8 +233,37 @@ export function useCamera() {
         }
       }
     },
-    [facingMode, stopCamera]
+    [stopCamera]
   );
+
+  useEffect(()=>{
+    const suspend=()=>{
+      if(streamRef.current || isStarting){
+        stopCamera();
+        resume.current=true;
+      }
+    };
+    const visibility=()=>{
+      if(document.hidden)suspend();
+      else if(resume.current){
+        resume.current=false;
+        startCamera(undefined,undefined,{immediate:true});
+      }
+    };
+    const off=subscribeQuality(profile=>{
+      const track=streamRef.current?.getVideoTracks()[0];
+      track?.applyConstraints?.({...track.getConstraints?.(),...constraintsFor(profile)}).catch(()=>{});
+    });
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',suspend);
+    window.addEventListener('pageshow',visibility);
+    return ()=>{
+      off();
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pagehide',suspend);
+      window.removeEventListener('pageshow',visibility);
+    };
+  },[stopCamera,startCamera,isStarting]);
 
   const switchCamera = useCallback(async () => {
     const devices = navigator?.mediaDevices?.enumerateDevices
@@ -241,7 +283,7 @@ export function useCamera() {
     const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextFacing);
     if (isActive) {
-      await startCamera(nextFacing);
+      await startCamera(nextFacing,null);
     }
   }, [facingMode, isActive, startCamera]);
 
@@ -298,13 +340,14 @@ export function useCamera() {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
-    if (hdr) {
+    const processed=hdr ? await encodeHDR(canvas) : null;
+    if (hdr && !processed) {
       const frame = ctx.getImageData(0,0,w,h);
       toneMap(frame.data);
       ctx.putImageData(frame,0,0);
     }
 
-    const blob = await new Promise((resolve) =>
+    const blob = processed || await new Promise((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', 0.92)
     );
     if (!blob) return null;

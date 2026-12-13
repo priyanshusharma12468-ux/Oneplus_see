@@ -38,7 +38,7 @@ import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimiz
 import { upsertLocalScan } from '../utils/localScans.js';
 import { MOTION_EASE } from '../utils/motion.js';
 import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
-import { decodeQrFromImage } from '../utils/qrDecoder.js';
+import {activateMode,quality} from '../performance/engine.js';
 
 const glassSpring = { type: 'spring', stiffness: 620, damping: 39, mass:.72 };
 
@@ -111,6 +111,8 @@ export default function ScannerPage() {
   const [mode, setMode] = useState(OSEE_MODES.some(item => item.id === requestedMode) ? requestedMode : 'auto');
   const [offlineTranslation,setOfflineTranslation] = useState(!navigator.onLine);
   const [modeNotice,setModeNotice]=useState(null);
+  useEffect(()=>activateMode(mode),[mode]);
+  const [advanced,setAdvanced]=useState(false);
   useEffect(()=>{
     if (!modeNotice) return;
     const timer=setTimeout(()=>setModeNotice(null),1000);
@@ -141,7 +143,7 @@ export default function ScannerPage() {
   const [analysisError, setAnalysisError] = useState('');
 
   useEffect(() => {
-    if (!cameraActive || hdrMode !== 'auto') return;
+    if (!cameraActive || analyzing || hdrMode !== 'auto') return;
     const grid = document.createElement('canvas');
     grid.width = 24;
     grid.height = 24;
@@ -157,9 +159,9 @@ export default function ScannerPage() {
       setBright(last);
     }
     measure();
-    const timer = setInterval(measure,initialPrefs.performance==='saver'?1200:600);
+    const timer = setInterval(measure,quality().fps===30?1200:600);
     return () => clearInterval(timer);
-  },[cameraActive,hdrMode,frameRatio,digitalZoomScale,videoRef,initialPrefs.performance]);
+  },[cameraActive,hdrMode,frameRatio,digitalZoomScale,videoRef,analyzing]);
 
   const handleZoomChange = useCallback(
     (nextZoomVal) => {
@@ -265,7 +267,7 @@ export default function ScannerPage() {
         const isCompare = modeRef.current === 'compare';
         const qrPromise =
           !isCompare && !secondTargetFile
-            ? decodeQrFromImage(targetFile).catch(() => null)
+            ? import('../utils/qrDecoder.js').then(m=>m.decodeQrFromImage(targetFile,controller.signal)).catch(() => null)
             : Promise.resolve(null);
         const analysisPromise = scanService.analyzeImage({
           file: targetFile,
@@ -291,6 +293,7 @@ export default function ScannerPage() {
           prompt:question,
           category: qrInfo ? 'code' : result.category,
           detectedQr: qrInfo || null,
+          qrChecked:!isCompare&&!secondTargetFile,
         };
         upsertLocalScan(enrichedResult);
         triggerFeedback('success');
@@ -531,7 +534,7 @@ export default function ScannerPage() {
     const Editor = mode === 'translate' ? Translation : mode === 'simulate' ? VisualSimulation : SeeThrough;
     return (
       <Suspense fallback={<div className="osee-desktop-stage">Loading editor…</div>}>
-        <Editor offline={offlineTranslation} setOffline={setOfflineTranslation}
+        <Editor advanced={advanced} offline={offlineTranslation} setOffline={setOfflineTranslation}
           target={translationTarget} setTarget={setTranslationTarget} initialQuestion={prompt} trackLight={trackLight} file={file} photo={previewUrl} onClose={() => {
           clearImage();
           setExploring(false);
@@ -953,6 +956,10 @@ export default function ScannerPage() {
         >
 
 
+          {mode==='inside' && !previewUrl && !analyzing && <button className="scan360-choice"
+            aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>
+            {advanced?'360° Scan · Capture front first':'360° Scan'}
+          </button>}
           {mode==='translate' && !previewUrl && !analyzing && (
             <Suspense fallback={null}>
               <LiveTranslation notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}

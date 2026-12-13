@@ -3895,3 +3895,9 @@
     scale:1;
   }
 }
+.osee-mobile-viewport .scan360-choice {
+  position:absolute;bottom:26%;left:50%;transform:translateX(-50%);z-index:14;
+  padding:12px 18px;color:white;background:#10172ac9;border:1px solid #ffffff65;
+  border-radius:30px;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:auto;
+}
+.osee-mobile-viewport .scan360-choice[aria-pressed=true] {background:#5140bdda}

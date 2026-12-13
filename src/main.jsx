@@ -6,8 +6,13 @@ import './styles/layout.css';
 import './styles/components.css';
 import App from './App.jsx';
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+const root=createRoot(document.getElementById('root'));
+if(import.meta.env.DEV && new URLSearchParams(location.search).has('perf')){
+  Promise.all([import('react'),import('./performance/Dashboard.jsx'),import('./performance/engine.js')])
+    .then(([{Profiler},{default:Dashboard},{metrics}])=>{
+      root.render(<StrictMode>
+        <Profiler id="Luminous" onRender={(_id,_phase,time)=>{metrics.commit=time;}}><App/></Profiler>
+        <Dashboard/>
+      </StrictMode>);
+    });
+}else root.render(<StrictMode><App/></StrictMode>);

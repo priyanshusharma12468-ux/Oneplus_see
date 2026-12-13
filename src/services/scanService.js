@@ -20,8 +20,17 @@ function parseSseChunk(rawEvent) {
   }
 }
 
+import {schedule} from '../performance/scheduler.js';
+import {metrics} from '../performance/engine.js';
 export const scanService = {
-  async analyzeImage({ file, secondFile = null, prompt = '', mode = 'auto', compareLayout = 'single', onStage, signal }) {
+  analyzeImage(options){
+    return schedule(async signal=>{
+      metrics.requests++;
+      try{return await scanService.sendScan({...options,signal});}
+      finally{metrics.requests--;}
+    },options.signal);
+  },
+  async sendScan({ file, secondFile = null, prompt = '', mode = 'auto', compareLayout = 'single', onStage, signal }) {
     const owner=currentOwner();
     const {interests,explanationStyle}=loadUserPreferences();
     const formData = new FormData();
@@ -127,12 +136,25 @@ export const scanService = {
     return finalResult;
   },
 
-  async listScans({ search = '', category = '' } = {}) {
+  async listScans({ search = '', category = '',offset=0,signal } = {}) {
     const params = new URLSearchParams();
+    params.set('offset',offset);
     if (search) params.set('search', search);
     if (category && category !== 'all') params.set('category', category);
     const query = params.toString() ? `?${params.toString()}` : '';
-    return apiFetch(`/api/scans${query}`);
+    const owner=currentOwner();
+    const result=await apiFetch('/api/scans'+query,{signal});
+    let next=result.next;
+    const scans=[...(result.scans||[])];
+    while(Number.isInteger(next) && next>offset && scans.length<result.total){
+      if(currentOwner()!==owner || signal?.aborted)throw new DOMException('Cancelled','AbortError');
+      offset=next;
+      params.set('offset',offset);
+      const page=await apiFetch('/api/scans?'+params.toString(),{signal});
+      scans.push(...page.scans);
+      next=page.next;
+    }
+    return {...result,scans};
   },
 
   async getScan(scanId) {

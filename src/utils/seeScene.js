@@ -17,14 +17,17 @@ export function createScene(canvas, onSelect) {
   }
   function draw(now = 0) {
     cancelAnimationFrame(animation);
-    if (!state) return;
+    if (!state || document.hidden) return;
+    if(now && last && now-last < 1000/(Number(document.documentElement.dataset.renderFps)||60)-1){
+      animation=requestAnimationFrame(draw);return;
+    }
     const { id, parts, focus, reveal, cut, hidden, play, flow, step, paused } = state;
     if (now && last && !paused) time += clamp((now - last) / 1000, 0, 0.08);
     last = now;
     const delta = state.spread - spread;
     spread = reduce.matches || Math.abs(delta) < 0.002 ? state.spread : spread + delta * 0.18;
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const ratio = Math.min(devicePixelRatio || 1, Number(document.documentElement.dataset.renderDpr)||2);
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
@@ -330,6 +333,8 @@ export function createScene(canvas, onSelect) {
   };
   canvas.onpointercancel=()=>{pointers.clear();gesture=null;};
   canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*0.001),0.55,3);draw();};
+  const resume=()=>draw();
+  document.addEventListener('visibilitychange',resume);
   const observer=new ResizeObserver(()=>draw());
   observer.observe(canvas);
   return {
@@ -337,6 +342,7 @@ export function createScene(canvas, onSelect) {
     reset(){reset();draw();},
     zoom(factor){zoom=clamp(zoom*factor,0.55,3);draw();},
     dispose(){
+      document.removeEventListener('visibilitychange',resume);
       observer.disconnect();cancelAnimationFrame(animation);
       canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onwheel=null;
     },

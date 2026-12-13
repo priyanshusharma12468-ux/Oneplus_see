@@ -24,22 +24,17 @@ export const DEFAULT_USER_PREFS = {
   defaultTranslateLanguage: 'Hindi',
 };
 
-export const profiles={
-  saver:{name:'Battery Saver',width:854,height:480,interval:650,translation:2400,effects:'Reduced',battery:'Low',frequency:'Less frequent'},
-  balanced:{name:'Balanced',width:1280,height:720,interval:220,translation:900,effects:'Standard',battery:'Moderate',frequency:'Adaptive'},
-  high:{name:'High Performance',width:1920,height:1080,interval:130,translation:650,effects:'Enhanced',battery:'Higher',frequency:'More frequent'},
-};
+import {configure,profiles,quality} from '../performance/engine.js';
+export {profiles};
 export function performanceProfile(){
-  return profiles[loadUserPreferences().performance] || profiles.balanced;
+  const name=loadUserPreferences().performance;
+  return name==='auto'?quality():profiles[name]||profiles.balanced;
 }
 
 export function applyPreferenceEffects(prefs) {
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.performance=prefs.performance;
-    const enabled = prefs?.glanceEffectEnabled !== false;
-    const level = prefs?.glanceLevel === 'soft' ? 'soft' : 'ultra';
-    document.documentElement.dataset.glance = enabled ? 'on' : 'off';
-    document.documentElement.dataset.glanceLevel = enabled ? (prefs.performance==='high'?'ultra':prefs.performance==='saver'?'soft':level) : 'off';
+    document.documentElement.dataset.glance = prefs.glanceEffectEnabled ? 'on' : 'off';
+    configure(prefs);
   }
 }
 

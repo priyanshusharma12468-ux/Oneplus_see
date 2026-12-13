@@ -168,14 +168,14 @@ export default function SettingsPage(){
     {section==='performance' && <>
       <section><h2>Performance profile</h2><div className="account-glass">
         {Object.entries(profiles).map(([id,item])=><button key={id} className="account-row" aria-pressed={id===prefs.performance} onClick={()=>change('performance',id)}>
-          <span className="account-copy"><strong>{item.name}</strong><small>{item.frequency} analysis · {item.height}p preferred</small></span>
+          <span className="account-copy"><strong>{item.name}</strong><small>{item.height ? item.frequency+' · '+item.height+'p · '+item.fps+' FPS target' : 'Adapts to device, network and frame time'}</small></span>
           {id===prefs.performance && <Check/>}
         </button>)}
       </div></section>
       <section className="account-glass">
-        {[['Preferred camera resolution',profile.height+'p'],['Analysis frequency',profile.frequency],['Visual effects',profile.effects],['Estimated battery use',profile.battery]].map(([label,value])=>
+        {[['Preferred camera resolution',profile.height?profile.height+'p':'Adaptive'],['Analysis frequency',profile.frequency],['Visual effects',profile.effects],['Estimated battery use',profile.battery]].map(([label,value])=>
           <div key={label} className="account-row"><span className="account-copy">{label}</span><strong>{value}</strong></div>)}
-        <p className="settings-note">Applies when the camera opens. Available resolution varies by device.</p>
+        <p className="settings-note">Targets depend on device support. Auto adjusts gradually as workload changes.</p>
       </section>
     </>}
     {section==='storage' && <StorageSettings prefs={prefs} toggle={toggle}/>}

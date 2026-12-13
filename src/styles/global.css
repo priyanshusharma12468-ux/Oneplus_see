@@ -256,3 +256,13 @@ ol {
 :root[data-performance=saver] .osee-app-frame::before {animation:none}
 :root[data-performance=saver] .osee-mobile-viewport {--camera-filter:blur(5px)}
 :root[data-performance=high] .osee-mobile-viewport {--camera-filter:blur(22px) saturate(165%)}
+
+:root[data-paused] *, :root[data-paused] *::before, :root[data-paused] *::after {animation-play-state:paused!important}
+:root[data-performance=saver] .osee-mobile-viewport :is(button,.osee-focus-frame,.osee-camera-toolbar) {
+  backdrop-filter:none;
+  box-shadow:none;
+}
+:root[data-performance=balanced] .osee-mobile-viewport {--camera-filter:blur(9px) saturate(135%)}
+@media (prefers-reduced-motion:reduce){
+  .osee-mobile-viewport :is(button,.mode-track,.osee-focus-frame,.osee-edge-glow-ring)::before {animation:none!important}
+}

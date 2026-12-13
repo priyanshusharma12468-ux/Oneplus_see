@@ -50,16 +50,16 @@ export function useScans({ autoFetch = true } = {}) {
   const [showSamples, setShowSamples] = useState(false);
 
   const fetchScans = useCallback(
-    async ({ search = '', category = '' } = {}) => {
+    async ({ search = '', category = '',signal } = {}) => {
       const owner=currentOwner();
       setLoading(true);
       setError(null);
       try {
         const [scansRes, savedRes] = await Promise.all([
-          scanService.listScans({ search, category }),
+          scanService.listScans({ search, category,signal }),
           libraryService.listSaved().catch(() => ({ savedItems: [] })),
         ]);
-        if(owner!==currentOwner()) return;
+        if(signal?.aborted || owner!==currentOwner()) return;
         const rawScans = [...(scansRes.scans || []), ...loadLocalScans()];
         const deletedIds = readDeletedIds();
         const seenIds = new Set();
@@ -77,12 +77,13 @@ export function useScans({ autoFetch = true } = {}) {
         setSavedItems(activeSaved);
         setCollections(loadScanCollections());
       } catch (err) {
+        if(signal?.aborted || owner!==currentOwner())return;
         const deletedIds = readDeletedIds();
         const cached = loadLocalScans().filter((item) => !deletedIds.has(item.id || item.scanId));
         setScans(cached.length > 0 ? cached : showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
         setError(cached.length > 0 ? null : err.message || null);
       } finally {
-        setLoading(false);
+        if(!signal?.aborted)setLoading(false);
       }
     },
     [showSamples]
@@ -90,17 +91,15 @@ export function useScans({ autoFetch = true } = {}) {
 
   useEffect(() => {
     if (!autoFetch) return undefined;
-    let active = true;
-
-    async function run() {
-      await Promise.resolve();
-      if (!active) return;
-      await fetchScans();
-    }
-
-    run();
-    return () => {
-      active = false;
+    const controller=new AbortController();
+    const run=()=>{
+      if(!controller.signal.aborted)fetchScans({signal:controller.signal});
+    };
+    Promise.resolve().then(run);
+    window.addEventListener('online',run);
+    return ()=>{
+      window.removeEventListener('online',run);
+      controller.abort();
     };
   }, [autoFetch, fetchScans]);
 

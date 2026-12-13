@@ -6,6 +6,7 @@ import { downloadModel } from '../utils/downloadModel.js';
 import { apiFetch } from '../services/apiClient.js';
 import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 import '../styles/seeThrough.css';
+import Scan360 from './Scan360.jsx';
 
 const groups = {
   Explore: ['X-ray', 'Explode', 'Section', 'Remove', 'Flow', 'Compare'],
@@ -159,7 +160,7 @@ function PartFacts({part,level}) {
   </>;
 }
 
-function Explorer({ subject, photo, onClose }) {
+function Explorer({ subject, photo, onClose, scan360 }) {
   const [reading, setReading] = useState(false);
   const [large,setLarge] = useState(false);
   const reader=useRef(null);
@@ -298,6 +299,7 @@ function Explorer({ subject, photo, onClose }) {
       <span className="st-caption">Conceptual model · Drag to rotate</span>
     </div>}
     <nav aria-label="SeeThrough tools" className="st-tools">
+      <button onClick={scan360}>360° Scan</button>
       <button aria-pressed={!menu && tool === 'Diagram'} onClick={() => switchTool('Diagram')}>Diagram</button>
       {Object.entries(groups).map(([name, items]) =>
         <button key={name} aria-expanded={menu === name} aria-controls="st-options"
@@ -377,10 +379,12 @@ function Explorer({ subject, photo, onClose }) {
   </>;
 }
 
-export default function SeeThrough({ file, photo, onClose, trackLight }) {
+export default function SeeThrough({ file, photo, onClose, trackLight, advanced }) {
+  const [multi,setMulti]=useState(advanced);
   const [subject, setSubject] = useState(null);
   const [message, setMessage] = useState('');
   useEffect(() => {
+    if(multi || subject)return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -392,10 +396,11 @@ export default function SeeThrough({ file, photo, onClose, trackLight }) {
       }
     }, 50);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [file]);
+  }, [file,multi,subject]);
   return <div className="osee-desktop-stage">
     <main className="osee-mobile-viewport see-through" onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight}>
-      {subject ? <Explorer subject={subject} photo={photo} onClose={onClose}/> :
+      {multi ? <Scan360 file={file} onClose={()=>advanced?onClose():setMulti(false)}/> :
+        subject ? <Explorer subject={subject} photo={photo} onClose={onClose} scan360={()=>setMulti(true)}/> :
         <div className="st-scan">
           <div className="st-scan-frame">
             <img alt="Frozen frame" src={photo} />
@@ -407,6 +412,7 @@ export default function SeeThrough({ file, photo, onClose, trackLight }) {
           <small>SEETHROUGH</small>
           <h2>{message ? 'No diagram yet' : 'Examining your photo…'}</h2>
           {message && <p role="status">{message}</p>}
+          <button onClick={()=>setMulti(true)}>360° Scan</button>
           <button onClick={onClose}><ArrowLeft /> {message ? 'Retake photo' : 'Cancel'}</button>
         </div>}
     </main>

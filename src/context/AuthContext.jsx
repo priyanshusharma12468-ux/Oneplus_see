@@ -1,9 +1,9 @@
 import {cleanScanCache} from '../utils/localScans.js';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { setAuthTokenGetter } from '../services/apiClient.js';
 import { authService } from '../services/authService.js';
 import { localLogin, restoreLocal, endLocal } from '../services/localAccount.js';
-import { supabase } from '../services/supabaseClient.js';
+import { supabase, loadClient, needsCloudSession } from '../services/supabaseClient.js';
 import { setOwner } from '../utils/identity.js';
 import { applyPreferenceEffects, loadUserPreferences } from '../utils/preferences.js';
 import { AuthContext } from './authContextValue.js';
@@ -11,24 +11,51 @@ import { AuthContext } from './authContextValue.js';
 export function AuthProvider({children}) {
   const [session,setSession]=useState(null);
   const [ready,setReady]=useState(false);
+  const connect=useRef(null);
   function activate(next){
     setOwner(next?.user.id, next?.localGuestToken);
     setAuthTokenGetter(async()=>next?.access_token || null);
     applyPreferenceEffects(loadUserPreferences());
-    cleanScanCache();
+
     setSession(next);
     setReady(true);
   }
   useEffect(()=>{
-    if(!supabase) {
-      const timer=setTimeout(()=>activate(restoreLocal()),0);
-      return ()=>clearTimeout(timer);
+    let disposed=false,subscription;
+    async function subscribe(){
+      const client=await loadClient();
+      if(!disposed && client && !subscription){
+        subscription=client.auth.onAuthStateChange((_event,next)=>activate(restoreLocal() || next)).data.subscription;
+      }
     }
-    const {data}=supabase.auth.onAuthStateChange((_event,next)=>activate(restoreLocal() || next));
-    return ()=>data.subscription.unsubscribe();
+    connect.current=subscribe;
+    const storage=event=>{
+      if(event.key?.endsWith('-auth-token') && !subscription && needsCloudSession())subscribe().catch(()=>{});
+    };
+    window.addEventListener('storage',storage);
+    const timer=setTimeout(()=>{
+      const local=restoreLocal();
+      if(local || !needsCloudSession())activate(local);
+      else subscribe().catch(()=>{if(!disposed)activate(null);});
+    },0);
+    return ()=>{
+      disposed=true;clearTimeout(timer);
+      window.removeEventListener('storage',storage);
+      subscription?.unsubscribe();
+    };
   },[]);
+  useEffect(()=>{
+    if(!ready)return;
+    if(window.requestIdleCallback){
+      const task=window.requestIdleCallback(()=>cleanScanCache(),{timeout:4000});
+      return ()=>window.cancelIdleCallback(task);
+    }
+    const timer=setTimeout(()=>cleanScanCache(),1200);
+    return ()=>clearTimeout(timer);
+  },[ready,session?.user.id]);
   async function authenticate(mode,values,local){
     if(local) return activate(await localLogin(mode,values));
+    await connect.current();
     const result=mode==='email' ? await authService.signIn(values) : await authService.username(mode,values);
     if(!supabase) activate({...result.session,user:result.user});
   }

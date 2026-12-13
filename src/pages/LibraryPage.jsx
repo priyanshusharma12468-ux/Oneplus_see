@@ -98,6 +98,7 @@ export default function LibraryPage() {
   const [activeBox, setActiveBox] = useState(
     HISTORY_BOXES.some((box) => box.id === initialTab) ? initialTab : 'all'
   );
+  const [shown,setShown]=useState(24);
   const [search, setSearch] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -270,7 +271,7 @@ export default function LibraryPage() {
 
       {!loading && !error && filtered.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filtered.map((scan) => {
+          {filtered.slice(0,shown).map((scan) => {
             const sid = scan.id || scan.scanId;
             const isSaved = savedScanIdSet.has(sid);
             const isLiked = likedScanIdSet.has(sid);
@@ -293,6 +294,7 @@ export default function LibraryPage() {
                   >
                     {scan.imageUrl ? (
                       <img
+                        loading="lazy" decoding="async"
                         src={scan.imageUrl}
                         alt={scan.title}
                         style={{
@@ -438,6 +440,7 @@ export default function LibraryPage() {
         </div>
       )}
 
+      {filtered.length>shown && <button className="account-row account-glass" onClick={()=>setShown(n=>n+24)}>Load more scans</button>}
       <Modal
         open={Boolean(pendingDelete) || confirmClearAll}
         onClose={() => {

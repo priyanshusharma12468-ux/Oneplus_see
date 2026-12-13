@@ -1,6 +1,9 @@
 import { loadUserPreferences } from './preferences.js';
 
 let audioCtx = null;
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && audioCtx?.state==='running')audioCtx.suspend().catch(()=>{});
+});
 let lastTapAt = 0;
 let lastZoomTickAt = 0;
 

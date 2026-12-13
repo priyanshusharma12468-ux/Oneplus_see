@@ -1,4 +1,4 @@
-import {performanceProfile} from '../utils/preferences.js';
+import {quality} from '../performance/engine.js';
 import { placeTranslations } from '../utils/translationLayout.js';
 import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { BookOpen, Languages, Pause, Play, X, Check, Search } from 'lucide-react';
@@ -111,12 +111,13 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
     grid.width=grid.height=48;
     const ctx=grid.getContext('2d',{willReadFrequently:true});
     const canvas=document.createElement('canvas');
-    const profile=performanceProfile();
+
     let timer,last,previous,nextRequest=0;
     async function read() {
       if(signal.aborted) return;
       const video=videoRef.current;
-      let delay=profile.interval>300?250:115;
+      const profile=quality();
+      let delay=profile.fps===30?250:115;
       try {
         if(document.hidden || !video?.videoWidth || !video.clientWidth || video.readyState<2) return;
         const frame=cameraFrame(video.videoWidth,video.videoHeight,ratio,
@@ -126,7 +127,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         previous=pixels;
         const change=difference(pixels,last);
         if(change<6) {
-          delay=Math.max(180,profile.interval);
+          delay=Math.min(450,profile.interval/3);
           return;
         }
         // Let the camera settle before uploading. Only one request runs at a time.
@@ -142,8 +143,9 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         }
         const {sx,sy,sw,sh}=frame;
         const scale=Math.min(1,960/Math.max(sw,sh));
-        canvas.width=Math.round(sw*scale);
-        canvas.height=Math.round(sh*scale);
+        const width=Math.round(sw*scale),height=Math.round(sh*scale);
+        if(canvas.width!==width)canvas.width=width;
+        if(canvas.height!==height)canvas.height=height;
         canvas.getContext('2d').drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
         setStatus('Translating…');
         if(change>14) setCaption(null);
@@ -163,7 +165,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         setCaption(translation);
         setStatus(translation?'':'Point at readable text');
       } catch(err) {
-        if(signal.aborted) return;
+        if(signal.aborted || document.hidden || err.name==='AbortError') return;
         last=null;
         if(err.status===429){
           setCaption(null);

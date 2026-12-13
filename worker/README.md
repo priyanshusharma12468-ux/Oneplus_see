@@ -1,0 +1,25 @@
+# SeeThrough reconstruction
+
+Select **SeeThrough → 360° Scan** before taking the front photo, or start from a single-photo diagram. Use an evenly lit stationary object and move clockwise at a constant distance. Check the angle tiles and retake poor views before choosing **Build 3D model**. The counter tracks filled slots. It cannot confirm camera poses.
+
+The standard path uses the existing server-side vision provider on a 3 × 3 sheet. Nine height slices intersect eight estimated silhouette constraints with overhead bounds. The shell approximates an outer envelope. It cannot recover concavities, absolute measurements or actual hidden components. Part meshes use estimated positions, dimensions, taper and roundness. Evidence labels describe the source of an estimate, not calibrated probabilities. The GLB download saves a complete, assembled model with part metadata. Reopen it in **Open GLB or use Kaggle**. Use geometry-only files from trusted sources under 16 MB.
+
+## Private batch job on Kaggle
+
+1. Download the notebook and front photo under **Open GLB or use Kaggle**. The notebook is also in `public/partcrafter.ipynb`.
+2. Import the notebook at https://www.kaggle.com/code and keep it private. Attach a private dataset containing one `front.jpg`. Enable Internet and a CUDA GPU if your account has quota. Only upload photos you are comfortable sharing with Kaggle.
+3. Run the setup and inference cells. Review the printed upstream commit and dependencies for reproducibility. Model downloads and installation can take time. Stop the GPU session after downloading `Luminous.glb`. Manage the input dataset and saved outputs separately on Kaggle.
+4. Open that file in Luminous. PartCrafter estimates parts from the front photo alone. Its geometry is independent of the multi-view estimate. Part numbers are not verified identities.
+
+## Optional live worker
+
+Use a private CUDA host with the [PartCrafter inference environment](https://github.com/wgsxm/PartCrafter) and review the model and RMBG-1.4 terms. First run the official image example with background removal to populate weights. From that checkout, with its Python environment active, run
+
+```sh
+pip install fastapi uvicorn fast-simplification
+uvicorn partcrafter:app --app-dir /absolute/path/to/Oneplus_see/worker --host 127.0.0.1 --port 8090 --workers 1
+```
+
+Set the same random `PARTCRAFTER_TOKEN` in the worker and Node server environments. Set `PARTCRAFTER_URL` only on the Node server to the private HTTPS worker origin or `http://127.0.0.1:8090` for local use. Never expose the token to Vite. Keep the worker behind an authenticated ingress with a 4 MB request limit and restrict access to the backend. Apply spending limits before enabling GPU requests on a public deployment.
+
+The optional checkbox sends the sheet to the worker, which crops the first tile. Temporary input and output files are removed after inference. Results expire from memory after 15 minutes. One job runs at a time. Closing the viewer stops polling but an accepted job continues. If no worker is configured the checkbox stays hidden. No Kaggle credentials are needed by Luminous.
