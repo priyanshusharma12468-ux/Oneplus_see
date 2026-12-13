@@ -11,16 +11,13 @@ export function GeminiEdgeGlow({ active }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.28 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
           aria-hidden="true"
         >
-          <div className="osee-edge-glow-ring-mask">
+          <div className="osee-edge-glow-halo">
             <div className="osee-edge-glow-ring" />
           </div>
-          <div className="osee-edge-glow-ring-mask osee-edge-glow-ring-mask--soft">
-            <div className="osee-edge-glow-ring osee-edge-glow-ring--reverse" />
-          </div>
-          <div className="osee-edge-glow-bloom" />
+          <div className="osee-edge-glow-ring" />
         </motion.div>
       )}
     </AnimatePresence>
