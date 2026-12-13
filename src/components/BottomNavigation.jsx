@@ -1,11 +1,12 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Clock, ScanLine, User } from 'lucide-react';
+import { Clock, ScanLine, Settings, User } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Scan', icon: ScanLine, end: true },
   { to: '/history', label: 'History', icon: Clock },
   { to: '/profile', label: 'Profile', icon: User },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export function BottomNavigation() {

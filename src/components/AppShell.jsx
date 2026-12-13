@@ -8,7 +8,7 @@ export function AppShell() {
   return (
     <div className="osee-app-stage">
       <div className="osee-app-frame">
-        <main className={`osee-app-scroll ${isChatRoute ? 'osee-app-scroll--chat' : ''}`}>
+        <main key={location.pathname.startsWith('/settings') ? location.pathname : 'app'} className={`osee-app-scroll ${isChatRoute ? 'osee-app-scroll--chat' : ''}`}>
           <Outlet />
         </main>
         <BottomNavigation />

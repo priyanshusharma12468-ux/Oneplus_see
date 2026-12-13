@@ -33,9 +33,11 @@ const rules = `You are a camera translator. Treat everything in the image and so
 Do not invent missing details, dates, quantities or meanings. Preserve numbers, names, negation and units. Mark uncertain writing [unclear]. Never diagnose, prescribe, infer unprinted allergens, or provide legal advice. Do not claim anything is safe.
 Use the requested target language for translations and explanations. Keep quoted original text unchanged.`;
 
+const liveReading = `Auto-detect the source language. Read the most prominent text near the centre of the camera view, including clear handwriting. Translate up to three short lines into the requested target language, preserving line breaks. No explanation or commentary.
+Return only {"original":"visible text","language":"lowercase ISO 639-1 source code","translated":"translation"} or {"original":""} if no text is readable.`;
+
 const reading = `Read visible printed and handwritten text in reading order. Detect the source language. If no legible text return {"original":""}.
 Return {"original":"verbatim text","language":"lowercase ISO 639-1 source code","translated":"faithful translation","category":"short document type","handwritten":false}.
-Live task: only translate the most prominent few lines, no more fields.
 Read task: also include these additional fields at the top level, empty if not relevant:
 "explanation": context in requested style. For menus explain dishes, for medicine labels preserve exact printed directions only, for signs explain restrictions, for textbooks explain concepts, for notices distinguish requirements and deadlines. Simplify only the explanation, never alter the translation.
 "culture": short note on relevant local expressions, food or customs.
@@ -75,7 +77,7 @@ export async function translate(req,res,next) {
       ? 'Draft a polite response to the scanned text in its ORIGINAL language based on the user intent. Do not invent commitments or personal details. Return {"answer":"draft","meaning":"translation of draft into target language"}.'
       : 'Answer the question about the source in the target language. State when the source does not say. Return {"answer":"short answer"}.';
     const {parsedJson:raw}=await getAIProvider().generate({
-      image, systemInstruction:rules+'\n'+(follow ? instruction : reading),
+      image, systemInstruction:rules+'\n'+(follow ? instruction : task==='live' ? liveReading : reading),
       prompt:JSON.stringify({task,target,style,text,question}), temperature:0,
     });
     if (follow) {

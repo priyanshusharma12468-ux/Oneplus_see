@@ -1,7 +1,7 @@
 const PREFS_KEY = 'osee_user_preferences';
 
 export const DEFAULT_USER_PREFS = {
-  displayName: 'OSee User',
+  displayName: 'LUMIO User',
   defaultMode: 'auto',
   autoStartCamera: true,
   liveProductNames: false,
@@ -57,7 +57,7 @@ export function saveUserPreferences(patch) {
 }
 
 export function resetUserPreferences() {
-  const next = { ...DEFAULT_USER_PREFS };
+  const next = { ...DEFAULT_USER_PREFS, displayName: loadUserPreferences().displayName };
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(next));
   } catch {

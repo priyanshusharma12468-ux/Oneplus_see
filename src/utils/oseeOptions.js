@@ -1,22 +1,25 @@
-import { ArrowLeftRight, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, Box, Languages, Sparkles, WandSparkles } from 'lucide-react';
 
 export const LENS_MODE_OPTIONS = [
   {
     id: 'auto',
     label: 'Auto detect',
-    description: 'Automatically identify objects, food, text, translations, QR codes, and products.',
+    backendMode: 'auto',
+    defaultPrompt: '',
     icon: Sparkles,
-    tone: 'blue',
-    badgeBg: 'linear-gradient(135deg, #60a5fa, #2563eb)',
+    badgeBg: 'linear-gradient(135deg, #60a5faaa, #185bd8c9)',
   },
   {
     id: 'compare',
     label: 'Compare',
-    description: 'Compare any two items side-by-side or in two frames with pros, cons & verdict.',
+    backendMode: 'compare',
+    defaultPrompt: '',
     icon: ArrowLeftRight,
-    tone: 'purple',
-    badgeBg: 'linear-gradient(135deg, #a78bfa, #ec4899)',
+    badgeBg: 'linear-gradient(135deg, #9b77f1b0, #dc247fc9)',
   },
+  { id: 'simulate', label: 'Simulate', icon: WandSparkles, badgeBg: 'linear-gradient(135deg,#ffb46e,#c84c72)' },
+  { id:'translate', label:'Translate', icon:Languages, badgeBg:'linear-gradient(145deg,#38c8bd,#2364bf)' },
+  { id: 'inside', label: 'SeeThrough', icon: Box, badgeBg: 'linear-gradient(135deg,#59d6da,#136797)' },
 ];
 
 export const LANGUAGE_OPTIONS = [

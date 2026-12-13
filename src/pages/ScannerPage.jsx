@@ -1,10 +1,9 @@
+import { LENS_MODE_OPTIONS as OSEE_MODES } from '../utils/oseeOptions.js';
 import { brightScene, cameraFrame, toneCurve } from '../utils/cameraFrame.js';
 import { Modal } from '../components/Modal.jsx';
 import { LiveObjectCard } from '../components/LiveObjectCard.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  Languages, WandSparkles,
-  Box,
   ArrowLeft,
   ArrowLeftRight,
   ArrowUp,
@@ -16,6 +15,7 @@ import {
   Image as ImageIcon,
   Loader2,
   RefreshCw,
+  Search,
   Settings,
   Sparkles,
   Sun,
@@ -54,28 +54,6 @@ const Translation = lazy(() => import('../components/Translation.jsx'));
 const LiveTranslation = lazy(() => import('../components/LiveTranslation.jsx'));
 const opensEditor = mode => mode === 'translate' || mode === 'inside' || mode === 'simulate';
 const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
-
-const OSEE_MODES = [
-  {
-    id: 'auto',
-    label: 'Auto detect',
-    backendMode: 'auto',
-    defaultPrompt: '',
-    icon: Sparkles,
-    badgeBg: 'linear-gradient(135deg, #60a5faaa, #185bd8c9)',
-  },
-  {
-    id: 'compare',
-    label: 'Compare',
-    backendMode: 'compare',
-    defaultPrompt: '',
-    icon: ArrowLeftRight,
-    badgeBg: 'linear-gradient(135deg, #9b77f1b0, #dc247fc9)',
-  },
-  { id: 'simulate', label: 'Simulate', icon: WandSparkles, badgeBg: 'linear-gradient(135deg,#ffb46e,#c84c72)' },
-  { id:'translate', label:'Translate', icon:Languages, badgeBg:'linear-gradient(145deg,#38c8bd,#2364bf)' },
-  { id: 'inside', label: 'SeeThrough', icon: Box, badgeBg: 'linear-gradient(135deg,#59d6da,#136797)' },
-];
 
 export default function ScannerPage() {
   const navigate = useNavigate();
@@ -128,6 +106,13 @@ export default function ScannerPage() {
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
   const [mode, setMode] = useState(OSEE_MODES.some(item => item.id === requestedMode) ? requestedMode : 'auto');
   const [offlineTranslation,setOfflineTranslation] = useState(!navigator.onLine);
+  const [modeNotice,setModeNotice]=useState(null);
+  useEffect(()=>{
+    if (!modeNotice) return;
+    const timer=setTimeout(()=>setModeNotice(null),1000);
+    return ()=>clearTimeout(timer);
+  },[modeNotice]);
+  const [translationState,setTranslationState]=useState('choose');
   const [translationTarget,setTranslationTarget] = useState(initialPrefs.defaultTranslateLanguage);
   const [exploring, setExploring] = useState(false);
   const [compareLayout, setCompareLayout] = useState('single');
@@ -409,6 +394,7 @@ export default function ScannerPage() {
     }
 
     if (file) {
+      triggerFeedback('shutter');
       await runAnalysisOnFile(file);
       return;
     }
@@ -510,7 +496,10 @@ export default function ScannerPage() {
 
   function selectMode(index) {
     const next = OSEE_MODES[index];
-    if (analyzing || !next || next.id === mode) return;
+    if (analyzing || !next) return;
+    setModeNotice({label:next.label});
+    if (next.id===mode) return;
+    if(next.id==='translate') setTranslationState('choose');
     setMode(next.id);
     if (opensEditor(next.id)) setShowPromptBar(false);
     setToolsOpen(false);
@@ -530,6 +519,7 @@ export default function ScannerPage() {
     if (Math.abs(dx) > Math.max(32, Math.abs(dy) * 1.4)) selectMode(modeIndex + (dx < 0 ? 1 : -1));
   }
 
+  const notice=modeNotice && <div className="camera-mode-notice" key={modeNotice.label} role="status">{modeNotice.label}</div>;
   const reviewing=Boolean(previewUrl && !isTwoFrameCompare);
   const frozen=reviewing || analyzing;
 
@@ -630,6 +620,7 @@ export default function ScannerPage() {
           <div className="osee-camera-idle" aria-hidden="true" />
         )}
 
+        {!frozen && !(mode==='translate' && translationState==='choose') && notice}
         {frozen ? <motion.div className="osee-review" initial={prefersReducedMotion?false:{y:-8,opacity:0}}
           animate={{y:0,opacity:1}} transition={{duration:.16,ease:MOTION_EASE}}>
           <button type="button" className="osee-glass-pill osee-retake" onClick={retake}>
@@ -749,7 +740,7 @@ export default function ScannerPage() {
                   className="osee-cam-popover-item" data-tool="settings"
                   onClick={() => {
                     setToolsOpen(false);
-                    navigate('/profile');
+                    navigate('/settings');
                   }}
                 >
                   <Settings size={15} />
@@ -897,7 +888,17 @@ export default function ScannerPage() {
         {frozen && analyzing && <div className="osee-review-progress">
           <AnimatedOseeSparkle size={42} label={prompt.trim()?'Answering your question…':stageLabel}/>
         </div>}
-        {reviewing && analysisError && <div className="osee-review-error" role="alert">{analysisError}</div>}
+        {reviewing && !analyzing && !cropperOpen && (
+          <div className="osee-review-actions">
+            {analysisError && <div className="osee-review-error" role="alert">{analysisError}</div>}
+            <button type="button" className="osee-shutter-ring" data-feedback="custom"
+              aria-label={prompt.trim() ? 'Search photo with question' : 'Search photo'}
+              onClick={handleShutterPress}>
+              <span className="osee-shutter-glow" aria-hidden="true"/>
+              <span className="osee-shutter-inner"><Search size={28} strokeWidth={2.3}/></span>
+            </button>
+          </div>
+        )}
         {!frozen && <>
         {/* Center Reticle Viewfinder (supports two-finger pinch, double-tap & wheel zoom) */}
         <div
@@ -950,7 +951,7 @@ export default function ScannerPage() {
 
           {mode==='translate' && !previewUrl && !analyzing && (
             <Suspense fallback={null}>
-              <LiveTranslation offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}
+              <LiveTranslation notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}
                 active={cameraActive && !isPinching && !toolsOpen && !showPromptBar && !productConsent}
                 target={translationTarget} setTarget={setTranslationTarget}
                 openReader={()=>{stopCamera();setExploring(true);}} />

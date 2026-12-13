@@ -14,6 +14,7 @@ const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
 const ChatPage = lazy(() => import('./pages/ChatPage.jsx'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage.jsx'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 
 function PageFallback() {
@@ -69,6 +70,7 @@ export default function App() {
                     <Route path="/history" element={<LibraryPage />} />
                     <Route path="/library" element={<LibraryPage />} />
                     <Route path="/profile" element={<ProfilePage />} />
+                    <Route path="/settings/:section?" element={<SettingsPage />} />
                     <Route path="/chat" element={<ChatPage />} />
                     <Route path="/chat/:conversationId" element={<ChatPage />} />
                   </Route>

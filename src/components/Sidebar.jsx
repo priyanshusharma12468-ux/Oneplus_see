@@ -5,7 +5,7 @@ import {
   Home,
   MessageSquare,
   ScanLine,
-  User,
+  Settings, User,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { OseeLogo } from './OseeLogo.jsx';
@@ -15,7 +15,8 @@ const SIDEBAR_ITEMS = [
   { to: '/home', label: 'Overview', icon: Home },
   { to: '/chat', label: 'AI Chat', icon: MessageSquare },
   { to: '/library', label: 'Library', icon: FolderOpen },
-  { to: '/profile', label: 'Settings', icon: User },
+  { to: '/profile', label: 'Profile', icon: User },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export function Sidebar({ collapsed, onToggleCollapse }) {
