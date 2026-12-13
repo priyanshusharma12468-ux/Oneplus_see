@@ -1,3 +1,4 @@
+import { brightScene, cameraFrame, toneCurve } from '../utils/cameraFrame.js';
 import { Modal } from '../components/Modal.jsx';
 import { LiveObjectCard } from '../components/LiveObjectCard.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -8,7 +9,7 @@ import {
   ArrowLeftRight,
   ArrowUp,
   Camera,
-  ChevronDown,
+  ChevronLeft, ChevronRight, ChevronDown,
   ChevronUp,
   Clock,
   Crop,
@@ -134,13 +135,36 @@ export default function ScannerPage() {
   const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
   const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [hdrOn, setHdrOn] = useState(true);
+  const [hdrMode, setHdrMode] = useState('auto');
+  const [bright, setBright] = useState(false);
+  const hdrOn = hdrMode === 'auto' ? cameraActive && bright : hdrMode === 'on';
   const [frameRatio, setFrameRatio] = useState('4:3');
   const [cropBeforeScan, setCropBeforeScan] = useState(Boolean(initialPrefs.defaultCropBeforeScan));
   const [cropperOpen, setCropperOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [stageLabel, setStageLabel] = useState('Understanding image...');
   const [analysisError, setAnalysisError] = useState('');
+
+  useEffect(() => {
+    if (!cameraActive || hdrMode !== 'auto') return;
+    const grid = document.createElement('canvas');
+    grid.width = 24;
+    grid.height = 24;
+    const ctx = grid.getContext('2d', {willReadFrequently:true});
+    let last = false;
+    function measure() {
+      const video = videoRef.current;
+      if (!ctx || document.hidden || !video?.clientWidth || video.readyState < 2) return;
+      const {sx,sy,sw,sh} = cameraFrame(video.videoWidth,video.videoHeight,frameRatio,
+        video.clientHeight > video.clientWidth,digitalZoomScale);
+      ctx.drawImage(video,sx,sy,sw,sh,0,0,24,24);
+      last = brightScene(ctx.getImageData(0,0,24,24).data,last);
+      setBright(last);
+    }
+    measure();
+    const timer = setInterval(measure,600);
+    return () => clearInterval(timer);
+  },[cameraActive,hdrMode,frameRatio,digitalZoomScale,videoRef]);
 
   const handleZoomChange = useCallback(
     (nextZoomVal) => {
@@ -357,7 +381,7 @@ export default function ScannerPage() {
       }
       if (cameraActive) {
         triggerFeedback('shutter');
-        const captured = await capturePhoto();
+        const captured = await capturePhoto(frameRatio, hdrOn);
         if (captured) {
           await assignCompareSlot(activeCompareSlot, captured);
         }
@@ -377,7 +401,7 @@ export default function ScannerPage() {
     }
     if (cameraActive) {
       triggerFeedback('shutter');
-      const captured = await capturePhoto();
+      const captured = await capturePhoto(frameRatio, hdrOn);
       if (captured) {
         const optimized = await selectFile(captured);
         if (optimized) {
@@ -422,7 +446,7 @@ export default function ScannerPage() {
     }
     if (cameraActive && !isTwoFrameCompare) {
       triggerFeedback('shutter');
-      const captured = await capturePhoto();
+      const captured = await capturePhoto(frameRatio, hdrOn);
       if (captured) {
         const optimized = await selectFile(captured);
         if (optimized) {
@@ -467,11 +491,37 @@ export default function ScannerPage() {
     fileInputRef.current?.click();
   };
 
+  const swipe = useRef(null);
+  const modeIndex = OSEE_MODES.findIndex(item => item.id === mode);
+  const firstVisible = Math.min(modeIndex, OSEE_MODES.length - 2);
+
+  function selectMode(index) {
+    const next = OSEE_MODES[index];
+    if (analyzing || !next || next.id === mode) return;
+    setMode(next.id);
+    if (opensEditor(next.id)) setShowPromptBar(false);
+    setToolsOpen(false);
+    setAnalysisError('');
+    triggerFeedback('zoom');
+  }
+
+  function startSwipe(e) {
+    swipe.current = e.touches.length === 1 ? e.touches[0] : null;
+  }
+  function finishSwipe(e) {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || e.touches.length) return;
+    const dx = e.changedTouches[0].clientX - start.clientX;
+    const dy = e.changedTouches[0].clientY - start.clientY;
+    if (Math.abs(dx) > Math.max(32, Math.abs(dy) * 1.4)) selectMode(modeIndex + (dx < 0 ? 1 : -1));
+  }
+
   if (exploring) {
     const Editor = mode === 'simulate' ? VisualSimulation : SeeThrough;
     return (
       <Suspense fallback={<div className="osee-desktop-stage">Loading editor…</div>}>
-        <Editor file={file} photo={previewUrl} onClose={() => {
+        <Editor trackLight={trackLight} file={file} photo={previewUrl} onClose={() => {
           clearImage();
           setExploring(false);
         }} />
@@ -513,7 +563,17 @@ export default function ScannerPage() {
           aria-label="Take photo with device camera"
         />
 
-        {/* Full-Bleed Camera Feed or Selected Photo */}
+        <svg width="0" height="0" style={{position:'absolute'}} aria-hidden="true">
+          <filter id="lumio-tone" colorInterpolationFilters="sRGB">
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues={toneCurve.join(' ')} />
+              <feFuncG type="table" tableValues={toneCurve.join(' ')} />
+              <feFuncB type="table" tableValues={toneCurve.join(' ')} />
+            </feComponentTransfer>
+          </filter>
+        </svg>
+        <div className="camera-bounds">
+        <div className="camera-frame" data-ratio={frameRatio}>
         <video
           ref={videoRef}
           className="osee-camera-feed"
@@ -526,9 +586,12 @@ export default function ScannerPage() {
             transformOrigin: 'center center',
             willChange: 'transform',
             transition: isPinching || prefersReducedMotion ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
-            filter: hdrOn ? 'contrast(1.06) saturate(1.14) brightness(1.03)' : undefined,
+            filter: hdrOn ? 'url(#lumio-tone)' : undefined,
           }}
         />
+
+        </div>
+        </div>
 
         {cameraActive && !previewUrl && screenLightOn && (
           <div className="osee-screen-flash-fill" aria-hidden="true" />
@@ -592,6 +655,7 @@ export default function ScannerPage() {
             <button
               type="button"
               className="osee-cam-chip"
+              disabled={Boolean(previewUrl) || analyzing}
               onClick={() => setFrameRatio((ratio) => (ratio === '4:3' ? '16:9' : '4:3'))}
               aria-label={`Frame ratio ${frameRatio}`}
             >
@@ -615,7 +679,7 @@ export default function ScannerPage() {
           <AnimatePresence>
             {toolsOpen && (
               <motion.div
-                className="osee-cam-popover osee-cam-popover--right"
+                className="osee-cam-popover osee-cam-popover--right camera-shortcuts"
                 initial={prefersReducedMotion ? false : { opacity: 0, y: -8, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.96 }}
@@ -623,7 +687,7 @@ export default function ScannerPage() {
               >
                 <button
                   type="button"
-                  className="osee-cam-popover-item"
+                  className="osee-cam-popover-item" data-tool="history"
                   onClick={() => {
                     setToolsOpen(false);
                     navigate('/history');
@@ -632,10 +696,18 @@ export default function ScannerPage() {
                   <Clock size={15} />
                   <span>History</span>
                 </button>
+                <button type="button" className="osee-cam-popover-item" data-tool="product" aria-pressed={productNames}
+                  onClick={() => {
+                    setToolsOpen(false);
+                    if (productNames) enableNames(false);
+                    else setProductConsent(true);
+                  }}>
+                  <Sparkles size={15}/><span>Product ID · {productNames ? 'On' : 'Off'}</span>
+                </button>
                 {!isTwoFrameCompare && (
                   <button
                     type="button"
-                    className="osee-cam-popover-item"
+                    className="osee-cam-popover-item" data-tool="crop"
                     onClick={() => {
                       setToolsOpen(false);
                       if (previewUrl) {
@@ -651,14 +723,14 @@ export default function ScannerPage() {
                 )}
                 <button
                   type="button"
-                  className="osee-cam-popover-item"
+                  className="osee-cam-popover-item" data-tool="settings"
                   onClick={() => {
                     setToolsOpen(false);
                     navigate('/profile');
                   }}
                 >
                   <Settings size={15} />
-                  <span>Settings</span>
+                  <span>Settings</span><ChevronRight className="shortcut-arrow" size={15} />
                 </button>
               </motion.div>
             )}
@@ -669,19 +741,15 @@ export default function ScannerPage() {
           <button
             type="button"
             className={`osee-hdr-pill ${hdrOn ? 'is-on' : ''}`}
-            onClick={() => setHdrOn((v) => !v)}
+            disabled={Boolean(previewUrl) || analyzing}
+            title="Cycle automatic HDR, on and off"
+            onClick={() => setHdrMode(v=>v==='auto' ? 'on' : v==='on' ? 'off' : 'auto')}
             aria-pressed={hdrOn}
           >
             <Sun size={14} />
-            <span>{hdrOn ? 'HDR On' : 'HDR Off'}</span>
+            <span>{hdrMode==='auto' ? (hdrOn ? 'HDR Auto · On' : 'HDR Auto') : hdrOn ? 'HDR On' : 'HDR Off'}</span>
           </button>
-          {mode === 'auto' && !previewUrl && !analyzing && (
-            <button type="button" className="osee-hdr-pill product-toggle"
-              aria-pressed={productNames}
-              onClick={() => productNames ? enableNames(false) : setProductConsent(true)}>
-              <Sparkles size={14} /> Product ID {productNames ? 'on' : 'off'}
-            </button>
-          )}
+
         </div>
         <Modal open={productConsent} onClose={() => setProductConsent(false)} title="Show product names?"
           footer={<>
@@ -689,7 +757,7 @@ export default function ScannerPage() {
             <button className="btn btn-primary" onClick={() => enableNames(true)}>Enable Product ID</button>
           </>}>
           <p>While Auto detect is open, LUMIO sends occasional stills of the object or centre of the frame to Gemini to read product labels. They won’t appear in scan history.</p>
-          <p>This stays on until you tap Product ID again.</p>
+          <p>Turn this off in the camera settings menu.</p>
         </Modal>
 
         {/* Mobile-First Ask Bar */}
@@ -814,6 +882,7 @@ export default function ScannerPage() {
             handleZoomChange(zoom + delta);
           }}
           onTouchStart={(e) => {
+            startSwipe(e);
             if (!cameraActive || previewUrl || e.touches.length !== 2) return;
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
@@ -832,11 +901,13 @@ export default function ScannerPage() {
             const ratio = dist / pinchStateRef.current.startDist;
             handleZoomChange(pinchStateRef.current.startZoom * ratio);
           }}
-          onTouchEnd={() => {
+          onTouchEnd={(e) => {
+            finishSwipe(e);
             pinchStateRef.current.active = false;
             setIsPinching(false);
           }}
           onTouchCancel={() => {
+            swipe.current = null;
             pinchStateRef.current.active = false;
             setIsPinching(false);
           }}
@@ -1170,8 +1241,22 @@ export default function ScannerPage() {
             </div>
           )}
 
-          <div className="osee-capture-modes" role="group" aria-label="Scan mode">
-            {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }) => {
+          <div className="osee-capture-modes" role="group" aria-label="Scan mode"
+            onTouchStart={startSwipe} onTouchEnd={finishSwipe} onTouchCancel={()=>{swipe.current=null;}}
+            onKeyDown={e=>{
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              e.preventDefault();
+              const next = modeIndex + (e.key === 'ArrowLeft' ? -1 : 1);
+              selectMode(next);
+              const target = e.currentTarget.querySelectorAll('.osee-capture-mode')[next];
+              if (target) requestAnimationFrame(()=>target.focus({preventScroll:true}));
+            }}>
+            <button className="mode-step" aria-label="Previous mode" disabled={analyzing || modeIndex===0}
+              onClick={()=>selectMode(modeIndex-1)}><ChevronLeft size={16}/></button>
+            <div className="mode-window">
+            <motion.div className="mode-track" initial={false} animate={{ x: (-50 * firstVisible) + '%' }}
+              transition={prefersReducedMotion ? {duration:0} : glassSpring}>
+            {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }, index) => {
               const active = mode === id;
               return (
                 <button
@@ -1181,12 +1266,9 @@ export default function ScannerPage() {
                   title={id === 'simulate' ? 'Visual Simulation' : label}
                   disabled={analyzing}
                   className={`osee-capture-mode ${active ? 'active' : ''}`}
-                  onClick={() => {
-                    setMode(id);
-                    if (opensEditor(id)) setShowPromptBar(false);
-                    setToolsOpen(false);
-                    setAnalysisError('');
-                  }}
+                  aria-hidden={index < firstVisible || index > firstVisible+1}
+                  tabIndex={index < firstVisible || index > firstVisible+1 ? -1 : 0}
+                  onClick={() => selectMode(index)}
                 >
                   {active && modeHighlight}
                   <span className="osee-mode-thumb" style={{ background: badgeBg }} aria-hidden="true">
@@ -1196,6 +1278,10 @@ export default function ScannerPage() {
                 </button>
               );
             })}
+            </motion.div>
+            </div>
+            <button className="mode-step" aria-label="Next mode" disabled={analyzing || modeIndex===OSEE_MODES.length-1}
+              onClick={()=>selectMode(modeIndex+1)}><ChevronRight size={16}/></button>
           </div>
 
           <div className="osee-shutter-row">

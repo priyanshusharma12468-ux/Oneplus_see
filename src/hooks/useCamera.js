@@ -1,3 +1,4 @@
+import { cameraFrame, toneMap } from '../utils/cameraFrame.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 function stopMediaStream(stream) {
@@ -264,7 +265,7 @@ export function useCamera() {
     return { mode: 'screen', active: nextLight };
   }, [torchSupported, torchOn, screenLightOn]);
 
-  const capturePhoto = useCallback(async () => {
+  const capturePhoto = useCallback(async (ratio, hdr) => {
     const video = videoRef.current;
     if (!video || !isActive || video.videoWidth === 0 || video.videoHeight === 0) {
       setError('Camera frame is not ready yet.');
@@ -275,20 +276,22 @@ export function useCamera() {
     const vh = video.videoHeight;
     const activeDigitalZoom = hardwareZoomRef.current ? 1 : Math.max(1, zoomRef.current);
 
-    const cropW = Math.round(vw / activeDigitalZoom);
-    const cropH = Math.round(vh / activeDigitalZoom);
-    const sx = Math.round((vw - cropW) / 2);
-    const sy = Math.round((vh - cropH) / 2);
-
+    const portrait = video.clientHeight > video.clientWidth;
+    const {w,h,sx,sy,sw,sh} = cameraFrame(vw, vh, ratio, portrait, activeDigitalZoom);
     const canvas = document.createElement('canvas');
-    canvas.width = vw;
-    canvas.height = vh;
+    canvas.width = w;
+    canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+    if (hdr) {
+      const frame = ctx.getImageData(0,0,w,h);
+      toneMap(frame.data);
+      ctx.putImageData(frame,0,0);
+    }
 
     const blob = await new Promise((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', 0.92)

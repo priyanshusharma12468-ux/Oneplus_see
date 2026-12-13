@@ -319,7 +319,7 @@ function Explorer({ subject, photo, onClose }) {
   </>;
 }
 
-export default function SeeThrough({ file, photo, onClose }) {
+export default function SeeThrough({ file, photo, onClose, trackLight }) {
   const [subject, setSubject] = useState(null);
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -336,7 +336,7 @@ export default function SeeThrough({ file, photo, onClose }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [file]);
   return <div className="osee-desktop-stage">
-    <main className="osee-mobile-viewport see-through">
+    <main className="osee-mobile-viewport see-through" onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight}>
       {subject ? <Explorer subject={subject} photo={photo} onClose={onClose}/> :
         <div className="st-scan">
           <img alt="Frozen frame" src={photo} />

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Download, ImagePlus, Lasso, Loader2, Mic, Move, SlidersHorizontal, SquareDashed, Undo2, WandSparkles, X } from 'lucide-react';
 import { apiFetch } from '../services/apiClient.js';
-import { applyEdit, bounds, clamp, encode, hasArea, loadCanvas, selectionMask, transformSelection } from '../utils/simulation.js';
+import { applyEdit, localPreview, requestedColour, bounds, clamp, encode, hasArea, loadCanvas, selectionMask, transformSelection } from '../utils/simulation.js';
 import { validateImageFile } from '../utils/imageOptimizer.js';
 import '../styles/simulation.css';
 
@@ -80,7 +80,7 @@ function PhotoStage({ source, points, setPoints, tool, setTool, locked, select }
   </div>;
 }
 
-export default function VisualSimulation({ photo, onClose }) {
+export default function VisualSimulation({ photo, onClose, trackLight }) {
   const [history,setHistory]=useState([]);
   const [points,setPoints]=useState([]);
   const [regions,setRegions]=useState([]);
@@ -93,6 +93,7 @@ export default function VisualSimulation({ photo, onClose }) {
   const [reference,setReference]=useState(null);
   const [options,setOptions]=useState(false);
   const [view,setView]=useState('edit');
+  const [caption,setCaption]=useState('');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [listening,setListening]=useState(false);
@@ -105,6 +106,10 @@ export default function VisualSimulation({ photo, onClose }) {
   },[options]);
   const editing=view==='edit';
   const ready=hasArea(points);
+  const paint=colour || requestedColour(instruction);
+  const canPreview=Boolean(reference || paint);
+  const description=instruction.trim() || (reference ? 'Place this reference in the selection' : colour ? 'Recolour the selection' : '');
+  const localLabel=reference ? 'Place reference' : 'Preview colour';
 
   useEffect(()=>{
     let active=true;
@@ -170,13 +175,29 @@ export default function VisualSimulation({ photo, onClose }) {
     const url=URL.createObjectURL(file);
     try {
       const ref=await loadCanvas(url,900);
-      setReference({name:file.name, blob:await encode(ref)});
+      setReference({name:file.name, canvas:ref, blob:await encode(ref)});
       setError('');
     } catch(err) { setError(err.message); }
     finally { URL.revokeObjectURL(url); }
   }
+  function showResult(edited,label) {
+    setHistory(prev=>[prev[0],...prev.slice(1).slice(-3),edited]);
+    setCaption(label);
+    setView('result');
+    setOptions(false);
+    setRegions([]);
+    setError('');
+    body.current.scrollTop=0;
+  }
+  function preview() {
+    if (!ready || !current || !canPreview) return;
+    const result=localPreview(current,points,paint,reference?.canvas);
+    showResult(result,reference ? 'On-device preview · Reference cropped to selection' :
+      'On-device preview · Colour only ('+paint+')');
+  }
   async function simulate() {
-    if (!ready || !current || !instruction.trim() || busy) return;
+    if (!ready || !current || !description || busy) return;
+    if (!instruction.trim() && !material && !size.trim()) return preview();
     const controller=new AbortController();
     request.current=controller;
     setBusy(true);
@@ -186,20 +207,25 @@ export default function VisualSimulation({ photo, onClose }) {
       form.append('image',await encode(current),'source.jpg');
       form.append('mask',await selectionMask(current,points),'selection.png');
       if(reference) form.append('reference',reference.blob,'reference.jpg');
-      form.append('instruction',instruction.trim());
+      form.append('instruction',description);
       if(colour) form.append('colour',colour);
       if(material) form.append('material',material);
       if(size.trim()) form.append('size',size.trim());
       const blob=await apiFetch('/api/simulation',{method:'POST',body:form,signal:controller.signal});
       const edited=await applyEdit(current,blob,points);
       if(controller.signal.aborted) return;
-      setHistory(prev=>[prev[0],...prev.slice(1).slice(-3),edited]);
-      setView('result');
-      setOptions(false);
-      setRegions([]);
-      body.current.scrollTop=0;
+      showResult(edited,description);
     } catch(err) {
-      if(!controller.signal.aborted) setError(err.message || 'The edit failed. Please try again.');
+      if (controller.signal.aborted) return;
+      if (err.status===429 || err.status>=500 || err.status===0) {
+        const reason=err.status===429 ? 'AI image quota reached.' : 'AI editing is unavailable.';
+        if (canPreview && !material && !size.trim() && !reference && !/\b(add|replace|remove|put|move|insert)\b/i.test(instruction)) {
+          preview();
+          setCaption(reason+' Showing an on-device colour preview only.');
+          return;
+        }
+        setError(reason+' '+(canPreview ? 'Use '+localLabel+' for a local preview.' : 'Choose a colour or attach a reference for a local preview.'));
+      } else setError(err.message || 'The edit failed. Please try again.');
     } finally {
       setBusy(false);
       request.current=null;
@@ -230,7 +256,7 @@ export default function VisualSimulation({ photo, onClose }) {
     setView('edit');
   }
   return <div className="osee-desktop-stage">
-    <main className="osee-mobile-viewport simulation">
+    <main className="osee-mobile-viewport simulation" onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight}>
       <header>
         <button aria-label="Back to scanner" onClick={onClose}><ArrowLeft/></button>
         <div><small>LUMIO</small><h2>Visual Simulation</h2></div>
@@ -282,13 +308,18 @@ export default function VisualSimulation({ photo, onClose }) {
             <button aria-pressed={view==='original'} onClick={()=>setView('original')}>Original</button>
             <button aria-pressed={view==='result'} onClick={()=>setView('result')}>Simulation</button>
           </div>
-          <p>{instruction}</p>
+          <p role="status">{caption}</p>
           <button onClick={()=>editAgain(false)}><WandSparkles/>Edit this result</button>
         </>}
       </div>
       {!busy && <footer>
-        {editing ? <button className="vs-main" disabled={!ready||!instruction.trim()||listening}
-          onClick={simulate}><WandSparkles/>Simulate</button> :
+        {editing ? <>
+          {canPreview && (instruction.trim() || material || size.trim()) &&
+            <button disabled={!ready||listening} onClick={preview}>{localLabel}</button>}
+          <button className="vs-main" disabled={!ready||!description||listening}
+            onClick={simulate}><WandSparkles/>{!ready ? 'Select an area' :
+              canPreview && !instruction.trim() && !material && !size.trim() ? localLabel : 'Simulate'}</button>
+        </> :
           <button className="vs-main" onClick={save}><Download/>Save simulation</button>}
       </footer>}
     </main>

@@ -57,10 +57,10 @@ export function encode(source, format='image/jpeg', quality=0.9) {
   ));
 }
 
-function trace(ctx, points) {
+function trace(ctx, points, source=ctx.canvas) {
   ctx.beginPath();
   points.forEach(([x,y],i)=>{
-    const px=x*ctx.canvas.width/1000, py=y*ctx.canvas.height/1000;
+    const px=x*source.width/1000, py=y*source.height/1000;
     if (!i) ctx.moveTo(px,py);
     else ctx.lineTo(px,py);
   });
@@ -93,4 +93,70 @@ export async function applyEdit(source, blob, points) {
     ctx.restore();
     return result;
   } finally { URL.revokeObjectURL(url); }
+}
+
+const swatches = {
+  red:'#cf3239', orange:'#ef812d', yellow:'#f2cc38', green:'#35905a', teal:'#138984',
+  blue:'#3264d4', navy:'#193564', purple:'#7941bb', violet:'#824acd', pink:'#ef83ac',
+  white:'#ededeb', black:'#222329', grey:'#88898c', gray:'#88898c', brown:'#855435',
+  beige:'#dfceb2', cream:'#f6edd7', gold:'#ce9f31', silver:'#b9bfc8', cyan:'#28c2d1',
+};
+
+export function requestedColour(text) {
+  const words = text.toLowerCase().match(/#[a-f0-9]{6}\b|[a-z]+/g) || [];
+  for (const word of words.reverse()) {
+    if (word.startsWith('#')) return word;
+    if (Object.hasOwn(swatches,word)) return swatches[word];
+  }
+  return '';
+}
+
+// Map the average lightness to the chosen paint, keeping texture and highlights.
+export function tintPixels(data, hex) {
+  const rgb = [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  let sum=0, weight=0;
+  for (let i=0;i<data.length;i+=4) {
+    const light = .2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+    sum += light*data[i+3];
+    weight += data[i+3];
+    data[i] = light;
+  }
+  const average = sum/(weight || 1);
+  for (let i=0;i<data.length;i+=4) {
+    const delta = data[i]-average;
+    for(let channel=0;channel<3;channel++) {
+      const base = rgb[channel];
+      const range = delta<0 ? base/(average+1) : (255-base)/(256-average);
+      data[i+channel] = base + delta*(.38 + .62*Math.min(1.6,range));
+    }
+  }
+}
+
+export function localPreview(source, points, hex, reference) {
+  const result=canvas(source.width,source.height);
+  const ctx=result.getContext('2d');
+  ctx.drawImage(source,0,0);
+  const {left,right,top,bottom}=bounds(points);
+  const x=Math.floor(left*source.width/1000), y=Math.floor(top*source.height/1000);
+  const w=Math.ceil(right*source.width/1000)-x, h=Math.ceil(bottom*source.height/1000)-y;
+  const layer=canvas(w,h);
+  const brush=layer.getContext('2d');
+  brush.save();
+  brush.translate(-x,-y);
+  trace(brush,points,source);
+  brush.clip('evenodd');
+  brush.resetTransform();
+  if (reference) {
+    const scale=Math.max(w/reference.width,h/reference.height);
+    const rw=reference.width*scale, rh=reference.height*scale;
+    brush.drawImage(reference,(w-rw)/2,(h-rh)/2,rw,rh);
+  } else {
+    brush.drawImage(source,-x,-y);
+    const pixels=brush.getImageData(0,0,w,h);
+    tintPixels(pixels.data,hex);
+    brush.putImageData(pixels,0,0);
+  }
+  brush.restore();
+  ctx.drawImage(layer,x,y);
+  return result;
 }

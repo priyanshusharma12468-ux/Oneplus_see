@@ -88,10 +88,10 @@
 .vs-options input[type=color] { padding:0; width:34px; height:34px; border:0; background:transparent; }
 .vs-options input[placeholder] { background:var(--bg-surface); border:1px solid var(--sim-hair); padding:11px; border-radius:16px; width:100%; font-size:16px; }
 .vs-options p { margin:0; }
-.simulation footer { padding:8px 14px 14px; flex:none; }
+.simulation footer { display:flex; align-items:center; gap:8px; padding:8px 14px 14px; flex:none; }
 .simulation button.vs-main {
   min-height:46px;
-  width:100%;
+  flex:1;
   color:white;
   font-size:15px;
   border-radius:23px;

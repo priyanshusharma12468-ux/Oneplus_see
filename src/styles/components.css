@@ -493,8 +493,8 @@
   inset: 0;
   z-index: 60;
   background: rgba(12, 16, 24, 0.56);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -520,8 +520,8 @@
   inset: 0;
   z-index: 60;
   background: rgba(12, 16, 24, 0.56);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -696,8 +696,8 @@
   padding: 0 16px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.44);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   color: #1c1c1e;
@@ -722,8 +722,8 @@
   height: 48px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.28);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   color: #ffffff;
@@ -780,8 +780,8 @@
   padding: 5px 14px 5px 6px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
   color: #ffffff;
@@ -876,8 +876,8 @@
   height: 44px;
   border-radius: 999px;
   background: rgba(16, 18, 26, 0.58);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #ffffff;
   display: inline-flex;
@@ -905,8 +905,8 @@
   padding: 0 16px;
   border-radius: 999px;
   background: rgba(16, 18, 26, 0.58);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #ffffff;
   font-size: 15px;
@@ -934,8 +934,8 @@
   padding: 0 13px;
   border-radius: 999px;
   background: rgba(16, 18, 26, 0.62);
-  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #ffffff;
   font-size: 13.5px;
@@ -961,8 +961,8 @@
   padding: 8px;
   border-radius: 18px;
   background: rgba(22, 24, 32, 0.9);
-  backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   display: flex;
   flex-direction: column;
@@ -1527,8 +1527,8 @@
   overflow: hidden;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.85);
 }
 
@@ -1558,8 +1558,8 @@
   inset: 0;
   z-index: 35;
   background: rgba(16, 18, 22, 0.58);
-  backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -1696,8 +1696,8 @@
   padding: 5px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(24px) saturate(185%);
   -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
   border: 1px solid rgba(17, 24, 39, 0.08);
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
   display: grid;
@@ -2217,8 +2217,8 @@
 :root[data-glance='on'] .scan-card {
   position: relative;
   background: var(--glance-card-bg);
-  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   -webkit-backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
+  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   border-color: var(--glance-card-border);
   box-shadow: var(--glance-card-shadow);
 }
@@ -2257,8 +2257,8 @@
 
 :root[data-glance='on'] .osee-card {
   background: var(--glance-result-card-bg);
-  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   -webkit-backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
+  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   border: 1px solid var(--glance-card-border);
   box-shadow: var(--glance-card-shadow);
 }
@@ -2273,8 +2273,8 @@
 :root[data-glance='on'] .osee-minimal-nav,
 :root[data-glance='on'] .toast-item {
   background: var(--glance-nav-bg);
-  backdrop-filter: blur(calc(var(--glance-blur) + 4px)) saturate(var(--glance-sat));
   -webkit-backdrop-filter: blur(calc(var(--glance-blur) + 4px)) saturate(var(--glance-sat));
+  backdrop-filter: blur(calc(var(--glance-blur) + 4px)) saturate(var(--glance-sat));
   border-color: var(--glance-card-border);
   box-shadow: var(--glance-card-shadow);
 }
@@ -2288,8 +2288,8 @@
 :root[data-glance='on'] .sheet-panel,
 :root[data-glance='on'] .modal-card {
   background: var(--glance-modal-bg);
-  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   -webkit-backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
+  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   border-color: var(--glance-card-border);
 }
 
@@ -2301,8 +2301,8 @@
 
 :root[data-glance='on'] .osee-floating-actions {
   background: var(--glance-nav-bg);
-  backdrop-filter: blur(calc(var(--glance-blur) + 4px)) saturate(var(--glance-sat));
   -webkit-backdrop-filter: blur(calc(var(--glance-blur) + 4px)) saturate(var(--glance-sat));
+  backdrop-filter: blur(calc(var(--glance-blur) + 4px)) saturate(var(--glance-sat));
   box-shadow: var(--glance-card-shadow);
 }
 
@@ -2314,8 +2314,8 @@
 :root[data-glance='on'] .osee-zoom-bar,
 :root[data-glance='on'] .osee-zoom-pip-pill,
 :root[data-glance='on'] .osee-zoom-reset-pill {
-  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   -webkit-backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
+  backdrop-filter: blur(var(--glance-blur)) saturate(var(--glance-sat));
   box-shadow:
     0 10px 26px rgba(0, 0, 0, 0.32),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
@@ -2329,8 +2329,8 @@
 :root[data-glance='on'][data-glance-level='ultra'] .osee-zoom-pip-pill,
 :root[data-glance='on'][data-glance-level='ultra'] .osee-zoom-pip-chevron,
 :root[data-glance='on'][data-glance-level='ultra'] .osee-zoom-reset-pill {
-  backdrop-filter: blur(28px) saturate(210%);
   -webkit-backdrop-filter: blur(28px) saturate(210%);
+  backdrop-filter: blur(28px) saturate(210%);
   border-color: rgba(255, 255, 255, 0.36);
   box-shadow:
     0 12px 30px rgba(0, 0, 0, 0.34),
@@ -2383,8 +2383,8 @@
 :root[data-glance='off'] .osee-zoom-bar,
 :root[data-glance='off'] .osee-zoom-pip-pill,
 :root[data-glance='off'] .osee-zoom-reset-pill {
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @keyframes osee-glance-float {
@@ -2581,8 +2581,8 @@
   padding: 4px 12px;
   border-radius: 9999px;
   background: rgba(18, 20, 26, 0.62);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border: 1px solid rgba(250, 204, 21, 0.48);
   color: #facc15;
   font-size: 12px;
@@ -2597,8 +2597,8 @@
   padding: 5px 7px 5px 5px;
   border-radius: 9999px;
   background: rgba(20, 22, 28, 0.64);
-  backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
 }
@@ -2673,8 +2673,8 @@
   padding: 4px 6px;
   border-radius: 9999px;
   background: rgba(18, 20, 26, 0.56);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
 }
@@ -3164,8 +3164,8 @@
   padding: 3px;
   border-radius: 9999px;
   background: rgba(18, 20, 26, 0.72);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
@@ -3205,8 +3205,8 @@
   height: 76px;
   border-radius: 16px;
   background: rgba(20, 23, 30, 0.76);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1.5px solid rgba(255, 255, 255, 0.2);
   overflow: hidden;
   cursor: pointer;
@@ -3701,8 +3701,8 @@
   border-radius: 18px;
   background: var(--camera-reflection), var(--camera-panel);
   box-shadow: var(--camera-rim);
-  backdrop-filter: var(--camera-filter);
   -webkit-backdrop-filter: var(--camera-filter);
+  backdrop-filter: var(--camera-filter);
   color: var(--text-primary);
   display: grid;
   gap: 4px;
@@ -3722,24 +3722,157 @@
 
 .osee-compare-hint { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
 
-/* Keep the scanner modes reachable on compact phones. */
-.osee-camera-bottom .osee-capture-modes { width: min(410px, calc(100vw - 12px)); max-width: calc(100% + 44px); }
-.osee-camera-bottom .osee-capture-mode {
-  padding-inline: 4px;
-  flex: 1 0 auto;
-  gap: 4px;
-  font-size: clamp(11px, 3.1vw, 13px);
+/* Slide a two-mode window without resizing the camera controls. */
+.osee-camera-bottom .osee-capture-modes {
+  width:min(340px,calc(100% + 36px));
+  touch-action:pan-y;
+  user-select:none;
 }
-.osee-capture-mode .osee-mode-thumb { width: 20px; height: 20px; }
-.osee-capture-mode:not(.active) .osee-mode-thumb { display: none; }
-@media (max-width: 359px) {
+.osee-reticle-stage { touch-action:none; }
+.mode-window { flex:1; min-width:0; overflow:clip; border-radius:24px; }
+.mode-track { display:flex; }
+.osee-capture-modes .mode-step {
+  display:grid;
+  place-items:center;
+  flex:0 0 28px;
+  height:40px;
+  border-radius:24px;
+  color:inherit;
+}
+.mode-step:disabled { opacity:.28; }
+.osee-camera-bottom .osee-capture-mode {
+  padding-inline:2px;
+  flex:0 0 50%;
+  gap:5px;
+  font-size:clamp(12px,3.5vw,14px);
+}
+.osee-capture-mode .osee-mode-thumb { width:22px; height:22px; }
+.mode-window button:focus-visible { outline-offset:-3px; }
+@media (max-width:355px) {
   .osee-capture-mode .osee-mode-thumb { display:none; }
-  .osee-camera-bottom .osee-capture-mode { font-size:10.5px; padding-inline:2px; }
+  .osee-capture-modes .mode-step { flex-basis:24px; }
 }
 
-.osee-hdr-row { gap: 8px; }
-.osee-hdr-row .product-toggle svg { color: currentColor; }
-.product-toggle[aria-pressed=true] { box-shadow: var(--camera-rim), inset 0 0 0 1px #9187ff; }
+/* Translucent controls share the camera's directional rim and touch highlight. */
+:root:not([data-glance=off]) .osee-mobile-viewport:is(.simulation,.see-through) {
+  background:radial-gradient(ellipse at top left,#8e76ff30,transparent 55%),
+    radial-gradient(ellipse at bottom right,#27cde025,transparent 56%),var(--bg-page);
+  --editor-glass:color-mix(in srgb,var(--bg-surface) 46%,transparent);
+}
+:root:not([data-glance=off]) .osee-mobile-viewport :is(.st-panel,.vs-prompt,.st-tools) {
+  background:var(--editor-glass);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  backdrop-filter:blur(18px) saturate(145%);
+}
+:root:not([data-glance=off]) .osee-mobile-viewport:is(.simulation,.see-through)
+  :is(button,select,.st-upload,.vs-file,input[placeholder]) {
+  --pane:var(--editor-glass);
+  background:radial-gradient(60px circle at var(--light-x,25%) var(--light-y,0%),#d6faff27,transparent),
+    var(--camera-reflection),var(--pane);
+  border-color:color-mix(in srgb,var(--text-primary) 12%,transparent);
+  box-shadow:var(--camera-rim);
+  -webkit-backdrop-filter:blur(14px) saturate(155%);
+  backdrop-filter:blur(14px) saturate(155%);
+}
+:root:not([data-glance=off]) .osee-mobile-viewport .st-camera-controls button { --pane:#06182dae; }
+:root:not([data-glance=off]) .osee-mobile-viewport:is(.simulation,.see-through)
+  :is(button[aria-pressed=true],button[aria-expanded=true],button.vs-main) {
+  --pane:linear-gradient(125deg,#5844d8f2,#3a2e9bea);
+  color:white;
+  box-shadow:var(--camera-rim),0 3px 15px #624eff35;
+}
+:root:not([data-glance=off]) .osee-mobile-viewport.see-through button[aria-pressed=true] {
+  --pane:linear-gradient(130deg,#096482f2,#123c6cf2);
+}
+:root:not([data-glance=off]) .osee-mobile-viewport:is(.simulation,.see-through) button:enabled:active {
+  box-shadow:var(--camera-rim),inset 0 0 16px #bdecff70,0 0 12px #65bfff40;
+}
 .live-object-title strong { min-width: 0; overflow-wrap: anywhere; }
 .live-object-card[aria-expanded=true] { max-height: 150px; }
 .live-object-card { overflow-wrap: anywhere; }
+
+.camera-bounds {
+  position:absolute;
+  inset:0;
+  container-type:size;
+  pointer-events:none;
+}
+.camera-frame {
+  position:absolute;
+  top:45%;
+  left:50%;
+  transform:translate(-50%,-45%);
+  overflow:hidden;
+  --aspect:.75;
+  width:min(100cqw,calc(100cqh * var(--aspect)));
+  aspect-ratio:var(--aspect);
+}
+.camera-frame[data-ratio="16:9"] { --aspect:.5625; }
+@container (aspect-ratio > 1) {
+  .camera-frame { --aspect:calc(4 / 3); }
+  .camera-frame[data-ratio="16:9"] { --aspect:calc(16 / 9); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .osee-mobile-viewport :is(.osee-cam-cluster,.osee-capture-modes,.osee-zoom-stack) button:enabled:active,
+  .osee-mobile-viewport button.osee-hdr-pill:enabled:active,
+  .osee-mobile-viewport:is(.simulation,.see-through) button:enabled:active {
+    scale:1.055 .90;
+    transition:scale 100ms ease-out;
+  }
+  .osee-mobile-viewport:is(.simulation,.see-through) button {
+    transition:scale 410ms cubic-bezier(.21,1.85,.36,1);
+  }
+}
+
+/* Detached lenses keep each action legible against the moving scene. */
+.osee-camera-topbar .camera-shortcuts {
+  width:min(208px,calc(100% - 32px));
+  max-height:calc(100dvh - 110px - var(--safe-top));
+  overflow-y:auto;
+  scrollbar-width:none;
+  gap:8px;
+  padding:6px;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.camera-shortcuts [data-tool=history] { --ink:#6962de; }
+.camera-shortcuts [data-tool=product] { --ink:#ad447c; }
+.camera-shortcuts [data-tool=crop] { --ink:#087f80; }
+.camera-shortcuts [data-tool=settings] { --ink:#4063bd; margin-top:9px; }
+.camera-shortcuts button[data-tool] {
+  min-height:50px;
+  flex-shrink:0;
+  border-radius:25px;
+  padding:8px 15px 8px 10px;
+  font-weight:650;
+  gap:11px;
+  color:var(--text-primary);
+  background:var(--camera-reflection),linear-gradient(110deg,color-mix(in srgb,var(--ink) 25%,transparent),transparent 78%),var(--camera-panel);
+  border:1px solid #ffffff40;
+  box-shadow:var(--camera-rim);
+  -webkit-backdrop-filter:var(--camera-filter);
+  backdrop-filter:var(--camera-filter);
+}
+.camera-shortcuts button[data-tool] svg:first-child {
+  width:32px;
+  height:32px;
+  padding:7px;
+  color:white;
+  background:linear-gradient(150deg,#ffffff47,transparent 60%),var(--ink);
+  box-shadow:inset 0 1px 1px #ffffffc4,inset 0 -1px 2px #0f104344,0 2px 9px color-mix(in srgb,var(--ink) 30%,transparent);
+}
+.camera-shortcuts .shortcut-arrow {
+  margin-left:auto;
+  background:none;
+  box-shadow:none;
+  width:16px;
+  height:16px;
+  padding:0;
+  opacity:.75;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .osee-mobile-viewport .camera-shortcuts button[data-tool]:enabled:active { scale:1.025 .92; }
+}
