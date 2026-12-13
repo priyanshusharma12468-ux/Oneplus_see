@@ -1,7 +1,7 @@
 import { LENS_MODE_OPTIONS as OSEE_MODES } from '../utils/oseeOptions.js';
 import { brightScene, cameraFrame, toneCurve } from '../utils/cameraFrame.js';
 import { Modal } from '../components/Modal.jsx';
-import { LiveObjectCard } from '../components/LiveObjectCard.jsx';
+import { LiveObjectCard, FocusCorners } from '../components/LiveObjectCard.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -90,6 +90,8 @@ export default function ScannerPage() {
     switchCamera,
     capturePhoto,
   } = useCamera();
+  const pinchFrame = useRef(null);
+  useEffect(() => () => cancelAnimationFrame(pinchFrame.current), [cameraActive, applyZoom]);
   const pinchStateRef = useRef({ active: false, startDist: 0, startZoom: 1 });
   const pipVideoRef = useRef(null);
   const [isPinching, setIsPinching] = useState(false);
@@ -353,7 +355,7 @@ export default function ScannerPage() {
   const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
   const bothCompareSlotsReady = Boolean(compareSlots.A.file && compareSlots.B.file);
   const anyCompareSlotsFilled = Boolean(compareSlots.A.url || compareSlots.B.url);
-  const showTelephotoPip = cameraActive && !previewUrl && !analyzing && zoom > 2;
+  const showTelephotoPip = mode !== 'translate' && cameraActive && !previewUrl && !analyzing && zoom > 2 && !isPinching;
 
   useEffect(() => {
     const pipEl = pipVideoRef.current;
@@ -931,7 +933,10 @@ export default function ScannerPage() {
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             const dist = Math.hypot(dx, dy);
             const ratio = dist / pinchStateRef.current.startDist;
-            handleZoomChange(pinchStateRef.current.startZoom * ratio);
+            // Coalesce touch events and reserve haptics for intentional preset taps.
+            const next = pinchStateRef.current.startZoom * ratio;
+            cancelAnimationFrame(pinchFrame.current);
+            pinchFrame.current = requestAnimationFrame(() => applyZoom(next));
           }}
           onTouchEnd={(e) => {
             finishSwipe(e);
@@ -944,10 +949,7 @@ export default function ScannerPage() {
             setIsPinching(false);
           }}
         >
-          <div className="osee-reticle-corner tl" />
-          <div className="osee-reticle-corner tr" />
-          <div className="osee-reticle-corner bl" />
-          <div className="osee-reticle-corner br" />
+
 
           {mode==='translate' && !previewUrl && !analyzing && (
             <Suspense fallback={null}>
@@ -957,10 +959,10 @@ export default function ScannerPage() {
                 openReader={()=>{stopCamera();setExploring(true);}} />
             </Suspense>
           )}
-          {cameraActive && mode === 'auto' && !previewUrl && !analyzing && (
+          {cameraActive && mode === 'auto' && !previewUrl && !analyzing ? (
             <LiveObjectCard videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
               paused={productConsent || isPinching || toolsOpen || showPromptBar || cropperOpen} />
-          )}
+          ) : <FocusCorners />}
 
           {cameraActive && mode === 'compare' && compareLayout === 'single' && !previewUrl && !analyzing && (
             <div className="osee-compare-split-guide" aria-hidden="true">
@@ -972,6 +974,7 @@ export default function ScannerPage() {
 
           {cameraActive && !previewUrl && !analyzing && (
             <div className="osee-zoom-stack" aria-label="Camera zoom">
+              {isPinching && <span className="pinch-value">{zoom.toFixed(1)}×</span>}
               {[1, 2]
                 .filter((preset) => preset >= minZoom - 0.05 && preset <= maxZoom + 0.05)
                 .map((preset) => {

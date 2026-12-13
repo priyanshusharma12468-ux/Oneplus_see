@@ -56,7 +56,8 @@ export function pickObject(detections, width, height) {
     const rank = result.score + 0.25 * Math.sqrt(area) - 0.8 * Math.hypot(x - 0.5, y - 0.5);
     if (best && best.rank >= rank) continue;
     best = {
-      label, rank, x, y, box, bottom: (box.originY + box.height) / height,
+      label, rank, x, y, box, leftEdge: box.originX / width, topEdge: box.originY / height,
+      rightEdge: (box.originX + box.width) / width, bottom: (box.originY + box.height) / height,
       name: label === 'tv' ? 'TV' : label[0].toUpperCase() + label.slice(1),
       category: categories.get(label), description: descriptions[label],
       confidence: Math.round(result.score * 100),
@@ -66,13 +67,25 @@ export function pickObject(detections, width, height) {
 }
 
 // Reserve the right edge for zoom and allow space for the expanded card.
-export function positionCard(object, video, stage) {
-  const width = Math.min(220, stage.clientWidth - 56);
-  const x = object.x * video.clientWidth - stage.offsetLeft;
-  const y = object.bottom * video.clientHeight - stage.offsetTop + 8;
+export function positionCard(object, frame, stage) {
+  // The visible video has already been cropped for zoom in the detector canvas.
+  const dx = frame.left - stage.left;
+  const dy = frame.top - stage.top;
+  const width = Math.min(220, stage.width - 56);
+  const x = dx + object.x * frame.width;
+  const bottom = dy + object.bottom * frame.height;
+  const bounds = object.box && {
+    left: dx + Math.max(4, object.leftEdge * frame.width - 8),
+    top: dy + Math.max(4, object.topEdge * frame.height - 8),
+    right: stage.width - dx - Math.min(frame.width - 4, object.rightEdge * frame.width + 8),
+    bottom: stage.height - dy - Math.min(frame.height - 4, object.bottom * frame.height + 8),
+  };
+  const below = bottom + 16;
+  const y = below + 112 > stage.height && bounds?.top >= 120 ? bounds.top - 120 : below;
   return {
-    left: Math.max(0, Math.min(stage.clientWidth - width - 52, x - width / 2)),
-    top: Math.max(0, Math.min(stage.clientHeight - 112, y)),
+    bounds,
+    left: Math.max(0, Math.min(stage.width - width - 52, x - width / 2)),
+    top: Math.max(0, Math.min(stage.height - 112, y)),
   };
 }
 

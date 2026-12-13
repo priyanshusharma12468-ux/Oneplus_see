@@ -747,10 +747,14 @@
   justify-content: center;
 }
 
+.osee-focus-frame { position:absolute; inset:0; pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .osee-focus-frame { transition: inset 230ms ease-out; }
+}
 .osee-reticle-corner {
   position: absolute;
-  width: 34px;
-  height: 34px;
+  width: min(34px, 34%);
+  height: min(34px, 34%);
   border-color: rgba(255, 255, 255, 0.92);
   border-style: solid;
   pointer-events: none;
@@ -3956,4 +3960,11 @@
   0% {opacity:0;scale:.94}
   12%,84% {opacity:1;scale:1}
   100% {opacity:0;scale:.98}
+}
+
+.pinch-value {
+  position:absolute;right:calc(100% + 8px);top:50%;translate:0 -50%;
+  padding:7px 12px;border-radius:24px;background:#101423cc;color:white;
+  border:1px solid #ffffff40;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;
+  pointer-events:none;
 }

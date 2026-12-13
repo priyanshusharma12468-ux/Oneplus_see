@@ -1,3 +1,4 @@
+import { createZoomWriter } from '../utils/cameraZoom.js';
 import { cameraFrame, toneMap } from '../utils/cameraFrame.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -32,6 +33,8 @@ export function useCamera() {
   const [torchOn, setTorchOn] = useState(false);
   const [screenLightOn, setScreenLightOn] = useState(false);
 
+  const zoomWriter = useRef(null);
+  const [baseZoom, setBaseZoom] = useState(1);
   const zoomRef = useRef(1);
   const hardwareZoomRef = useRef(false);
 
@@ -48,6 +51,9 @@ export function useCamera() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    zoomWriter.current?.stop();
+    zoomWriter.current = null;
+    setBaseZoom(1);
     zoomRef.current = 1;
     hardwareZoomRef.current = false;
     setZoom(1);
@@ -151,13 +157,26 @@ export function useCamera() {
         streamRef.current = stream;
         const activeTrack = stream.getVideoTracks?.()[0];
         const capabilities = activeTrack?.getCapabilities?.() || {};
-        const hasHwZoom = Boolean(capabilities.zoom && Number(capabilities.zoom.max) > 1);
+        const hasHwZoom = Boolean(activeTrack?.applyConstraints && capabilities.zoom && Number(capabilities.zoom.max) > 1);
         const computedMinZoom = hasHwZoom
           ? Math.max(0.5, Number(capabilities.zoom.min) || 1)
           : 1;
         const computedMaxZoom = hasHwZoom
           ? Math.min(Number(capabilities.zoom.max) || 5, 8)
           : 5;
+        zoomWriter.current?.stop();
+        setBaseZoom(1);
+        zoomWriter.current = hasHwZoom ? createZoomWriter(activeTrack, base => {
+          if (streamRef.current !== stream) return;
+          zoomWriter.current = null;
+          hardwareZoomRef.current = false;
+          setHardwareZoomSupported(false);
+          setBaseZoom(base);
+          setMinZoom(base);
+          setMaxZoom(base * 5);
+          zoomRef.current = Math.max(base, Math.min(base * 5, zoomRef.current));
+          setZoom(zoomRef.current);
+        }) : null;
         hardwareZoomRef.current = hasHwZoom;
         setHardwareZoomSupported(hasHwZoom);
         setMinZoom(Number(computedMinZoom.toFixed(1)));
@@ -225,24 +244,14 @@ export function useCamera() {
   }, [facingMode, isActive, startCamera]);
 
   const applyZoom = useCallback(
-    async (requestedZoom) => {
+    (requestedZoom) => {
       const clamped = Math.max(minZoom, Math.min(maxZoom, Number(requestedZoom) || 1));
       const rounded = Number(clamped.toFixed(2));
+      if (rounded === zoomRef.current) return rounded;
       zoomRef.current = rounded;
       setZoom(rounded);
 
-      const track = streamRef.current?.getVideoTracks?.()[0];
-      if (track && hardwareZoomRef.current && typeof track.applyConstraints === 'function') {
-        try {
-          await track.applyConstraints({ advanced: [{ zoom: rounded }] });
-        } catch {
-          // If hardware constraint fails on this device, digital preview + crop fallback handles zoom
-          hardwareZoomRef.current = false;
-          setHardwareZoomSupported(false);
-          setMinZoom(1);
-          setMaxZoom(5);
-        }
-      }
+      zoomWriter.current?.request(rounded);
       return rounded;
     },
     [minZoom, maxZoom]
@@ -274,7 +283,7 @@ export function useCamera() {
 
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-    const activeDigitalZoom = hardwareZoomRef.current ? 1 : Math.max(1, zoomRef.current);
+    const activeDigitalZoom = hardwareZoomRef.current ? 1 : Math.max(1, zoomRef.current / baseZoom);
 
     const portrait = video.clientHeight > video.clientWidth;
     const {w,h,sx,sy,sw,sh} = cameraFrame(vw, vh, ratio, portrait, activeDigitalZoom);
@@ -305,7 +314,7 @@ export function useCamera() {
 
     stopCamera();
     return file;
-  }, [isActive, stopCamera]);
+  }, [isActive, stopCamera, baseZoom]);
 
   // Reset mountedRef on mount (essential for React StrictMode double-mount!) and stop stream on unmount
   useEffect(() => {
@@ -316,7 +325,7 @@ export function useCamera() {
     };
   }, [stopCamera]);
 
-  const digitalZoomScale = hardwareZoomSupported ? 1 : zoom;
+  const digitalZoomScale = hardwareZoomSupported ? 1 : zoom / baseZoom;
 
   return {
     videoRef,

@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Languages, Pause, Play, X } from 'lucide-react';
+import { BookOpen, Languages, Pause, Play, X, Check, Search } from 'lucide-react';
 import { cameraFrame } from '../utils/cameraFrame.js';
 import { encode } from '../utils/simulation.js';
 import { codeFor,languages,translate } from '../utils/translation.js';
 import '../styles/translation.css';
+
+const nativeNames = Object.fromEntries(Object.entries(languages).map(([code,name]) => {
+  const native = Intl.DisplayNames ? new Intl.DisplayNames([code], {type:'language'}).of(code) : name;
+  return [name, native];
+}));
 
 function LanguagePicker({target,offline,choose,close,notice}) {
   const dialog=useRef(null);
@@ -12,19 +17,30 @@ function LanguagePicker({target,offline,choose,close,notice}) {
     element.showModal();
     return ()=>element.close();
   },[]);
-  const names=[...new Set([target,'English','Hindi',...Object.values(languages).sort()])];
+  const [query,setQuery]=useState('');
+  const term=query.trim().toLowerCase();
+  const names=[...new Set([target,'English','Hindi',...Object.values(languages).sort()])]
+    .filter(name=>[name,nativeNames[name],codeFor(name)].some(value=>value?.toLowerCase().includes(term)));
   return <dialog ref={dialog} className="tr-picker" onCancel={close} aria-labelledby="tr-title"
     onTouchStart={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
     {notice}
     <div className="tr-line">
-      <h2 id="tr-title">Translate into</h2>
+      <h2 id="tr-title"><Languages aria-hidden="true"/>Translate into</h2>
       <button aria-label="Close language picker" onClick={close}><X/></button>
     </div>
-    <p>{offline?'Choose a language for offline reading.':'Choose a language to start live translation. Camera frames are sent to Gemini as the view changes.'}</p>
-    <div className="tr-language-list">
-      {names.map(name=><button key={name} onClick={()=>choose(name)}>
-        <span aria-hidden="true">{codeFor(name).toUpperCase()}</span>{name}
+    <p>{offline?'Choose a language for offline reading.':'Choose a language to go live. Gemini receives camera frames as the view changes.'}</p>
+    <label className="tr-search">
+      <Search aria-hidden="true"/>
+      <input type="search" aria-label="Search languages" placeholder="Search languages"
+        value={query} onChange={e=>setQuery(e.target.value)} />
+    </label>
+    <div className="tr-language-list" key={term}>
+      {names.map(name=><button key={name} aria-pressed={target===name} onClick={()=>choose(name)}>
+        <strong>{name}</strong>
+        <span lang={codeFor(name)} dir="auto">{nativeNames[name]}</span>
+        {target===name && <Check aria-hidden="true"/>}
       </button>)}
+      {!names.length && <p role="status">No matching language. Try another name.</p>}
     </div>
   </dialog>;
 }
@@ -118,17 +134,23 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
 
 export default function LiveTranslation({offline,videoRef,zoom,ratio,active,target,setTarget,openReader,state,setState,notice}) {
   const live=state==='live' && !offline;
+  const [offlineOpen,setOfflineOpen]=useState(false);
+  const expanded=offline ? offlineOpen : !live;
   if(state==='choose') return <LanguagePicker notice={notice} target={target} offline={offline}
     close={()=>setState('paused')} choose={name=>{setTarget(name);setState(offline?'paused':'live');}}/>;
   return <>
-    <div className="tr-live" onTouchStart={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
-      <button aria-label={'Change language, '+target} onClick={()=>setState('choose')}>
-        <Languages/>{target}
+    <div className="tr-live" data-open={expanded} onTouchStart={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
+      <div className="tr-tools" aria-hidden={!expanded}>
+        <button disabled={!expanded} aria-label={'Change language, '+target} onClick={()=>{setOfflineOpen(false);setState('choose');}}>
+          <Languages/>{target}
+        </button>
+        <button disabled={!expanded} aria-label="Open reader, offline translation and history" onClick={openReader}><BookOpen/></button>
+      </div>
+      <button className="tr-orb" aria-expanded={expanded}
+        aria-label={offline?'Translation options':live?'Pause translation':'Resume translation'}
+        onClick={()=>offline?setOfflineOpen(!offlineOpen):setState(live?'paused':'live')}>
+        {offline?(expanded?<X/>:<Languages/>):live?<Pause/>:<Play/>}
       </button>
-      {!offline && <button aria-label={live?'Pause translation':'Resume translation'} onClick={()=>setState(live?'paused':'live')}>
-        {live?<Pause/>:<Play/>}
-      </button>}
-      <button aria-label="Open reader, offline translation and history" onClick={openReader}><BookOpen/></button>
     </div>
     {live && active && <CameraCaption key={target} videoRef={videoRef} zoom={zoom} ratio={ratio} target={target}/>}
     {offline && <div className="tr-caption"><small>Offline · Tap the shutter to read</small></div>}

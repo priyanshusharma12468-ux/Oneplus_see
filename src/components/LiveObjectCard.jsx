@@ -68,6 +68,12 @@ function ObjectInfo({ object }) {
   );
 }
 
+export function FocusCorners({ bounds }) {
+  return <div className="osee-focus-frame" aria-hidden="true" style={bounds}>
+    {['tl','tr','bl','br'].map(side => <div key={side} className={'osee-reticle-corner ' + side} />)}
+  </div>;
+}
+
 export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
   const cooldown = useRef({ until: 0 });
   const [object, setObject] = useState(null);
@@ -137,17 +143,19 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
     function receive({ data }) {
       if (data.session !== session || !data.detections) return;
       const video = videoRef.current;
-      const stage = video?.parentElement.querySelector('.osee-reticle-stage');
+      const stage = video?.closest('.osee-mobile-viewport')?.querySelector('.osee-reticle-stage');
+      const frame = video?.parentElement.getBoundingClientRect();
+      const area = stage?.getBoundingClientRect();
       const next = pickObject(data.detections, canvas.width, canvas.height);
       const visible = stage && !document.hidden && stage.clientHeight >= 112;
-      const tracked = track(visible && next ? { ...next, ...positionCard(next, video, stage) } : null);
+      const tracked = track(visible && next ? { ...next, ...positionCard(next, frame, area) } : null);
       let product;
       if (productNames && visible && video.readyState >= 2 && video.clientWidth && video.clientHeight) {
         product = sampleProduct(reader, grid, canvas, video, zoom, next, data.detections);
       } else reader.reset();
       if (product) {
         const anchor = next ?? { x: 0.5, bottom: 0.72 };
-        setObject({ ...product, ...positionCard(anchor, video, stage), label: 'product-' + product.name });
+        setObject({ ...product, ...positionCard(anchor, frame, area), bounds: tracked?.bounds, label: 'product-' + product.name });
       } else setObject(visible ? tracked : null);
       timer = setTimeout(capture, 220);
     }
@@ -165,12 +173,13 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
     };
   }, [worker, videoRef, zoom, paused, error, productNames]);
 
-  if (paused) return null;
-  if (error) return (
+  return <>
+    <FocusCorners bounds={paused || error ? undefined : object?.bounds} />
+    {!paused && (error ? (
     <button type="button" className="osee-glass-pill osee-glass-pill--dark"
       onClick={() => { setWorker(null); setError(false); setRetry(n => n + 1); }}>
       Retry live detection
     </button>
-  );
-  return object && <ObjectInfo key={object.label} object={object} />;
+    ) : object && <ObjectInfo key={object.label} object={object} />)}
+  </>;
 }

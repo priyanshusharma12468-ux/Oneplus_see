@@ -38,12 +38,12 @@ test('the central object wins, brief misses are ignored and new objects replace 
 
 test('the card stays inside the viewfinder and clear of zoom', () => {
   for (const clientWidth of [320, 390, 430]) {
-    const video = { clientWidth, clientHeight: 700 };
-    const stage = { clientWidth: clientWidth - 48, clientHeight: 380, offsetLeft: 24, offsetTop: 130 };
+    const video = { width: clientWidth, height: 700, left: 0, top: 0 };
+    const stage = { width: clientWidth - 48, height: 380, left: 24, top: 130 };
     for (const x of [0, 0.5, 1]) {
       const pos = positionCard({ x, bottom: x }, video, stage);
-      assert.ok(pos.left >= 0 && pos.left + Math.min(220, stage.clientWidth - 56) <= stage.clientWidth - 52);
-      assert.ok(pos.top >= 0 && pos.top + 108 <= stage.clientHeight);
+      assert.ok(pos.left >= 0 && pos.left + Math.min(220, stage.width - 56) <= stage.width - 52);
+      assert.ok(pos.top >= 0 && pos.top + 108 <= stage.height);
     }
   }
 });
@@ -78,4 +78,17 @@ test('product crops stay within bounds and skip people', () => {
   const item = { label:'cup', box:{ originX:0,originY:0,width:100,height:100 } };
   assert.deepEqual(productRegion(item,[],100,100),[0,0,1,1]);
   assert.equal(productRegion(item,[detection('person')],100,100),null);
+});
+
+test('corners follow a moving and resizing object within an offset camera crop', () => {
+  const frame = { width: 300, height: 400, left: 20, top: 80 };
+  const stage = { width: 260, height: 340, left: 40, top: 110 };
+  const locate = item => {
+    const { bounds } = positionCard(pickObject([item], 100, 100), frame, stage);
+    return Object.fromEntries(Object.entries(bounds).map(([side,value]) => [side, Math.round(value)]));
+  };
+  const item = detection('cup');
+  assert.deepEqual(locate(item), { left:92, right:92, top:130, bottom:130 });
+  item.boundingBox = { originX:0, originY:20, width:50, height:80 };
+  assert.deepEqual(locate(item), { left:-16, right:122, top:42, bottom:-26 });
 });
