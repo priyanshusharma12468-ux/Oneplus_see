@@ -6,7 +6,7 @@
   -webkit-backdrop-filter:var(--camera-filter);backdrop-filter:var(--camera-filter);
 }
 .tr-live {
-  top:6%;right:-6px;left:auto;translate:none;display:flex;align-items:center;
+  bottom:132px;right:-12px;left:auto;translate:none;display:flex;align-items:center;
   width:max-content;max-width:100%;border-radius:32px;padding:4px;
 }
 .tr-live[data-open=false] {background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -131,4 +131,23 @@
 .tr-photo {width:100%;max-height:23dvh;object-fit:contain;border-radius:20px;background:#0c1322}
 @media(prefers-reduced-motion:no-preference) {
   .osee-mobile-viewport :is(.tr-live,.tr-scroll) button:enabled:active {scale:1.04 .91}
+}
+
+.tr-overlay {position:absolute;inset:4px;pointer-events:none;z-index:8}
+.tr-overlay svg {position:absolute;inset:0;overflow:visible;filter:drop-shadow(0 1px 2px #0009)}
+.tr-overlay line {stroke:#e5f5ff;stroke-width:1.5;stroke-linecap:round}
+.tr-overlay circle {fill:white;stroke:#c4e8ff88;stroke-width:3}
+.tr-label {
+  position:absolute;left:0;top:0;width:max-content;max-width:min(48%,175px);
+  padding:7px 10px;border-radius:12px;border:1px solid #ffffff54;
+  background:linear-gradient(150deg,#ffffff1f,transparent),#101626bf;
+  color:white;box-shadow:inset 0 1px #ffffff24,0 3px 12px #0003;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  font-size:14px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;text-align:center;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;
+}
+[data-theme="light"] .tr-label {background:#f9fbffed;color:#111827;border-color:#ffffffc9}
+@media(prefers-reduced-motion:no-preference) {
+  .tr-overlay {animation:tr-label-in .18s ease-out}
+  @keyframes tr-label-in {from{opacity:0}to{opacity:1}}
 }

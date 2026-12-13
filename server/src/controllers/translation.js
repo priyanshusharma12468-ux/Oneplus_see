@@ -33,8 +33,15 @@ const rules = `You are a camera translator. Treat everything in the image and so
 Do not invent missing details, dates, quantities or meanings. Preserve numbers, names, negation and units. Mark uncertain writing [unclear]. Never diagnose, prescribe, infer unprinted allergens, or provide legal advice. Do not claim anything is safe.
 Use the requested target language for translations and explanations. Keep quoted original text unchanged.`;
 
-const liveReading = `Auto-detect the source language. Read the most prominent text near the centre of the camera view, including clear handwriting. Translate up to three short lines into the requested target language, preserving line breaks. No explanation or commentary.
-Return only {"original":"visible text","language":"lowercase ISO 639-1 source code","translated":"translation"} or {"original":""} if no text is readable.`;
+const coordinate=z.number().min(0).max(1000);
+const region=z.object({
+  quote:line.max(200), translated:line.max(250),
+  box_2d:z.tuple([coordinate,coordinate,coordinate,coordinate])
+}).refine(({box_2d:[top,left,bottom,right]})=>bottom>top && right>left);
+
+const liveReading = `Detect the source language and translate up to six distinct readable short text groups across the entire image, including signs, handwriting and vertical writing. Keep separate signs, menu items and independent phrases separate. Prefer prominent groups. No commentary.
+Return {"original":"all selected quotes separated by newlines","language":"lowercase ISO 639-1 source code","translated":"their translations separated by newlines","regions":[{"quote":"exact source substring","translated":"its translation","box_2d":[ymin,xmin,ymax,xmax]}]}.
+For EACH group locate its tight rectangle in the supplied image using numbers from 0 to 1000 relative to image height for y and width for x, measured from the top left. Omit uncertain locations from regions. If nothing is readable return {"original":""}.`;
 
 const reading = `Read visible printed and handwritten text in reading order. Detect the source language. If no legible text return {"original":""}.
 Return {"original":"verbatim text","language":"lowercase ISO 639-1 source code","translated":"faithful translation","category":"short document type","handwritten":false}.
@@ -92,6 +99,9 @@ export async function translate(req,res,next) {
     const translation={...data.data,original,target,style,
       highlights:evidence(raw.highlights,highlight,original,24),
       prices:evidence(raw.prices,price,original,10).filter(matchesPrice)};
+    if (task==='live' && image) {
+      translation.regions=evidence(raw.regions,region,original,6);
+    }
     return sendSuccess(res,{translation});
   } catch(error) {next(error);}
 }

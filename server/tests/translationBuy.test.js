@@ -62,3 +62,17 @@ test('no invented listings when search is rate limited or model ambiguous',async
   assert.equal(res.body.guide.verdict,'Check model');
   assert.deepEqual(res.body.guide.prices,[]);
 });
+
+test('live translation returns separate anchored phrases and rejects unsupported or invalid locations',async t=>{
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+  const regions=[
+    {quote:'Entrada',translated:'Entrance',box_2d:[100,200,300,500]},
+    {quote:'Salida',translated:'Exit',box_2d:[400,200,600,500]},
+  ];
+  mock(t,async()=>({parsedJson:{language:'es',original:'Entrada\nSalida',translated:'Entrance\nExit',
+    regions:[...regions,{...regions[0],quote:'Cerrado'},{...regions[1],box_2d:[0,100,500,1001]},
+      {...regions[0],box_2d:[500,0,100,50]},null]}}));
+  const res=await request(app).post('/api/camera-translate').field('task','live').field('target','en').attach('image',png,'test.png');
+  assert.equal(res.status,200);
+  assert.deepEqual(res.body.translation.regions,regions);
+});

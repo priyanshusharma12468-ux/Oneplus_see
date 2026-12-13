@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { placeTranslations } from '../utils/translationLayout.js';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { BookOpen, Languages, Pause, Play, X, Check, Search } from 'lucide-react';
 import { cameraFrame } from '../utils/cameraFrame.js';
 import { encode } from '../utils/simulation.js';
@@ -58,8 +59,49 @@ function difference(a,b){
   return diff/(a.length/4);
 }
 
+function TranslationLabels({regions,videoRef,target,fallback}) {
+  const overlay=useRef(null);
+  const [positions,setPositions]=useState(null);
+  useLayoutEffect(()=>{
+    const layer=overlay.current;
+    const camera=videoRef.current?.parentElement;
+    if(!camera) return;
+    const controls=[...layer.parentElement.querySelectorAll('.tr-live,.osee-zoom-stack')];
+    const labels=[...layer.querySelectorAll('.tr-label')];
+    const layout=()=>{
+      const area=layer.getBoundingClientRect();
+      const avoid=controls.map(control=>{
+        const rect=control.getBoundingClientRect();
+        return {x:rect.left-area.left,y:rect.top-area.top,w:rect.width,h:rect.height};
+      });
+      const sizes=labels.map(node=>({w:node.offsetWidth,h:node.offsetHeight}));
+      setPositions(placeTranslations(regions,camera.getBoundingClientRect(),area,sizes,avoid));
+    };
+    layout();
+    const observer=new ResizeObserver(layout);
+    [camera,layer,...labels,...controls].forEach(node=>observer.observe(node));
+    return ()=>observer.disconnect();
+  },[regions,videoRef]);
+  return <>
+    <div ref={overlay} className="tr-overlay" lang={codeFor(target)} role="status" aria-live="polite">
+      <svg aria-hidden="true" width="100%" height="100%">
+        {positions?.map((pos,i)=>pos && <g key={i}>
+          <line x1={pos.startX} y1={pos.startY} x2={pos.endX} y2={pos.endY}/>
+          <circle cx={pos.endX} cy={pos.endY} r="3"/>
+        </g>)}
+      </svg>
+      {regions.map(({quote,translated},i)=>{
+        const pos=positions?.[i];
+        return <span key={i} dir="auto" className="tr-label" title={quote}
+          style={pos?{left:pos.x,top:pos.y}:{visibility:'hidden'}}>{translated}</span>;
+      })}
+    </div>
+    {positions && !positions.some(Boolean) && fallback}
+  </>;
+}
+
 function CameraCaption({videoRef,zoom,ratio,target}) {
-  const [caption,setCaption]=useState('');
+  const [caption,setCaption]=useState(null);
   const [status,setStatus]=useState('Point at text');
   useEffect(()=>{
     const controller=new AbortController();
@@ -83,7 +125,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         if(difference(pixels,last)<5) return;
         // Let the camera settle before uploading. Only one request runs at a time.
         if(movement>15) {
-          setCaption('');
+          setCaption(null);
           setStatus('Hold steady');
           last=null;
           return;
@@ -95,7 +137,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         canvas.height=Math.round(sh*scale);
         canvas.getContext('2d').drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
         setStatus('Translating…');
-        setCaption('');
+        setCaption(null);
         const file=await encode(canvas,'image/jpeg',.84);
         if(signal.aborted || document.hidden) return;
         nextRequest=Date.now()+1500;
@@ -108,7 +150,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
           return;
         }
         last=pixels;
-        setCaption(translation?.translated||'');
+        setCaption(translation);
         setStatus(translation?'':'Point at readable text');
       } catch(err) {
         if(signal.aborted) return;
@@ -127,19 +169,39 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
     timer=setTimeout(read,100);
     return ()=>{controller.abort();clearTimeout(timer);};
   },[videoRef,zoom,ratio,target]);
-  return <div className="tr-caption" role="status" aria-live="polite">
-    {caption?<p lang={codeFor(target)} dir="auto">{caption}</p>:<small>{status}</small>}
+  const fallback=<div className="tr-caption" role="status" aria-live="polite">
+    {caption?<p lang={codeFor(target)} dir="auto">{caption.translated}</p>:<small>{status}</small>}
   </div>;
+  return caption?.regions?.length
+    ? <TranslationLabels regions={caption.regions} videoRef={videoRef} target={target} fallback={fallback}/>
+    : fallback;
 }
 
 export default function LiveTranslation({offline,videoRef,zoom,ratio,active,target,setTarget,openReader,state,setState,notice}) {
+  const toolbar=useRef(null);
+  useLayoutEffect(()=>{
+    const bar=toolbar.current;
+    const stack=bar?.parentElement.querySelector('.osee-zoom-stack');
+    if(!stack) return;
+    const align=()=>{
+      const stage=bar.parentElement;
+      const center=stack.offsetLeft+stack.offsetWidth/2;
+      bar.style.right=(stage.clientWidth-center-28)+'px';
+      bar.style.bottom=(stage.clientHeight-stack.offsetTop+6)+'px';
+    };
+    align();
+    const observer=new ResizeObserver(align);
+    observer.observe(stack);
+    observer.observe(bar.parentElement);
+    return ()=>observer.disconnect();
+  },[state,active]);
   const live=state==='live' && !offline;
   const [offlineOpen,setOfflineOpen]=useState(false);
   const expanded=offline ? offlineOpen : !live;
   if(state==='choose') return <LanguagePicker notice={notice} target={target} offline={offline}
     close={()=>setState('paused')} choose={name=>{setTarget(name);setState(offline?'paused':'live');}}/>;
   return <>
-    <div className="tr-live" data-open={expanded} onTouchStart={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
+    <div ref={toolbar} className="tr-live" data-open={expanded} onTouchStart={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
       <div className="tr-tools" aria-hidden={!expanded}>
         <button disabled={!expanded} aria-label={'Change language, '+target} onClick={()=>{setOfflineOpen(false);setState('choose');}}>
           <Languages/>{target}
@@ -152,7 +214,7 @@ export default function LiveTranslation({offline,videoRef,zoom,ratio,active,targ
         {offline?(expanded?<X/>:<Languages/>):live?<Pause/>:<Play/>}
       </button>
     </div>
-    {live && active && <CameraCaption key={target} videoRef={videoRef} zoom={zoom} ratio={ratio} target={target}/>}
+    {live && active && <CameraCaption key={[target,ratio,zoom].join("-")} videoRef={videoRef} zoom={zoom} ratio={ratio} target={target}/>}
     {offline && <div className="tr-caption"><small>Offline · Tap the shutter to read</small></div>}
   </>;
 }
