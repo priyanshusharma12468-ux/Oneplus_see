@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 
-export function TypingIndicator({ label = 'OSee AI is thinking' }) {
+export function TypingIndicator({ label = 'Luminous AI is thinking' }) {
   const prefersReducedMotion = useReducedMotion();
 
   return (

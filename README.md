@@ -1,6 +1,6 @@
-# OSee AI
+# Luminous AI
 
-OSee AI is a mobile-first, full-stack visual intelligence assistant inspired by Apple's minimal hardware/software aesthetic and Google Lens. It combines a React + Vite frontend, an Express.js REST & SSE backend, Supabase (PostgreSQL, Auth, RLS, private Storage), and a multi-agent Gemini AI orchestrator.
+Luminous AI is a mobile-first, full-stack visual intelligence assistant inspired by Apple's minimal hardware/software aesthetic and Google Lens. It combines a React + Vite frontend, an Express.js REST & SSE backend, Supabase (PostgreSQL, Auth, RLS, private Storage), and a multi-agent Gemini AI orchestrator.
 
 ---
 

@@ -57,7 +57,7 @@ export function ChatMessage({ message }) {
       <div className="ai-response-meta">
         <span className="ai-response-brand">
           <Sparkles size={13} color="var(--accent-lens)" />
-          <span>OSee AI</span>
+          <span>Luminous AI</span>
         </span>
         <button
           type="button"

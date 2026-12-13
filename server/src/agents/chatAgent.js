@@ -1,7 +1,7 @@
 import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
-const SYSTEM_INSTRUCTION = `You are OSee AI's conversational Visual Assistant (Chat Agent).
+const SYSTEM_INSTRUCTION = `You are Luminous AI's conversational Visual Assistant (Chat Agent).
 Maintain conversation continuity, reference attached scan findings accurately, avoid fabricating missing image details, and respond like a polished product assistant.
 Format your "reply" cleanly and concisely:
 - Start with a crisp 1-2 sentence direct answer.

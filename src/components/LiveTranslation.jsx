@@ -114,7 +114,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
     async function read() {
       if(signal.aborted) return;
       const video=videoRef.current;
-      let delay=220;
+      let delay=115;
       try {
         if(document.hidden || !video?.videoWidth || !video.clientWidth || video.readyState<2) return;
         const frame=cameraFrame(video.videoWidth,video.videoHeight,ratio,
@@ -122,7 +122,11 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         const pixels=sample(ctx,video,frame);
         const movement=difference(pixels,previous);
         previous=pixels;
-        if(difference(pixels,last)<5) return;
+        const change=difference(pixels,last);
+        if(change<6) {
+          delay=180;
+          return;
+        }
         // Let the camera settle before uploading. Only one request runs at a time.
         if(movement>15) {
           setCaption(null);
@@ -130,22 +134,26 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
           last=null;
           return;
         }
-        if(Date.now()<nextRequest) return;
+        if(Date.now()<nextRequest) {
+          delay=Math.min(180,nextRequest-Date.now());
+          return;
+        }
         const {sx,sy,sw,sh}=frame;
         const scale=Math.min(1,960/Math.max(sw,sh));
         canvas.width=Math.round(sw*scale);
         canvas.height=Math.round(sh*scale);
         canvas.getContext('2d').drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
         setStatus('Translating…');
-        setCaption(null);
-        const file=await encode(canvas,'image/jpeg',.84);
+        if(change>14) setCaption(null);
+        const file=await encode(canvas,'image/jpeg',.8);
         if(signal.aborted || document.hidden) return;
-        nextRequest=Date.now()+1500;
+        nextRequest=Date.now()+900;
         const {translation}=await translate({task:'live',target:codeFor(target)},file,signal);
         if(signal.aborted || document.hidden || video.readyState<2) return;
         // A response from a previous view should never replace the new view.
         if(difference(pixels,sample(ctx,video,frame))>14) {
           last=null;
+          setCaption(null);
           setStatus('Hold steady');
           return;
         }
@@ -156,9 +164,11 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         if(signal.aborted) return;
         last=null;
         if(err.status===429){
+          setCaption(null);
           setStatus('Live limit reached. Try again later.');
           delay=60000;
         } else {
+          setCaption(null);
           setStatus('Translation unavailable. Retrying…');
           delay=6000;
         }
@@ -166,7 +176,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         if(!signal.aborted) timer=setTimeout(read,delay);
       }
     }
-    timer=setTimeout(read,100);
+    timer=setTimeout(read,0);
     return ()=>{controller.abort();clearTimeout(timer);};
   },[videoRef,zoom,ratio,target]);
   const fallback=<div className="tr-caption" role="status" aria-live="polite">
@@ -208,7 +218,7 @@ export default function LiveTranslation({offline,videoRef,zoom,ratio,active,targ
         </button>
         <button disabled={!expanded} aria-label="Open reader, offline translation and history" onClick={openReader}><BookOpen/></button>
       </div>
-      <button className="tr-orb" aria-expanded={expanded}
+      <button className={live?'tr-orb live-pause':'tr-orb'} aria-expanded={expanded}
         aria-label={offline?'Translation options':live?'Pause translation':'Resume translation'}
         onClick={()=>offline?setOfflineOpen(!offlineOpen):setState(live?'paused':'live')}>
         {offline?(expanded?<X/>:<Languages/>):live?<Pause/>:<Play/>}

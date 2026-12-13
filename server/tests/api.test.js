@@ -11,10 +11,10 @@ test('GET /api/health returns 200 and consistent envelope without leaking secret
   const res = await request(app).get('/api/health');
   assert.equal(res.status, 200);
   assert.equal(res.body.success, true);
-  assert.equal(res.body.service, 'osee-ai-backend');
+  assert.match(res.headers['cache-control'],/no-store/);
   assert.equal(res.body.status, 'ok');
-  assert.equal(typeof res.body.integrations.supabaseConfigured, 'boolean');
-  assert.equal(typeof res.body.integrations.geminiConfigured, 'boolean');
+  assert.equal(res.body.integrations, undefined);
+  assert.equal(res.body.environment, undefined);
   assert.equal(res.body.GEMINI_API_KEY, undefined);
   assert.equal(res.body.SUPABASE_SERVICE_ROLE_KEY, undefined);
 });
@@ -134,4 +134,11 @@ test('photo questions return a dedicated answer independently of the general sum
   assert.equal(res.body.prompt,question);
   assert.equal(res.body.directAnswer,'Blue.');
   assert.equal(res.body.summary,'A geometric illustration.');
+});
+
+test('unknown API routes do not echo query data or malformed request IDs',async()=>{
+  const res=await request(app).get('/api/unknown?value=private-example').set('X-Request-Id','private example');
+  assert.equal(res.status,404);
+  assert.doesNotMatch(res.text,/private-example/);
+  assert.notEqual(res.headers['x-request-id'],'private example');
 });

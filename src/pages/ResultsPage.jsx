@@ -23,7 +23,6 @@ import {
   Leaf,
   Lightbulb,
   Loader2,
-  MessageSquare,
   Minus,
   Package,
   PawPrint,
@@ -414,7 +413,7 @@ export default function ResultsPage() {
 
       if (!downloadOnly && navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({
-          title: `${scan.title} — OSee AI`,
+          title: `${scan.title} — Luminous AI`,
           text: scan.summary,
           files: [file],
         });
@@ -512,7 +511,7 @@ export default function ResultsPage() {
           <EmptyState
             icon={Info}
             title="Analysis not available"
-            description={fetchError || 'Capture or upload an image to view OSee AI insights.'}
+            description={fetchError || 'Capture or upload an image to view Luminous AI insights.'}
             action={
               <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
                 Open Scanner
@@ -642,7 +641,7 @@ export default function ResultsPage() {
 
               {scan.isSample && (
                 <span className="osee-sample-pill">
-                  Sample OSee Preview
+                  Sample Luminous Preview
                 </span>
               )}
             </section>
@@ -1270,98 +1269,92 @@ export default function ResultsPage() {
           </motion.div>
         </div>
 
-        {/* Floating Bottom Pill Bar */}
-        <div className="osee-floating-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{
-              flex: 1,
-              minWidth: 0,
-              minHeight: 38,
-              padding: '0 12px',
-              borderRadius: 9999,
-              fontSize: 13,
-              gap: 6,
-            }}
-            onClick={() => navigate(`/chat?scanId=${encodeURIComponent(scan.scanId || scan.id)}`)}
-          >
-            <MessageSquare size={14} style={{ flexShrink: 0 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <footer className="result-tools" aria-label="Scan actions">
+          <div className="osee-floating-actions">
+            <button
+              type="button"
+              className="result-ask"
+              onClick={() => navigate(`/chat?scanId=${encodeURIComponent(scan.scanId || scan.id)}`)}
+            >
+              <Sparkles size={18} aria-hidden="true" />
               Ask AI
-            </span>
-          </button>
+            </button>
 
-          {quickBuyInfo && (
+            {quickBuyInfo && (
+              <button
+                type="button"
+                className="osee-action-circle osee-action-circle--buy"
+                onClick={() => {
+                  document.getElementById('osee-quick-buy-card')?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
+                  });
+                }}
+                aria-label="Smart Buy"
+                title="Smart Buy"
+              >
+                <ShoppingBag size={16} />
+              </button>
+            )}
+
+            {!scan.isSample && (
+              <>
+                <button
+                  type="button"
+                  className={`osee-action-circle ${isSaved ? 'osee-action-circle--saved' : ''}`}
+                  onClick={handleSave}
+                  aria-pressed={isSaved}
+                  aria-label={isSaved ? 'Remove from Saved' : 'Save to history'}
+                  title={isSaved ? 'Saved' : 'Save'}
+                >
+                  <Bookmark size={16} fill={isSaved ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  type="button"
+                  className={`osee-action-circle ${isLiked ? 'osee-action-circle--liked' : ''}`}
+                  onClick={handleToggleLike}
+                  aria-pressed={isLiked}
+                  aria-label={isLiked ? 'Unlike scan' : 'Like scan'}
+                  title={isLiked ? 'Liked' : 'Like'}
+                >
+                  <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  type="button"
+                  className={`osee-action-circle ${isImportant ? 'osee-action-circle--star' : ''}`}
+                  onClick={handleToggleImportant}
+                  aria-pressed={isImportant}
+                  aria-label={isImportant ? 'Unmark important' : 'Mark important'}
+                  title={isImportant ? 'Important' : 'Mark important'}
+                >
+                  <Star size={16} fill={isImportant ? 'currentColor' : 'none'} />
+                </button>
+              </>
+            )}
+
+            <span className="result-divider" aria-hidden="true" />
+            {scan.imageUrl && (
+              <button
+                type="button"
+                className="osee-action-circle"
+                onClick={() => setCropperOpen(true)}
+                aria-label="Select specific part of image"
+                title="Select specific part"
+              >
+                <Crop size={17} />
+              </button>
+            )}
+
             <button
               type="button"
-              className="osee-action-circle osee-action-circle--buy"
-              onClick={() => {
-                document.getElementById('osee-quick-buy-card')?.scrollIntoView({
-                  behavior: 'smooth',
-                  block: 'center',
-                });
-              }}
-              aria-label="Smart Buy"
-              title="Smart Buy"
+              className="osee-action-circle"
+              onClick={() => navigate('/')}
+              aria-label="New scan"
             >
-              <ShoppingBag size={16} />
+              <Camera size={17} />
             </button>
-          )}
-
-          {!scan.isSample && (
-            <>
-              <button
-                type="button"
-                className={`osee-action-circle ${isSaved ? 'osee-action-circle--saved' : ''}`}
-                onClick={handleSave}
-                aria-label={isSaved ? 'Remove from Saved' : 'Save to history'}
-                title={isSaved ? 'Saved' : 'Save'}
-              >
-                <Bookmark size={16} fill={isSaved ? 'currentColor' : 'none'} />
-              </button>
-              <button
-                type="button"
-                className={`osee-action-circle ${isLiked ? 'osee-action-circle--liked' : ''}`}
-                onClick={handleToggleLike}
-                aria-label={isLiked ? 'Unlike scan' : 'Like scan'}
-                title={isLiked ? 'Liked' : 'Like'}
-              >
-                <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
-              </button>
-              <button
-                type="button"
-                className={`osee-action-circle ${isImportant ? 'osee-action-circle--star' : ''}`}
-                onClick={handleToggleImportant}
-                aria-label={isImportant ? 'Unmark important' : 'Mark important'}
-                title={isImportant ? 'Important' : 'Mark important'}
-              >
-                <Star size={16} fill={isImportant ? 'currentColor' : 'none'} />
-              </button>
-            </>
-          )}
-
-          {scan.imageUrl && (
-            <button
-              type="button"
-              className="osee-action-circle osee-action-circle--lg"
-              onClick={() => setCropperOpen(true)}
-              aria-label="Select specific part of image"
-              title="Select specific part"
-            >
-              <Crop size={17} />
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="osee-action-circle osee-action-circle--lg"
-            onClick={() => navigate('/')}
-            aria-label="New scan"
-          >
-            <Camera size={17} />
-          </button>
-        </div>
+          </div>
+        </footer>
 
         {/* Compact All Languages Translation Modal */}
         <Modal
@@ -1428,7 +1421,7 @@ export default function ResultsPage() {
         <BottomSheet
           open={shareSheetOpen}
           onClose={() => !exportingPdf && setShareSheetOpen(false)}
-          title="Share OSee Report"
+          title="Share Luminous Report"
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.45 }}>

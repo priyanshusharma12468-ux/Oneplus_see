@@ -80,14 +80,14 @@ export default function HomePage() {
             Visual intelligence, ready to scan
           </h1>
           <p className="page-subtitle">
-            Open the OSee viewfinder to identify plants, animals, everyday objects, nutrition
+            Open the Luminous viewfinder to identify plants, animals, everyday objects, nutrition
             labels, or documents with Gemini AI.
           </p>
         </div>
 
         <div className="hero-actions">
           <ScanButton onClick={() => navigate('/scan?camera=1')} icon={Camera}>
-            Open OSee Camera
+            Open Luminous Camera
           </ScanButton>
           <button
             type="button"
@@ -100,11 +100,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* OSee Modes */}
+      {/* Luminous Modes */}
       <section aria-labelledby="suggested-actions-heading">
         <div className="section-header">
           <h2 id="suggested-actions-heading" className="section-title">
-            OSee Lens Modes
+            Luminous Lens Modes
           </h2>
           <Link
             to="/scan"
@@ -164,7 +164,7 @@ export default function HomePage() {
       <section aria-labelledby="recent-scans-heading">
         <div className="section-header">
           <h2 id="recent-scans-heading" className="section-title">
-            Recent & Sample OSee Cards
+            Recent & Sample Luminous Cards
           </h2>
           <Link
             to="/library"

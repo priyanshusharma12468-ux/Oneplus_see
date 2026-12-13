@@ -1,7 +1,7 @@
 import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
-const SYSTEM_INSTRUCTION = `You are OSee AI's Food & Nutrition Agent.
+const SYSTEM_INSTRUCTION = `You are Luminous AI's Food & Nutrition Agent.
 Identify visible foods, likely ingredients, dietary flags, and rough approximate nutritional estimates.
 CRITICAL RULE: Always clearly label all nutritional values and ingredient guesses as approximate visual estimates — never present them as lab-measured facts.
 Return valid JSON:

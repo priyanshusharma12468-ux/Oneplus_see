@@ -1,6 +1,6 @@
-# OSee AI — Multi-Agent Intelligence Architecture
+# Luminous AI — Multi-Agent Intelligence Architecture
 
-OSee AI uses a modular, orchestrator-driven multi-agent pipeline powered by the official `@google/genai` SDK on the Express backend.
+Luminous AI uses a modular, orchestrator-driven multi-agent pipeline powered by the official `@google/genai` SDK on the Express backend.
 
 ## 1. Architecture Overview
 

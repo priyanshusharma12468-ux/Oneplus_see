@@ -29,6 +29,10 @@ export function createApp() {
 
   app.set('trust proxy', 1);
   app.use(helmet());
+  app.use('/api', (_req,res,next)=>{
+    res.set('Cache-Control','private, no-store');
+    next();
+  });
 
   app.use(
     cors({

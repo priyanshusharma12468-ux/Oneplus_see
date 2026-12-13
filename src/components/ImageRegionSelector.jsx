@@ -39,7 +39,7 @@ async function exportCroppedFile(imgEl, sel) {
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
   if (!blob) throw new Error('Unable to crop image.');
 
-  return new File([blob], `osee-region-${Date.now()}.jpg`, {
+  return new File([blob], `luminous-region-${Date.now()}.jpg`, {
     type: 'image/jpeg',
     lastModified: Date.now(),
   });

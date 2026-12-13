@@ -159,8 +159,8 @@ export const scanController = {
           `event: error\ndata: ${JSON.stringify({
             success: false,
             error: {
-              code: err.code || 'SCAN_FAILED',
-              message: err.message || 'Scan analysis failed.',
+              code: 'SCAN_FAILED',
+              message: 'Scan analysis failed. Please try again.',
             },
           })}\n\n`
         );

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "OSee AI Express backend and multi-agent intelligence engine",
+  "description": "Luminous AI Express backend and multi-agent intelligence engine",
   "main": "src/server.js",
   "scripts": {
     "dev": "node --watch src/server.js",

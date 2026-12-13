@@ -307,7 +307,7 @@ export function useCamera() {
     );
     if (!blob) return null;
 
-    const file = new File([blob], `osee-capture-${Date.now()}.jpg`, {
+    const file = new File([blob], `luminous-capture-${Date.now()}.jpg`, {
       type: 'image/jpeg',
       lastModified: Date.now(),
     });

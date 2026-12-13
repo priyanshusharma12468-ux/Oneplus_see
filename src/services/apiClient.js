@@ -67,7 +67,7 @@ export async function apiFetch(path, options = {}) {
       throw new ApiClientError('Analysis was cancelled.', { status: 0, code: 'ABORTED' });
     }
     throw new ApiClientError(
-      'Unable to reach the OSee AI backend server. Verify the server is running and CORS is configured.',
+      'Unable to reach the Luminous AI backend server. Verify the server is running and CORS is configured.',
       { status: 0, code: 'NETWORK_UNAVAILABLE' }
     );
   }

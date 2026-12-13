@@ -87,7 +87,7 @@ export default function AuthPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <OseeLogo size={32} />
           <h1 style={{ fontSize: 22, fontWeight: 650, marginTop: 4 }}>
-            {mode === 'login' ? 'Sign in to OSee AI' : 'Create your OSee AI account'}
+            {mode === 'login' ? 'Sign in to Luminous AI' : 'Create your Luminous AI account'}
           </h1>
           <p style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
             Access private visual scans, multi-agent analysis, and persistent conversation history.

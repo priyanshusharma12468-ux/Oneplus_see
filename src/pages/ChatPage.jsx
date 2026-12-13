@@ -51,6 +51,7 @@ export default function ChatPage() {
   const [fetchedScan, setFetchedScan] = useState(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
   const chatMessagesRef = useRef(null);
+  const followLatest = useRef(true);
   const fileInputRef = useRef(null);
   const autoSentRef = useRef(false);
 
@@ -74,7 +75,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     const container = chatMessagesRef.current;
-    if (!container) return;
+    if (!container || !followLatest.current) return;
     container.scrollTo({
       top: container.scrollHeight,
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
@@ -105,6 +106,7 @@ export default function ChatPage() {
     const photoUrl = attachedPreviewUrl;
     setDraft('');
     clearAttachedImage();
+    followLatest.current = true;
     await sendMessage(text, photoFile, photoUrl);
   };
 
@@ -167,7 +169,7 @@ export default function ChatPage() {
           >
             <ArrowLeft size={18} />
           </button>
-          <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em' }}>Ask OSee</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em' }}>Ask Luminous</h1>
         </div>
 
         <button
@@ -255,7 +257,10 @@ export default function ChatPage() {
             </button>
           )}
 
-          <div ref={chatMessagesRef} className="chat-messages">
+          <div ref={chatMessagesRef} className="chat-messages"
+            onScroll={({currentTarget: el}) => {
+              followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            }}>
             {messages.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
@@ -295,7 +300,7 @@ export default function ChatPage() {
                   type="button"
                   className="osee-prompt-chip"
                   onClick={() => {
-                    if (!sending) sendMessage(q);
+                    if (!sending) { followLatest.current = true; sendMessage(q); }
                   }}
                 >
                   {q}
@@ -368,7 +373,7 @@ export default function ChatPage() {
               <ImagePlus size={18} />
             </button>
             <label htmlFor="chat-message-input" className="sr-only">
-              Message OSee AI
+              Message Luminous AI
             </label>
             <input
               id="chat-message-input"

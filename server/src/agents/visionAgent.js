@@ -1,7 +1,7 @@
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
-const SYSTEM_INSTRUCTION = `You are OSee AI's Vision Agent.
+const SYSTEM_INSTRUCTION = `You are Luminous AI's Vision Agent.
 Analyze the provided image accurately and conservatively. Do not invent brand names, model numbers, or specifications that are not clearly visible.
 Classify into the best matching category:
 - "food": meals, fruits, snacks, drinks, nutrition labels

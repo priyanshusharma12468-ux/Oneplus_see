@@ -1,6 +1,6 @@
-# OSee AI — Production Deployment Guide
+# Luminous AI — Production Deployment Guide
 
-This guide covers deploying the **OSee AI** React frontend on **Vercel**, the Express.js backend on **Render** (or any Node.js 20+ host), and **Supabase** for PostgreSQL, Auth, and private Storage.
+This guide covers deploying the **Luminous AI** React frontend on **Vercel**, the Express.js backend on **Render** (or any Node.js 20+ host), and **Supabase** for PostgreSQL, Auth, and private Storage.
 
 ## 1. Configure Supabase
 

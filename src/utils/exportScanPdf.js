@@ -133,12 +133,12 @@ function renderUnicodeBlockToImage(title, bodyText, fillRgb, widthPt) {
 }
 
 function safeFilename(title) {
-  const slug = (title || 'osee-scan')
+  const slug = (title || 'luminous-scan')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 48);
-  return `OSee-${slug || 'scan'}.pdf`;
+  return `Luminous-${slug || 'scan'}.pdf`;
 }
 
 export async function generateScanPdfFile(scan, { qrInfo = null, translatedText = null } = {}) {
@@ -170,7 +170,7 @@ export async function generateScanPdfFile(scan, { qrInfo = null, translatedText 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(75, 85, 99);
-  doc.text('OSee AI Visual Report', margin, y);
+  doc.text('Luminous AI Visual Report', margin, y);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
@@ -197,7 +197,7 @@ export async function generateScanPdfFile(scan, { qrInfo = null, translatedText 
   // Title Badge Card
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  const titleLines = doc.splitTextToSize(scan.title || 'OSee Scan', contentW - 36);
+  const titleLines = doc.splitTextToSize(scan.title || 'Luminous Scan', contentW - 36);
   const titleH = titleLines.length * 22 + 20;
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(margin, y, contentW, titleH, 14, 14, 'F');

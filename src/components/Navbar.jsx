@@ -9,7 +9,7 @@ export function Navbar({ showContextPanel, onToggleContextPanel }) {
 
   return (
     <header className="app-navbar">
-      <Link to="/" aria-label="OSee AI Home" style={{ display: 'inline-flex', alignItems: 'center' }}>
+      <Link to="/" aria-label="Luminous AI Home" style={{ display: 'inline-flex', alignItems: 'center' }}>
         <OseeLogo size={28} />
       </Link>
 

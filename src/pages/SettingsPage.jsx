@@ -40,7 +40,7 @@ function DataSettings({name,onReset}){
   useEffect(()=>{
     const controller=new AbortController();
     apiFetch('/api/health',{signal:controller.signal})
-      .then(data=>setStatus(data?.integrations?.geminiConfigured?'Configured':'Not configured'))
+      .then(data=>setStatus(data?.status==='ok'?'Online':'Unavailable'))
       .catch(()=>{if(!controller.signal.aborted)setStatus('Unavailable');});
     return ()=>controller.abort();
   },[]);
@@ -76,7 +76,7 @@ function DataSettings({name,onReset}){
   }
   return <>
     <section className="account-glass">
-      <div className="account-row"><ShieldCheck/><strong className="account-copy">Gemini</strong>{status}</div>
+      <div className="account-row"><ShieldCheck/><strong className="account-copy">Luminous server</strong>{status}</div>
       <p className="settings-note">Online scans send images to AI services for analysis. Saved translations stay in this browser and can be deleted in Translate.</p>
     </section>
     <section>

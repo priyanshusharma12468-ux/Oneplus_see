@@ -42,7 +42,7 @@ const PLANT_SAMPLE_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
 )}`;
 
 /**
- * Clearly marked reference samples showing the ColorOS OSee card formats.
+ * Clearly marked reference samples showing the ColorOS Luminous card formats.
  * Never impersonates real AI analysis of a user's uploaded photo.
  */
 export const SAMPLE_LIBRARY_PREVIEWS = [

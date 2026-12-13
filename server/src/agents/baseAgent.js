@@ -111,7 +111,7 @@ export class BaseAgent {
         agent: this.name,
         scanId,
         durationMs,
-        error: error.message,
+        error: error.code || 'AGENT_FAILED',
       });
 
       if (jobId) {
@@ -134,7 +134,7 @@ export class BaseAgent {
         input_tokens: 0,
         output_tokens: 0,
         estimated_cost_usd: 0,
-        error_message: error.message,
+        error_message: error.code || 'AGENT_FAILED',
       };
 
       return {

@@ -52,7 +52,7 @@ export const scanService = {
         throw new ApiClientError('Analysis was cancelled.', { status: 0, code: 'ABORTED' });
       }
       throw new ApiClientError(
-        'Unable to reach the OSee AI backend server. Verify the server is running.',
+        'Unable to reach the Luminous AI backend server. Verify the server is running.',
         { status: 0, code: 'NETWORK_UNAVAILABLE' }
       );
     }

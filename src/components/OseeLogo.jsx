@@ -30,7 +30,7 @@ export function OseeLogo({ size = 28, showWordmark = true }) {
             color: 'var(--text-primary)',
           }}
         >
-          OSee <span style={{ color: 'var(--text-tertiary)', fontWeight: 500 }}>AI</span>
+          Luminous <span style={{ color: 'var(--text-tertiary)', fontWeight: 500 }}>AI</span>
         </span>
       )}
     </span>

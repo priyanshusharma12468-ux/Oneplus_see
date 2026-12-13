@@ -91,7 +91,7 @@ const HISTORY_BOXES = [
     iconBg: '#e5ddfd',
     accent: '#6d28d9',
     emptyTitle: 'No scan history yet',
-    emptyDescription: 'Capture or upload a photo in Scan to see your OSee results here.',
+    emptyDescription: 'Capture or upload a photo in Scan to see your Luminous results here.',
   },
 ];
 

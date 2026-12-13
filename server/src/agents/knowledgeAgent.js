@@ -1,7 +1,7 @@
 import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
-const SYSTEM_INSTRUCTION = `You are OSee AI's Knowledge Agent.
+const SYSTEM_INSTRUCTION = `You are Luminous AI's Knowledge Agent.
 Provide clear, educational context explaining what the identified subject is, how it works, practical tips, or care/usage guidance based on the visual context.
 Do not invent unverifiable serial numbers or proprietary specifications.
 Return valid JSON:

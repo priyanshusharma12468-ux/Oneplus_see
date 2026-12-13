@@ -41,7 +41,7 @@ export default function App() {
       if (interactive.matches(':disabled, [aria-disabled="true"], [data-feedback="custom"]')) {
         return;
       }
-      const feedbackType = interactive.getAttribute('role') === 'switch' ? 'toggle' : 'tap';
+      const feedbackType = interactive.matches('[role="switch"],[aria-pressed],.tr-orb') ? 'toggle' : 'tap';
       triggerFeedback(feedbackType);
     };
 
@@ -59,7 +59,7 @@ export default function App() {
             <Suspense fallback={<PageFallback />}>
               <AnimatePresence mode="wait">
                 <Routes>
-                  {/* 1. Scan (Primary OSee Camera Viewfinder) */}
+                  {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
                   <Route path="/" element={<ScannerPage />} />
                   <Route path="/scan" element={<ScannerPage />} />
                   <Route path="/results" element={<ResultsPage />} />

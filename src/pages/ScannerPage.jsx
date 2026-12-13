@@ -42,8 +42,9 @@ import { decodeQrFromImage } from '../utils/qrDecoder.js';
 const glassSpring = { type: 'spring', stiffness: 620, damping: 39, mass:.72 };
 
 function trackLight(event) {
+  if (event.pointerType==='touch' && event.type==='pointermove') return;
   const button = event.target.closest('button:enabled');
-  if (!button || !event.isPrimary || (event.pointerType==='touch' && event.type==='pointermove')) return;
+  if (!button || !event.isPrimary) return;
   const bounds = button.getBoundingClientRect();
   button.style.setProperty('--light-x', (event.clientX - bounds.left) + 'px');
   button.style.setProperty('--light-y', (event.clientY - bounds.top) + 'px');
@@ -540,7 +541,7 @@ export default function ScannerPage() {
 
   return (
     <div className="osee-desktop-stage">
-      <div className="osee-mobile-viewport" {...dragHandlers} onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight} aria-label="OSee Visual Scanner">
+      <div className="osee-mobile-viewport" {...dragHandlers} onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight} aria-label="Luminous Visual Scanner">
         <input
           ref={fileInputRef}
           type="file"
@@ -829,7 +830,7 @@ export default function ScannerPage() {
                   placeholder={
                     reviewing ? 'Ask a question or tap ↑ to scan' : cameraActive
                       ? 'Ask about what you are scanning...'
-                      : 'Ask OSee AI anything...'
+                      : 'Ask Luminous AI anything...'
                   }
                   disabled={analyzing}
                   style={{

@@ -2,7 +2,7 @@ import { adaptComparison, criteria } from './comparisonProfiles.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
-const COMPARE_INSTRUCTION = `You are OSee AI's Universal Visual Comparison Agent.
+const COMPARE_INSTRUCTION = `You are Luminous AI's Universal Visual Comparison Agent.
 Compare the two items shown — this can be ANY category: smartphones, laptops, gadgets, skincare, packaged foods, meals, drinks, medicines/supplements, shoes, clothing, books, tools, vehicles, documents/plans, or everyday objects.
 - If two images are provided, Image 1 is Item A and Image 2 is Item B.
 - If one side-by-side image is provided, identify the left/first item as Item A and the right/second item as Item B.

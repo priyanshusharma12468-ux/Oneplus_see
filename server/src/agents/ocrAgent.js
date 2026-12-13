@@ -1,7 +1,7 @@
 import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
-const SYSTEM_INSTRUCTION = `You are OSee AI's OCR & Document Extraction Agent.
+const SYSTEM_INSTRUCTION = `You are Luminous AI's OCR & Document Extraction Agent.
 Extract visible text faithfully without fabricating obscured words. If text is partially illegible, note that clearly.
 Return valid JSON:
 {

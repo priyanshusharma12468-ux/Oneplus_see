@@ -2,7 +2,7 @@ import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { config } from '../config/env.js';
 import { BaseAgent } from './baseAgent.js';
 
-const SYSTEM_INSTRUCTION = `You are OSee AI's External Research & Verification Agent.
+const SYSTEM_INSTRUCTION = `You are Luminous AI's External Research & Verification Agent.
 Retrieve and verify factual specifications, background, or claims about the identified product, landmark, or topic.
 Strictly distinguish retrieved external facts from model-generated reasoning. Never invent URLs or citations.
 Respond in 2-3 concise plain sentences (no markdown headings or bullet walls).`;

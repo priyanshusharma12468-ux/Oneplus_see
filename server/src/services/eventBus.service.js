@@ -72,7 +72,7 @@ class ExecutionEventBus extends EventEmitter {
     job.status = 'failed';
     job.error = {
       code: error?.code || 'ORCHESTRATION_FAILED',
-      message: error?.message || 'Analysis failed.',
+      message: 'Analysis failed. Please try again.',
     };
     job.updatedAt = new Date().toISOString();
     this.emit(`job:${jobId}`, { type: 'error', payload: job.error });

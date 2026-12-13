@@ -11,7 +11,7 @@ import { NavLink } from 'react-router-dom';
 import { OseeLogo } from './OseeLogo.jsx';
 
 const SIDEBAR_ITEMS = [
-  { to: '/scan', label: 'OSee Scanner', icon: ScanLine },
+  { to: '/scan', label: 'Luminous Scanner', icon: ScanLine },
   { to: '/home', label: 'Overview', icon: Home },
   { to: '/chat', label: 'AI Chat', icon: MessageSquare },
   { to: '/library', label: 'Library', icon: FolderOpen },

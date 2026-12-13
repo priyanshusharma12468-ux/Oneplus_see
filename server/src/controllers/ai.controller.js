@@ -20,7 +20,7 @@ export const aiController = {
       const response = await aiProvider.generate({
         model: config.GEMINI_MODEL_FALLBACK || config.GEMINI_MODEL_FAST,
         systemInstruction:
-          'You are OSee AI Translator. Translate text accurately and naturally into the requested target language using its native script (for Hindi use Devanagari script). Return valid JSON: {"translatedText":"string","detectedLanguage":"string","targetLanguage":"string"}',
+          'You are Luminous AI Translator. Translate text accurately and naturally into the requested target language using its native script (for Hindi use Devanagari script). Return valid JSON: {"translatedText":"string","detectedLanguage":"string","targetLanguage":"string"}',
         prompt: `Translate from ${sourceLanguage} to ${targetLanguage}:\n\n${text.slice(0, 4000)}`,
         responseMimeType: 'application/json',
         temperature: 0.1,

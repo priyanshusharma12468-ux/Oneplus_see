@@ -1,6 +1,6 @@
-# OSee AI — Database & Authentication Setup (Supabase)
+# Luminous AI — Database & Authentication Setup (Supabase)
 
-OSee AI uses **Supabase** (PostgreSQL, Supabase Auth, and private Supabase Storage) with strict **Row Level Security (RLS)** so users can only access their own records and images.
+Luminous AI uses **Supabase** (PostgreSQL, Supabase Auth, and private Supabase Storage) with strict **Row Level Security (RLS)** so users can only access their own records and images.
 
 ## 1. Tables Overview
 

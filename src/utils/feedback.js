@@ -32,15 +32,15 @@ export function triggerHaptic(type = 'tap', force = false) {
 
   try {
     if (type === 'shutter') {
-      navigator.vibrate([12, 22, 16]);
+      navigator.vibrate([10, 26, 14]);
     } else if (type === 'success') {
-      navigator.vibrate([10, 28, 14]);
+      navigator.vibrate([8, 36, 12]);
     } else if (type === 'zoom') {
       navigator.vibrate(6);
     } else if (type === 'toggle') {
-      navigator.vibrate(12);
+      navigator.vibrate(10);
     } else {
-      navigator.vibrate(9);
+      navigator.vibrate(7);
     }
   } catch {
     // Ignore vibration errors on restricted devices
@@ -59,84 +59,34 @@ export function playFeedbackSound(type = 'tap', force = false) {
   try {
     const now = ctx.currentTime;
 
-    if (type === 'shutter') {
-      // Crisp 2-stage camera shutter snap (soft mechanical click + high accent)
-      const osc1 = ctx.createOscillator();
-      const gain1 = ctx.createGain();
-      osc1.type = 'triangle';
-      osc1.frequency.setValueAtTime(1150, now);
-      osc1.frequency.exponentialRampToValueAtTime(240, now + 0.036);
-      gain1.gain.setValueAtTime(0.09, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
-      osc1.connect(gain1).connect(ctx.destination);
-      osc1.start(now);
-      osc1.stop(now + 0.04);
-
-      const osc2 = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(1550, now + 0.042);
-      osc2.frequency.exponentialRampToValueAtTime(420, now + 0.075);
-      gain2.gain.setValueAtTime(0.075, now + 0.042);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.078);
-      osc2.connect(gain2).connect(ctx.destination);
-      osc2.start(now + 0.042);
-      osc2.stop(now + 0.08);
-      return;
-    }
-
-    if (type === 'success') {
-      const notes = [587.33, 880];
-      notes.forEach((freq, idx) => {
-        const start = now + idx * 0.06;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.055, start);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.11);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.12);
-      });
-      return;
-    }
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    if (type === 'zoom') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(1180, now);
-      osc.frequency.exponentialRampToValueAtTime(860, now + 0.016);
-      gain.gain.setValueAtTime(0.032, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+    // Short attack and release avoid a click at the audio buffer boundaries.
+    function tone(from, to, length, volume, offset=0, wave='sine') {
+      const start=now+offset;
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
+      osc.type=wave;
+      osc.frequency.setValueAtTime(from,start);
+      osc.frequency.exponentialRampToValueAtTime(to,start+length);
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(volume,start+.003);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+length);
       osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.02);
-      return;
+      osc.start(start);
+      osc.stop(start+length+.002);
     }
-
-    if (type === 'toggle') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(640, now);
-      osc.frequency.exponentialRampToValueAtTime(980, now + 0.026);
-      gain.gain.setValueAtTime(0.055, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.032);
-      return;
+    if(type==='shutter'){
+      tone(1120,230,.043,.072,0,'triangle');
+      tone(1350,420,.048,.045,.036);
+    } else if(type==='success'){
+      tone(587,587,.14,.041);
+      tone(880,880,.17,.036,.065);
+    } else if(type==='zoom'){
+      tone(1120,830,.025,.026);
+    } else if(type==='toggle'){
+      tone(550,830,.055,.042);
+    } else {
+      tone(740,330,.038,.038);
     }
-
-    // Default crisp tactile UI tap
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(860, now);
-    osc.frequency.exponentialRampToValueAtTime(380, now + 0.02);
-    gain.gain.setValueAtTime(0.05, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.026);
   } catch {
     // Ignore audio context errors
   }
@@ -152,6 +102,7 @@ export function triggerFeedback(type = 'tap', { force = false } = {}) {
     lastTapAt = nowMs;
   }
 
-  triggerHaptic(type, force);
-  playFeedbackSound(type, force);
+  const prefs = force ? {} : loadUserPreferences();
+  if (prefs.hapticsEnabled !== false) triggerHaptic(type, true);
+  if (prefs.soundEffectsEnabled !== false) playFeedbackSound(type, true);
 }

@@ -7,7 +7,7 @@ export function notFoundMiddleware(req, res) {
   return sendError(res, {
     statusCode: 404,
     code: 'NOT_FOUND',
-    message: `Route ${req.method} ${req.originalUrl} not found.`,
+    message: 'Route not found.',
     requestId: req.requestId,
   });
 }
@@ -35,15 +35,15 @@ export function errorMiddleware(err, req, res, next) {
     return sendError(res, {
       statusCode: err.statusCode,
       code: err.code,
-      message: err.message,
-      details: err.details || null,
+      message: err.statusCode >= 500 ? 'Service unavailable. Please try again shortly.' : err.message,
+      details: err.statusCode >= 500 ? null : err.details || null,
       requestId: req.requestId,
     });
   }
 
   logger.error('unhandled_server_error', {
     requestId: req.requestId,
-    message: err?.message || 'Unknown error',
+    name: err?.name || 'Error',
     stack: process.env.NODE_ENV === 'development' ? err?.stack : undefined,
   });
 
