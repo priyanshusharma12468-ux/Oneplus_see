@@ -1,7 +1,8 @@
+import {StorageSettings} from '../components/StorageSettings.jsx';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Camera, Check, ChevronRight, Download, Languages, Monitor, Moon,
+  Sparkles, BatteryCharging, HardDrive, ArrowLeft, Camera, Check, ChevronRight, Download, Languages, Monitor, Moon,
   Palette, RotateCcw, ShieldCheck, Sun, Trash2, Vibrate,
 } from 'lucide-react';
 import { useTheme } from '../context/themeContextValue.js';
@@ -10,12 +11,16 @@ import { useScans } from '../hooks/useScans.js';
 import { Modal } from '../components/Modal.jsx';
 import { apiFetch } from '../services/apiClient.js';
 import { playFeedbackSound, triggerHaptic } from '../utils/feedback.js';
-import { loadUserPreferences, resetUserPreferences, saveUserPreferences } from '../utils/preferences.js';
+import { profiles, loadUserPreferences, resetUserPreferences, saveUserPreferences } from '../utils/preferences.js';
 import { LENS_MODE_OPTIONS } from '../utils/oseeOptions.js';
 import { languages } from '../utils/translation.js';
 import '../styles/account.css';
 
+const topics=['Technology','Education','Shopping','Travel','Food','Science','Fashion','Nature','Engineering'];
 const categories=[
+  ['personal','Personal Intelligence',Sparkles,'violet','Your interests and explanation style'],
+  ['performance','Performance & battery',BatteryCharging,'green','Camera quality, analysis and motion'],
+  ['storage','Storage & offline',HardDrive,'blue','Downloads, saved images and cache'],
   ['camera','Camera',Camera,'blue','Startup mode, capture and cropping'],
   ['intelligence','AI & translation',Languages,'purple','Answer detail and translation language'],
   ['appearance','Visual effects',Palette,'violet','Glance intensity and scan glow'],
@@ -105,6 +110,7 @@ export default function SettingsPage(){
   const navigate=useNavigate();
   const {theme,setTheme}=useTheme();
   const [prefs,setPrefs]=useState(loadUserPreferences);
+  const profile=profiles[prefs.performance] || profiles.balanced;
   const category=categories.find(([id])=>id===section);
   if(section && !category) return <Navigate replace to="/settings"/>;
 
@@ -142,6 +148,37 @@ export default function SettingsPage(){
         </div>
       </section>
     </>}
+    {section==='personal' && <>
+      <section><h2>What interests you?</h2>
+        <p className="settings-help">Choose any topics. Luminous will prioritize them when they fit your scan.</p>
+        <div className="interest-grid">{topics.map(topic=>{
+          const selected=prefs.interests.includes(topic);
+          return <button key={topic} aria-pressed={selected} onClick={()=>change('interests',selected?
+            prefs.interests.filter(t=>t!==topic):[...prefs.interests,topic])}>{topic}{selected && <Check size={15}/>}</button>;
+        })}</div>
+      </section>
+      <section><h2>Explanation style</h2><div className="account-glass">
+        {[['auto','Adapt to the object'],['simple','Simple and beginner-friendly'],['professional','Professional and informative'],['technical','Technical and detailed']].map(([id,label])=>
+          <button className="account-row" key={id} aria-pressed={prefs.explanationStyle===id} onClick={()=>change('explanationStyle',id)}>
+            <span className="account-copy">{label}</span>{prefs.explanationStyle===id && <Check/>}
+          </button>)}</div>
+      </section>
+      <p className="settings-help">Your selected topics and style are sent with scans. Your question always comes first.</p>
+    </>}
+    {section==='performance' && <>
+      <section><h2>Performance profile</h2><div className="account-glass">
+        {Object.entries(profiles).map(([id,item])=><button key={id} className="account-row" aria-pressed={id===prefs.performance} onClick={()=>change('performance',id)}>
+          <span className="account-copy"><strong>{item.name}</strong><small>{item.frequency} analysis · {item.height}p preferred</small></span>
+          {id===prefs.performance && <Check/>}
+        </button>)}
+      </div></section>
+      <section className="account-glass">
+        {[['Preferred camera resolution',profile.height+'p'],['Analysis frequency',profile.frequency],['Visual effects',profile.effects],['Estimated battery use',profile.battery]].map(([label,value])=>
+          <div key={label} className="account-row"><span className="account-copy">{label}</span><strong>{value}</strong></div>)}
+        <p className="settings-note">Applies when the camera opens. Available resolution varies by device.</p>
+      </section>
+    </>}
+    {section==='storage' && <StorageSettings prefs={prefs} toggle={toggle}/>}
     {section==='camera' && <>
       <section><h2>Open camera in</h2>
         <div role="group" aria-label="Default mode" className="account-glass">

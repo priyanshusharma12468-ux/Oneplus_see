@@ -1,7 +1,38 @@
-import { getSupabasePublic } from '../config/supabase.js';
+import { createHash } from 'node:crypto';
+import { getSupabaseAdmin, getSupabasePublic } from '../config/supabase.js';
 import { dbService } from '../services/supabaseDb.service.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
+
+// Supabase enforces uniqueness atomically on the private sign-in alias.
+export function accountAlias(username) {
+  return createHash('sha256').update(username).digest('hex')+'@accounts.luminous.invalid';
+}
+
+export async function usernameSession(req,res,next){
+  try {
+    const {username,password,fullName}=req.body;
+    const email=accountAlias(username);
+    const signup=req.path==='/signup';
+    if(signup){
+      const {error}=await getSupabaseAdmin().auth.admin.createUser({
+        email,password,email_confirm:true,
+        app_metadata:{luminous_id:username},user_metadata:{full_name:fullName||username},
+      });
+      if(error){
+        if(['email_exists','user_already_exists'].includes(error.code)) {
+          throw new ApiError(409,'USERNAME_TAKEN','That username is taken. Try another.');
+        }
+        throw new ApiError(400,'SIGNUP_FAILED','Could not create your account. Check your password and try again.');
+      }
+    }
+    const {data,error}=await getSupabasePublic().auth.signInWithPassword({email,password});
+    if(error || !data?.session || data.user?.app_metadata?.luminous_id!==username){
+      throw new ApiError(401,'INVALID_CREDENTIALS',signup?'Account created. Sign in to continue.':'Incorrect username or password.');
+    }
+    return sendSuccess(res,{user:data.user,session:data.session},signup?201:200);
+  } catch(err){next(err);}
+}
 
 export const authController = {
   async register(req, res, next) {

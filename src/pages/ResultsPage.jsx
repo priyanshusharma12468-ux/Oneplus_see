@@ -1,3 +1,4 @@
+import { currentOwner } from '../utils/identity.js';
 import SmartBuy from '../components/SmartBuy.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -304,7 +305,7 @@ export default function ResultsPage() {
   const localMatch = id
     ? loadLocalScans().find((item) => item.id === id || item.scanId === id)
     : null;
-  const initialScan = location.state?.scan || localMatch || sampleMatch || null;
+  const initialScan = (location.state?.owner===currentOwner() && !location.state.scan?.metadataOnly && location.state.scan) || (localMatch?.metadataOnly?null:localMatch) || sampleMatch || null;
   const needsRemoteFetch = Boolean(id && !initialScan);
 
   const [fetchedScan, setFetchedScan] = useState(null);
@@ -1017,32 +1018,8 @@ export default function ResultsPage() {
                   {/* Smart Buy and store searches */}
                   {quickBuyInfo && (
                     <section id="osee-quick-buy-card" className="osee-card">
-                      {categoryLower!=='medicine' && <SmartBuy key={currentScanKey} product={quickBuyInfo.searchQuery || quickBuyInfo.productName}/>}
-                      <div className="osee-buy-links-list">
-                        {quickBuyInfo.links.map((link) => (
-                          <a
-                            key={`${link.store}-${link.url}`}
-                            href={link.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="osee-buy-link-btn"
-                          >
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                              <ShoppingBag size={14} />
-                              <span
-                                style={{
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {link.label}
-                              </span>
-                            </span>
-                            <ExternalLink size={14} style={{ flexShrink: 0 }} />
-                          </a>
-                        ))}
-                      </div>
+                      <SmartBuy key={currentScanKey} links={quickBuyInfo.links} storesOnly={categoryLower==='medicine'}
+                        product={quickBuyInfo.searchQuery || quickBuyInfo.productName || scan.title}/>
                     </section>
                   )}
 
@@ -1521,7 +1498,7 @@ export default function ResultsPage() {
                   };
                   upsertLocalScan(enriched);
                   setCropperOpen(false);
-                  navigate(`/results/${nextResult.scanId}`, { state: { scan: enriched } });
+                  navigate(`/results/${nextResult.scanId}`, { state: { owner:currentOwner(), scan: enriched } });
                 } catch (err) {
                   notify({
                     title: 'Region scan failed',

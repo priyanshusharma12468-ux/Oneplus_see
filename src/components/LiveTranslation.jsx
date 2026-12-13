@@ -1,3 +1,4 @@
+import {performanceProfile} from '../utils/preferences.js';
 import { placeTranslations } from '../utils/translationLayout.js';
 import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { BookOpen, Languages, Pause, Play, X, Check, Search } from 'lucide-react';
@@ -110,11 +111,12 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
     grid.width=grid.height=48;
     const ctx=grid.getContext('2d',{willReadFrequently:true});
     const canvas=document.createElement('canvas');
+    const profile=performanceProfile();
     let timer,last,previous,nextRequest=0;
     async function read() {
       if(signal.aborted) return;
       const video=videoRef.current;
-      let delay=115;
+      let delay=profile.interval>300?250:115;
       try {
         if(document.hidden || !video?.videoWidth || !video.clientWidth || video.readyState<2) return;
         const frame=cameraFrame(video.videoWidth,video.videoHeight,ratio,
@@ -124,7 +126,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         previous=pixels;
         const change=difference(pixels,last);
         if(change<6) {
-          delay=180;
+          delay=Math.max(180,profile.interval);
           return;
         }
         // Let the camera settle before uploading. Only one request runs at a time.
@@ -147,7 +149,7 @@ function CameraCaption({videoRef,zoom,ratio,target}) {
         if(change>14) setCaption(null);
         const file=await encode(canvas,'image/jpeg',.8);
         if(signal.aborted || document.hidden) return;
-        nextRequest=Date.now()+900;
+        nextRequest=Date.now()+profile.translation;
         const {translation}=await translate({task:'live',target:codeFor(target)},file,signal);
         if(signal.aborted || document.hidden || video.readyState<2) return;
         // A response from a previous view should never replace the new view.

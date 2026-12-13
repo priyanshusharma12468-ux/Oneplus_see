@@ -8,8 +8,9 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { NotificationProvider } from './context/NotificationContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { triggerFeedback } from './utils/feedback.js';
-import { applyPreferenceEffects, loadUserPreferences } from './utils/preferences.js';
 
+
+const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
 const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
 const ChatPage = lazy(() => import('./pages/ChatPage.jsx'));
@@ -29,7 +30,7 @@ function PageFallback() {
 
 export default function App() {
   useEffect(() => {
-    applyPreferenceEffects(loadUserPreferences());
+
 
     const handleInteractiveClick = (event) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -59,6 +60,7 @@ export default function App() {
             <Suspense fallback={<PageFallback />}>
               <AnimatePresence mode="wait">
                 <Routes>
+                  <Route path="/auth" element={<AuthPage />} />
                   {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
                   <Route path="/" element={<ScannerPage />} />
                   <Route path="/scan" element={<ScannerPage />} />

@@ -76,3 +76,24 @@ test('live translation returns separate anchored phrases and rejects unsupported
   assert.equal(res.status,200);
   assert.deepEqual(res.body.translation.regions,regions);
 });
+
+test('Smart Buy keeps the lowest supported offer even if another listing is malformed',async t=>{
+  const under={...guide.offers[0],price:390.5};
+  mock(t,async ({prompt})=>{
+    assert.equal(JSON.parse(prompt).budget,400);
+    return {parsedJson:{...guide,offers:[null,guide.offers[0],under]},
+      groundingSources:[{origin:'retrieved',title:'Example',url:'https://example.com/offer',
+        support:[JSON.stringify(guide.offers[0]),JSON.stringify(under)]}]};
+  });
+  const res=await request(app).post('/api/smart-buy').send({product:guide.model,budget:400});
+  assert.equal(res.status,200);
+  assert.deepEqual(res.body.guide.prices.map(p=>p.price),[390.5]);
+});
+
+test('a malformed search response falls back to advice without invented prices',async t=>{
+  mock(t,async ({useSearchGrounding})=>({parsedJson:useSearchGrounding?null:guide}));
+  const res=await request(app).post('/api/smart-buy').send({product:guide.model,budget:400});
+  assert.equal(res.status,200);
+  assert.equal(res.body.guide.researched,false);
+  assert.deepEqual(res.body.guide.prices,[]);
+});

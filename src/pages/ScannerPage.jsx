@@ -1,3 +1,4 @@
+import { currentOwner } from '../utils/identity.js';
 import { LENS_MODE_OPTIONS as OSEE_MODES } from '../utils/oseeOptions.js';
 import { brightScene, cameraFrame, toneCurve } from '../utils/cameraFrame.js';
 import { Modal } from '../components/Modal.jsx';
@@ -59,7 +60,8 @@ const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
 export default function ScannerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const prefersReducedMotion = useReducedMotion();
+  const [initialPrefs] = useState(() => loadUserPreferences());
+  const prefersReducedMotion = useReducedMotion() || initialPrefs.performance==='saver';
   const modeHighlight = (
     <motion.span aria-hidden="true" className="osee-selection"
       layoutId={prefersReducedMotion ? undefined : 'capture-selection'}
@@ -98,7 +100,6 @@ export default function ScannerPage() {
   const [isPinching, setIsPinching] = useState(false);
   const [pipExpanded, setPipExpanded] = useState(true);
 
-  const [initialPrefs] = useState(() => loadUserPreferences());
   const [productNames, setProductNames] = useState(initialPrefs.liveProductNames === true);
   const [productConsent, setProductConsent] = useState(false);
   function enableNames(enabled) {
@@ -156,9 +157,9 @@ export default function ScannerPage() {
       setBright(last);
     }
     measure();
-    const timer = setInterval(measure,600);
+    const timer = setInterval(measure,initialPrefs.performance==='saver'?1200:600);
     return () => clearInterval(timer);
-  },[cameraActive,hdrMode,frameRatio,digitalZoomScale,videoRef]);
+  },[cameraActive,hdrMode,frameRatio,digitalZoomScale,videoRef,initialPrefs.performance]);
 
   const handleZoomChange = useCallback(
     (nextZoomVal) => {
@@ -293,7 +294,7 @@ export default function ScannerPage() {
         };
         upsertLocalScan(enrichedResult);
         triggerFeedback('success');
-        navigate(`/results/${result.scanId}`, { state: { scan: enrichedResult } });
+        navigate(`/results/${result.scanId}`, { state: { owner:currentOwner(), scan: enrichedResult } });
       } catch (err) {
         if (!controller.signal.aborted && err.code !== 'ABORTED') {
           const message = err.message || 'Image analysis failed.';
@@ -960,7 +961,7 @@ export default function ScannerPage() {
                 openReader={()=>{stopCamera();setExploring(true);}} />
             </Suspense>
           )}
-          {cameraActive && mode === 'auto' && !previewUrl && !analyzing ? (
+          {cameraActive && initialPrefs.localRecognition && mode === 'auto' && !previewUrl && !analyzing ? (
             <LiveObjectCard videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
               paused={productConsent || isPinching || toolsOpen || showPromptBar || cropperOpen} />
           ) : <FocusCorners />}

@@ -1,3 +1,4 @@
+import { currentOwner, guestId } from '../utils/identity.js';
 const configuredApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const isLegacyOrLocalConfiguredUrl =
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredApiBaseUrl) ||
@@ -43,12 +44,20 @@ export function getApiBaseUrl() {
   return API_BASE_URL;
 }
 
-export async function apiFetch(path, options = {}) {
-  const token = await tokenGetter();
-  const headers = new Headers(options.headers || {});
+export async function identityHeaders(){
+  const owner=currentOwner();
+  const token=await tokenGetter();
+  if(owner!==currentOwner()) throw new Error('Account changed. Please retry.');
+  if(token) return { Authorization:'Bearer '+token };
+  if(!owner.startsWith('guest:')) throw new Error('Sign in again to continue.');
+  return {'X-Luminous-Guest':guestId()};
+}
 
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
+export async function apiFetch(path, options = {}) {
+  const owner=currentOwner();
+  const headers = new Headers(options.headers || {});
+  if(!['/api/auth/signin','/api/auth/signup','/api/auth/login'].includes(path)){
+    for(const [key,value] of Object.entries(await identityHeaders())) headers.set(key,value);
   }
 
   const isFormData = options.body instanceof FormData;
@@ -76,6 +85,7 @@ export async function apiFetch(path, options = {}) {
   if (response.ok && contentType.startsWith('image/')) return response.blob();
   const data = contentType.includes('application/json') ? await response.json() : null;
 
+  if(owner!==currentOwner()) throw new Error('Account changed. Please retry.');
   if (!response.ok) {
     throw new ApiClientError(
       data?.error?.message || `Request failed with status ${response.status}.`,

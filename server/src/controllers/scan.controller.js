@@ -1,3 +1,4 @@
+import { explanationGuidance } from '../schemas/scan.schema.js';
 // DB-bypass mode: no Supabase storage or DB — image is kept in-memory for analysis.
 import crypto from 'node:crypto';
 import { config } from '../config/env.js';
@@ -42,7 +43,7 @@ export const scanController = {
       req.query.stream === 'true' ||
       (req.headers.accept && req.headers.accept.includes('text/event-stream'));
 
-    const jobId = req.headers['x-job-id'] || crypto.randomUUID();
+    const jobId = crypto.randomUUID();
     const userId = req.user?.id || 'guest';
     const scanId = crypto.randomUUID();
     let unsubscribe = null;
@@ -86,6 +87,7 @@ export const scanController = {
               mimeType: validatedSecondFile.mimeType,
             }
           : null,
+        guidance:explanationGuidance(req.body),
         prompt: req.body.prompt,
         mode: req.body.mode,
       });
@@ -219,7 +221,11 @@ export const scanController = {
 
   async deleteScan(req, res, next) {
     try {
+      if(memoryStore.scans.get(req.params.id)?.userId!==req.user.id) return res.sendStatus(404);
       memoryStore.scans.delete(req.params.id);
+      for(const [key,item] of memoryStore.savedItems){
+        if(item.user_id===req.user.id && item.scan_id===req.params.id) memoryStore.savedItems.delete(key);
+      }
       return sendSuccess(res, { deletedId: req.params.id });
     } catch (err) {
       return next(err);

@@ -1,3 +1,4 @@
+import {performanceProfile} from '../utils/preferences.js';
 import { createZoomWriter } from '../utils/cameraZoom.js';
 import { cameraFrame, toneMap } from '../utils/cameraFrame.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -99,14 +100,15 @@ export function useCamera() {
         let stream = null;
         let lastError = null;
 
+        const {width,height}=performanceProfile();
+        const resolution={width:{ideal:width},height:{ideal:height}};
         const candidateConstraints = preferredDeviceId
-          ? [{ video: { deviceId: { exact: preferredDeviceId } }, audio: false }]
+          ? [{ video: { ...resolution, deviceId: { exact: preferredDeviceId } }, audio: false }]
           : [
               {
                 video: {
                   facingMode: { ideal: requestedFacing },
-                  width: { ideal: 1280 },
-                  height: { ideal: 720 },
+                  ...resolution,
                 },
                 audio: false,
               },
@@ -134,7 +136,7 @@ export function useCamera() {
             if (!mountedRef.current || attemptId !== attemptIdRef.current) break;
             try {
               stream = await tryOpenStream({
-                video: { deviceId: { exact: device.deviceId } },
+                video: { ...resolution, deviceId: { exact: device.deviceId } },
                 audio: false,
               });
               break;

@@ -8,6 +8,13 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react(), {
+    name: 'offline-assets',
+    enforce:'post',
+    generateBundle(_,bundle){
+      const assets=Object.keys(bundle).filter(file=>file.startsWith('assets/') && /\.(js|mjs|css|wasm|woff2)$/.test(file));
+      this.emitFile({type:'asset',fileName:'offline-assets.json',source:JSON.stringify(assets.map(file=>'/'+file))});
+    },
+  }, {
     name: 'protect-browser-config',
     configResolved({env}) {
       for (const [name,value] of Object.entries(env)) {

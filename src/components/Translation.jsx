@@ -1,3 +1,4 @@
+import { scoped, personalStorage } from '../utils/identity.js';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, BookOpen, Languages, Loader2, Trash2, Volume2 } from 'lucide-react';
 import { codeFor, convertPrices, languages, localTranslate, translate } from '../utils/translation.js';
@@ -5,7 +6,7 @@ import '../styles/translation.css';
 
 const savedKey='lumio.translations.v1';
 function savedReads(){
-  try {const list=JSON.parse(localStorage.getItem(savedKey));return Array.isArray(list)?list:[];}
+  try {const list=JSON.parse(personalStorage().getItem(scoped(savedKey)));return Array.isArray(list)?list:[];}
   catch {return [];}
 }
 function speak(text,lang){
@@ -24,7 +25,7 @@ function Passage({label,text,lang}){
   </article>;
 }
 function Prices({prices}){
-  const [currency,setCurrency]=useState(()=>localStorage.getItem('lumio.currency')||'INR');
+  const [currency,setCurrency]=useState(()=>personalStorage().getItem(scoped('lumio.currency'))||'INR');
   const [lines,setLines]=useState([]);
   useEffect(()=>{
     const controller=new AbortController();
@@ -35,7 +36,7 @@ function Prices({prices}){
   },[prices,currency]);
   return <article><div className="tr-line"><strong>Prices</strong>
     <select value={currency} aria-label="Preferred currency" onChange={e=>{
-      setLines([]);setCurrency(e.target.value);localStorage.setItem('lumio.currency',e.target.value);
+      setLines([]);setCurrency(e.target.value);personalStorage().setItem(scoped('lumio.currency'),e.target.value);
     }}>{(Intl.supportedValuesOf?.('currency')||['INR','USD','GBP','EUR','JPY','AUD','CAD']).map(c=><option key={c}>{c}</option>)}</select>
     </div>
     {lines.map((line,i)=><p key={i}>{line}</p>)}
@@ -109,7 +110,7 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
   },[file]);
 
   function store(list){
-    try {localStorage.setItem(savedKey,JSON.stringify(list));setSaved(list);setNotice('Saved translations updated on this device.');}
+    try {personalStorage().setItem(scoped(savedKey),JSON.stringify(list));setSaved(list);setNotice('Saved translations updated on this device.');}
     catch {setNotice('Could not save. Check browser storage.');}
   }
   function changeTab(name){setTab(name);setAnswer(null);setNotice('');}

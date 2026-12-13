@@ -1,3 +1,4 @@
+import { currentOwner, scoped, personalStorage } from '../utils/identity.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { libraryService } from '../services/libraryService.js';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
@@ -6,7 +7,7 @@ import {
   clearLocalScans,
   loadLocalScans,
   removeLocalScan,
-  upsertLocalScan,
+  cacheScans,
 } from '../utils/localScans.js';
 import {
   clearAllScanCollections,
@@ -20,7 +21,7 @@ const DELETED_SCAN_IDS_KEY = 'osee_deleted_scan_ids_v1';
 
 function readDeletedIds() {
   try {
-    const raw = window.localStorage.getItem(DELETED_SCAN_IDS_KEY);
+    const raw = personalStorage().getItem(scoped(DELETED_SCAN_IDS_KEY));
     const parsed = raw ? JSON.parse(raw) : [];
     return new Set(Array.isArray(parsed) ? parsed : []);
   } catch {
@@ -34,7 +35,7 @@ function recordDeletedId(scanId) {
     next.add(scanId);
     // Keep bounded so localStorage stays tiny
     const list = Array.from(next).slice(-100);
-    window.localStorage.setItem(DELETED_SCAN_IDS_KEY, JSON.stringify(list));
+    personalStorage().setItem(scoped(DELETED_SCAN_IDS_KEY), JSON.stringify(list));
   } catch {
     // Ignore storage quota / private mode failures
   }
@@ -50,6 +51,7 @@ export function useScans({ autoFetch = true } = {}) {
 
   const fetchScans = useCallback(
     async ({ search = '', category = '' } = {}) => {
+      const owner=currentOwner();
       setLoading(true);
       setError(null);
       try {
@@ -57,6 +59,7 @@ export function useScans({ autoFetch = true } = {}) {
           scanService.listScans({ search, category }),
           libraryService.listSaved().catch(() => ({ savedItems: [] })),
         ]);
+        if(owner!==currentOwner()) return;
         const rawScans = [...(scansRes.scans || []), ...loadLocalScans()];
         const deletedIds = readDeletedIds();
         const seenIds = new Set();
@@ -68,12 +71,7 @@ export function useScans({ autoFetch = true } = {}) {
             return true;
           })
           .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-        for (const remoteItem of scansRes.scans || []) {
-          const key = remoteItem.id || remoteItem.scanId;
-          if (key && !deletedIds.has(key)) {
-            upsertLocalScan(remoteItem);
-          }
-        }
+        if(scansRes.scans?.length) cacheScans(liveScans);
         setScans(liveScans.length > 0 ? liveScans : showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
         const activeSaved = (savedRes.savedItems || []).filter((item) => !deletedIds.has(item.scan_id));
         setSavedItems(activeSaved);
@@ -154,6 +152,7 @@ export function useScans({ autoFetch = true } = {}) {
 
   const toggleSavedScan = useCallback(
     async (scanId) => {
+      const owner=currentOwner();
       if (!scanId) return false;
       const currentlySaved = savedScanIdSet.has(scanId);
       if (currentlySaved) {
@@ -162,6 +161,7 @@ export function useScans({ autoFetch = true } = {}) {
           await libraryService.deleteSaved(backendItem.id).catch(() => {});
           setSavedItems((prev) => prev.filter((item) => item.id !== backendItem.id));
         }
+        if(owner!==currentOwner()) return false;
         setCollections(setScanCollectionFlag(scanId, 'saved', false));
         return false;
       }
@@ -173,6 +173,7 @@ export function useScans({ autoFetch = true } = {}) {
       } catch {
         // Still allow local bookmark even if serverless memory evicted original scan record
       }
+      if(owner!==currentOwner()) return false;
       setCollections(setScanCollectionFlag(scanId, 'saved', true));
       return true;
     },

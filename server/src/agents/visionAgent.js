@@ -57,7 +57,7 @@ export class VisionAgent extends BaseAgent {
 
     const response = await aiProvider.generate({
       model: this.model,
-      systemInstruction: SYSTEM_INSTRUCTION,
+      systemInstruction: SYSTEM_INSTRUCTION + (context.guidance || ''),
       prompt: promptText,
       image: context.image,
       responseMimeType: 'application/json',

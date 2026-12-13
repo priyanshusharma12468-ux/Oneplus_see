@@ -1,6 +1,24 @@
 import { z } from 'zod';
 
+const interests={
+  Technology:'hardware, features and compatibility',Education:'core concepts and examples',
+  Shopping:'value, price context and alternatives',Travel:'local context and travel uses',
+  Food:'ingredients and culinary uses',Science:'evidence and underlying principles',
+  Fashion:'style, materials and pairing',Nature:'habitat and natural features',
+  Engineering:'components, design and mechanical tradeoffs',
+};
+const styles={simple:'Use everyday words and explain jargon.',professional:'Use a clear professional overview.',
+  technical:'Give precise technical detail with relevant units.',auto:'Adapt vocabulary and depth to the subject.'};
+export function explanationGuidance({interests:choices=[],explanationStyle='auto'}){
+  const focus=choices.map(key=>interests[key]).join('; ');
+  return '\n'+styles[explanationStyle]+(focus?' Prioritize relevant details on '+focus+'.':'')+
+    ' Answer the explicit question first. Never invent specifications or prices. Preserve safety guidance and output format.';
+}
+
 export const scanRequestBodySchema = z.object({
+  interests:z.string().max(120).default('').transform(value=>value?value.split(','):[])
+    .pipe(z.array(z.enum(Object.keys(interests))).max(9)),
+  explanationStyle:z.enum(Object.keys(styles)).default('auto'),
   prompt: z.string().trim().max(1000).optional().default(''),
   mode: z.enum(['auto', 'compare', 'vision', 'ocr', 'food', 'product']).optional().default('auto'),
   compareLayout: z.enum(['single', 'two']).optional().default('single'),

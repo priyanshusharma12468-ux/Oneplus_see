@@ -10,6 +10,7 @@ export const libraryController = {
       const { scanId, scanResultId, notes, tags } = req.body;
       const scan = memoryStore.scans.get(scanId);
 
+      if(scan?.userId!==userId) return res.sendStatus(404);
       const saved = {
         id: crypto.randomUUID(),
         user_id: userId,
@@ -57,6 +58,7 @@ export const libraryController = {
 
   async deleteSaved(req, res, next) {
     try {
+      if(memoryStore.savedItems.get(req.params.id)?.user_id!==req.user.id) return res.sendStatus(404);
       memoryStore.savedItems.delete(req.params.id);
       return sendSuccess(res, { deletedId: req.params.id });
     } catch (err) {

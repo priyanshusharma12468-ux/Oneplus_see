@@ -249,3 +249,10 @@ ol {
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+:root[data-performance=saver] :is(button,a,.account-page,.osee-app-frame::before,.osee-focus-frame,.tr-overlay,.tr-tools) {
+  transition-duration:0s!important;animation:none!important;
+}
+:root[data-performance=saver] .osee-app-frame::before {animation:none}
+:root[data-performance=saver] .osee-mobile-viewport {--camera-filter:blur(5px)}
+:root[data-performance=high] .osee-mobile-viewport {--camera-filter:blur(22px) saturate(165%)}

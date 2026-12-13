@@ -1,3 +1,4 @@
+import { scoped, personalStorage } from '../utils/identity.js';
 const COLLECTIONS_KEY = 'osee_scan_collections_v1';
 
 const EMPTY_COLLECTIONS = {
@@ -12,7 +13,7 @@ function normalizeArray(val) {
 
 export function loadScanCollections() {
   try {
-    const raw = window.localStorage.getItem(COLLECTIONS_KEY);
+    const raw = personalStorage().getItem(scoped(COLLECTIONS_KEY));
     if (!raw) return { ...EMPTY_COLLECTIONS };
     const parsed = JSON.parse(raw);
     return {
@@ -32,7 +33,7 @@ function saveScanCollections(next) {
     important: normalizeArray(next?.important),
   };
   try {
-    window.localStorage.setItem(COLLECTIONS_KEY, JSON.stringify(normalized));
+    personalStorage().setItem(scoped(COLLECTIONS_KEY), JSON.stringify(normalized));
   } catch {
     // Ignore storage quota or private browsing errors
   }

@@ -1,3 +1,5 @@
+import {useAuth} from '../context/authContextValue.js';
+import {accountLabel,currentOwner} from '../utils/identity.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Bookmark, Camera, ChevronRight, Clock, Heart, Pencil, ScanLine, Star } from 'lucide-react';
@@ -8,14 +10,15 @@ import { Modal } from '../components/Modal.jsx';
 import '../styles/account.css';
 
 function initials(name) {
-  const words=name.trim().split(/\s+/);
+  const words=String(name || 'Guest').trim().split(/\s+/);
   return (words.length>1 ? words[0][0]+words.at(-1)[0] : words[0].slice(0,2)).toUpperCase();
 }
 
 export default function ProfilePage(){
+  const {user,signOut}=useAuth();
   const {notify}=useNotifications();
   const {scans,loading,error,savedScanIdSet,likedScanIdSet,importantScanIdSet}=useScans();
-  const [name,setName]=useState(()=>loadUserPreferences().displayName);
+  const [name,setName]=useState(()=>loadUserPreferences().displayName || user?.user_metadata?.full_name || accountLabel(user));
   const [draft,setDraft]=useState(null);
   const groups=[
     ['all','All scans',Clock,'violet',null],
@@ -43,8 +46,18 @@ export default function ProfilePage(){
       <section className="profile-identity account-glass">
         <div className="profile-avatar" aria-hidden="true">{initials(name)}</div>
         <h2>{name}</h2>
+        <span className="identity-handle">{user?accountLabel(user):'Guest session · This tab only'}</span>
         <button onClick={()=>setDraft(name)}><Pencil size={14}/> Edit name</button>
       </section>
+      {!user && <section className="account-glass identity-invite">
+        <h2>Your Luminous ID</h2>
+        <p>Keep your scans and preferences separate. Guest scans stay in this tab.</p>
+        <div><Link to="/auth?new" className="identity-primary">Create ID</Link><Link to="/auth">Sign in</Link></div>
+      </section>}
+      <Link className="account-glass account-row" to="/settings/personal">
+        <span className="account-badge"><Star/></span>
+        <span className="account-copy"><strong>Personal Intelligence</strong><small>Interests and explanation style</small></span><ChevronRight/>
+      </Link>
       <section>
         <h2>Collections</h2>
         <div className="profile-grid">
@@ -60,7 +73,7 @@ export default function ProfilePage(){
         <div className="account-title"><h2>Recent scans</h2><Link to="/history">View all</Link></div>
         <div className="account-glass">
           {scans.slice(0,3).map(scan=>
-            <Link key={scan.id||scan.scanId} to={'/results/'+(scan.id||scan.scanId)} state={{scan}} className="account-row">
+            <Link key={scan.id||scan.scanId} to={'/results/'+(scan.id||scan.scanId)} state={{owner:currentOwner(),scan}} className="account-row">
               {scan.imageUrl ? <img src={scan.imageUrl} alt=""/> : <span className="account-badge"><ScanLine/></span>}
               <span className="account-copy"><strong>{scan.title}</strong><small>{scan.category}
                 {scan.createdAt && ' · '+new Date(scan.createdAt).toLocaleDateString()}</small></span>
@@ -73,6 +86,7 @@ export default function ProfilePage(){
           </div>}
         </div>
       </section>
+      {user && <button className="identity-logout" onClick={()=>signOut().catch(err=>notify({title:'Sign out failed',message:err.message,type:'error'}))}>Sign out</button>}
     </div>
     <Modal open={draft!==null} title="Edit profile" onClose={()=>setDraft(null)}>
       <form className="account-edit" onSubmit={save}>

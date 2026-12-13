@@ -1,17 +1,16 @@
+import {createHash,randomUUID} from 'node:crypto';
 import { getSupabasePublic } from '../config/supabase.js';
 import { ApiError } from '../utils/apiError.js';
 
 export async function authMiddleware(req, _res, next) {
   try {
-    const autoBypassOnVercel =
-      process.env.VERCEL === '1' && !process.env.SUPABASE_URL && process.env.DB_BYPASS !== 'false';
-    if (process.env.DB_BYPASS === 'true' || autoBypassOnVercel) {
-      req.user = req.user || { id: 'guest', email: 'guest@local' };
-      req.accessToken = null;
+    const authHeader = req.headers.authorization || '';
+    const guest=req.headers['x-luminous-guest'];
+    if(!authHeader && !req.originalUrl.startsWith('/api/auth/') &&
+       typeof guest==='string' && /^[a-f0-9]{64}$/.test(guest)){
+      req.user={id:'guest:'+createHash('sha256').update(guest).digest('hex')};
       return next();
     }
-
-    const authHeader = req.headers.authorization || '';
     if (!authHeader.startsWith('Bearer ')) {
       throw new ApiError(401, 'UNAUTHORIZED', 'Missing or invalid authorization token.');
     }
@@ -34,4 +33,10 @@ export async function authMiddleware(req, _res, next) {
   } catch (err) {
     return next(err);
   }
+}
+
+export function optionalScanAuth(req,res,next){
+  if(req.headers.authorization || req.headers['x-luminous-guest']) return authMiddleware(req,res,next);
+  req.user={id:'anonymous:'+randomUUID()};
+  next();
 }

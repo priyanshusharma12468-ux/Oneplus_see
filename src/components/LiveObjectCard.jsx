@@ -1,3 +1,5 @@
+import {canDownload,installed} from '../utils/offline.js';
+import {performanceProfile} from '../utils/preferences.js';
 import { apiFetch } from '../services/apiClient.js';
 import { createProductReader, productRegion } from '../utils/productReader.js';
 import { useEffect, useRef, useState } from 'react';
@@ -82,25 +84,32 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
   const [worker, setWorker] = useState(null);
 
   useEffect(() => {
-    const detector = new Worker('/live-detector.js');
-    const fail = (event) => {
-      console.warn('Live detection unavailable', event.message || event.data?.error);
-      setError(true);
-      detector.terminate();
-    };
-    detector.onerror = fail;
-    detector.onmessage = (event) => {
-      if (event.data.error) fail(event);
-      else if (event.data.ready) setWorker(detector);
-    };
-    detector.postMessage({ runtime, simd: files(loader, binary), scalar: files(scalarLoader, scalarBinary) });
-    return () => detector.terminate();
+    let stopped=false,detector;
+    async function start(){
+      if(!canDownload() && !(await installed())) return;
+      if(stopped) return;
+      detector = new Worker('/live-detector.js');
+      const fail = (event) => {
+        console.warn('Live detection unavailable', event.message || event.data?.error);
+        setError(true);
+        detector.terminate();
+      };
+      detector.onerror = fail;
+      detector.onmessage = (event) => {
+        if (event.data.error) fail(event);
+        else if (event.data.ready) setWorker(detector);
+      };
+      detector.postMessage({ runtime, simd: files(loader, binary), scalar: files(scalarLoader, scalarBinary) });
+    }
+    start().catch(()=>{if(!stopped)setError(true);});
+    return () => {stopped=true;detector?.terminate();};
   }, [retry]);
 
   useEffect(() => {
     if (!worker || paused || error) return;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { alpha: false });
+    const {interval}=performanceProfile();
     const track = createTracker();
     const reader = createProductReader(lookupProduct, cooldown.current);
     const thumbnail = document.createElement('canvas');
@@ -150,14 +159,14 @@ export function LiveObjectCard({ videoRef, zoom, paused, productNames }) {
       const visible = stage && !document.hidden && stage.clientHeight >= 112;
       const tracked = track(visible && next ? { ...next, ...positionCard(next, frame, area) } : null);
       let product;
-      if (productNames && visible && video.readyState >= 2 && video.clientWidth && video.clientHeight) {
+      if (productNames && navigator.onLine && visible && video.readyState >= 2 && video.clientWidth && video.clientHeight) {
         product = sampleProduct(reader, grid, canvas, video, zoom, next, data.detections);
       } else reader.reset();
       if (product) {
         const anchor = next ?? { x: 0.5, bottom: 0.72 };
         setObject({ ...product, ...positionCard(anchor, frame, area), bounds: tracked?.bounds, label: 'product-' + product.name });
       } else setObject(visible ? tracked : null);
-      timer = setTimeout(capture, 220);
+      timer = setTimeout(capture, interval);
     }
     worker.addEventListener('message', receive);
     timer = setTimeout(() => {

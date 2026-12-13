@@ -116,3 +116,35 @@
   .account-page .account-row:active {scale:.98;transition-duration:.08s}
 }
 @keyframes account-enter {from {opacity:.55;transform:perspective(800px) translateY(6px) rotateX(-2deg)}}
+
+.identity-screen {display:grid;place-items:center;min-height:100dvh;padding:22px 15px;background:radial-gradient(ellipse at top right,#7961ff33,transparent 65%),var(--bg-page)}
+.identity-panel {display:grid;gap:15px;width:min(100%,410px);padding:24px;border-radius:30px;box-shadow:0 16px 55px #13144917}
+.identity-panel a,.identity-mark,.identity-primary,.identity-invite>div,.history-owner {display:flex;align-items:center;gap:9px}
+.identity-panel h1 {font-size:28px;letter-spacing:-.04em;margin:0}
+.identity-panel p,.identity-invite p,.identity-panel small,.identity-handle {margin:0;color:var(--text-secondary);font-size:14px;overflow-wrap:anywhere}
+.identity-panel small {font-size:12px}
+.identity-panel form,.identity-panel label {display:grid;gap:9px;min-width:0}
+.identity-panel label {font-size:14px;font-weight:600}
+.identity-panel input {font-size:16px;background:var(--bg-muted);width:100%;min-width:0;border-radius:15px;border:1px solid var(--border-subtle);padding:12px}
+.identity-password {display:flex;position:relative}
+.identity-password input {padding-right:48px}
+.identity-password button {position:absolute;inset:0 0 0 auto;width:44px}
+.identity-mark {font-weight:700;color:#8876ff}
+.identity-primary {border-radius:18px;justify-content:center;background:linear-gradient(130deg,#725fe2,#4935af);color:white;min-height:46px;padding:0 20px;font-weight:650}
+.identity-invite {padding:19px}
+.identity-invite>div {margin-top:14px;gap:24px}
+.identity-panel [role=alert],.identity-logout {color:var(--accent-danger,#dd4156)}
+.identity-logout {padding:14px;font-weight:600}
+.history-owner {padding:14px 16px;text-align:left;width:100%;font-size:13px}
+.history-owner .account-copy {flex:1;overflow-wrap:anywhere}
+.history-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.history-filters button {display:grid;gap:6px;justify-items:center;border:1px solid var(--border-subtle);border-radius:19px;background:var(--bg-surface);font-size:12px;padding:12px 0}
+.history-filters strong {font-size:20px;line-height:1}
+.history-filters button[aria-pressed=true] {background:linear-gradient(140deg,#7563e8,#4932ac);color:white;box-shadow:0 7px 18px #5440c42e}
+
+.interest-grid {display:flex;flex-wrap:wrap;gap:8px}
+.interest-grid button {display:flex;align-items:center;gap:5px;font-weight:600;font-size:14px;padding:11px 15px;border-radius:24px;background:var(--bg-surface);border:1px solid var(--border-subtle)}
+.interest-grid button[aria-pressed=true] {color:white;background:linear-gradient(120deg,#7361dc,#4938ae)}
+.settings-help {color:var(--text-secondary);font-size:14px;margin:0 0 14px}
+.account-row[aria-pressed=true] {color:var(--ink)}
+.storage-meter {width:100%;height:9px;accent-color:#7864e7}

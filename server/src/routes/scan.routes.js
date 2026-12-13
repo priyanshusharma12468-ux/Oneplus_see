@@ -5,7 +5,7 @@ import { identifyProduct } from '../controllers/productId.js';
 import { seeThrough } from '../controllers/seeThrough.js';
 import { Router } from 'express';
 import { scanController } from '../controllers/scan.controller.js';
-import { authMiddleware } from '../middleware/auth.middleware.js';
+import { authMiddleware, optionalScanAuth } from '../middleware/auth.middleware.js';
 import { publicAiRateLimiter } from '../middleware/rateLimit.middleware.js';
 import { simulationUpload, uploadImageMiddleware } from '../middleware/upload.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
@@ -24,6 +24,7 @@ router.post('/seethrough', publicAiRateLimiter, uploadImageMiddleware, seeThroug
 router.post(
   '/scan',
   publicAiRateLimiter,
+  optionalScanAuth,
   uploadImageMiddleware,
   validate(scanRequestBodySchema),
   scanController.createScan

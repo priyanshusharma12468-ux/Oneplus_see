@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ShoppingBag, ExternalLink } from 'lucide-react';
 import { apiFetch } from '../services/apiClient.js';
+import {parseBudget,storeSearches} from '../utils/smartBuy.js';
 import '../styles/smartBuy.css';
 
 const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2});
@@ -18,7 +19,35 @@ function CompareQuotes({budget}) {
       {budget>0 && (low>budget?' · Both exceed your budget':' · Within budget')}</p>}
   </details>;
 }
-export default function SmartBuy({product}){
+function Stores({links}){
+  return (<div className="osee-buy-links-list">
+    {links.map((link) => (
+      <a
+        key={`${link.store}-${link.url}`}
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="osee-buy-link-btn"
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <ShoppingBag size={14} />
+          <span
+            style={{
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {link.label}
+          </span>
+        </span>
+        <ExternalLink size={14} style={{ flexShrink: 0 }} />
+      </a>
+    ))}
+  </div>);
+}
+
+export default function SmartBuy({product,links,storesOnly}){
   const [model,setModel]=useState(String(product || '').slice(0,160));
   const [guide,setGuide]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -26,33 +55,51 @@ export default function SmartBuy({product}){
   const [budget,setBudget]=useState('');
   const [priority,setPriority]=useState('');
   const controller=useRef(null);
+  const limit=parseBudget(budget);
+  const name=model.trim();
+  const valid=name.length>=2 && limit!==null;
+  const matches=guide?.prices.filter(item=>limit===undefined || item.price<=limit) ?? [];
+  const customSearch=limit!==undefined || name!==product;
+  const stores=customSearch ? storeSearches(name,limit) : links;
   useEffect(()=>()=>controller.current?.abort(),[]);
   async function research(e){
     e.preventDefault();
     if(busy) return;
+    if(!valid){
+      setError(name.length<2?'Enter the product name and model.':'Enter a budget from ₹1 to ₹1,00,00,00,000 with up to two decimal places.');
+      return;
+    }
+    e.currentTarget.querySelector('input:focus')?.blur();
     controller.current=new AbortController();
     setBusy(true);setError('');setGuide(null);
     try {
       const result=await apiFetch('/api/smart-buy',{
         method:'POST',signal:controller.current.signal,
-        body:JSON.stringify({product:model,priority,budget:budget?Number(budget):undefined}),
+        body:JSON.stringify({product:name,priority:priority.trim(),budget:limit}),
       });
+      if(!result?.guide) throw new Error('No buying guide returned. Try the store searches below.');
       setGuide(result.guide);
-    } catch(err) {setError(err.message);}
+    } catch(err) {
+      setError(err.status===429?'Search limit reached. Try the store searches below.':
+        err.status>=500?'Live search is unavailable. Try the store searches below.':err.message);
+    }
     finally {setBusy(false);}
   }
-  return <div className="smart-buy">
+  if(storesOnly) return <Stores links={links}/>;
+  return <>
+  <div className="smart-buy">
     <h3><ShoppingBag size={18}/>Smart Buy</h3>
-    <form onSubmit={research} onChange={()=>{setGuide(null);setError('');}}>
+    <form noValidate onSubmit={research} onChange={()=>{setGuide(null);setError('');}}>
       <input aria-label="Product and model" maxLength={160} value={model} required disabled={busy}
         onChange={e=>setModel(e.target.value)} placeholder="Product and exact model"/>
       <div>
-        <input aria-label="Maximum budget in rupees" type="number" min="1" max="1000000000" placeholder="Budget ₹"
+        <input aria-label="Maximum budget in rupees" type="text" inputMode="decimal" enterKeyHint="search" maxLength={24} placeholder="Budget ₹"
+          aria-invalid={limit===null}
           value={budget} disabled={busy} onChange={e=>setBudget(e.target.value)}/>
         <input aria-label="What matters most" maxLength={150} value={priority} placeholder="e.g. battery life" disabled={busy}
           onChange={e=>setPriority(e.target.value)}/>
       </div>
-      <button disabled={busy||model.trim().length<2}>{busy?'Checking sources…':'Should I buy it?'}</button>
+      <button type="submit" disabled={busy}>{busy?'Checking sources…':limit?'Search up to '+money.format(limit):'Search prices & advice'}</button>
     </form>
     {error && <p role="alert">{error}</p>}
     {guide && <div className="buy-report">
@@ -64,21 +111,26 @@ export default function SmartBuy({product}){
       </div>
       {guide.exact && <>
         <h4>Price comparison · India</h4>
-        {!guide.prices.length && <p>No matching prices from sources. Check the model and final price in store.</p>}
-        {guide.prices.map(({store,url,price})=><a key={store} href={url} target="_blank" rel="noopener noreferrer">
+        {!matches.length && <p>{limit?'No verified offers up to '+money.format(limit)+'.':'No verified offers found.'} Check the store searches below.</p>}
+        {matches.map(({store,url,price})=><a key={store} href={url} target="_blank" rel="noopener noreferrer">
           {store} <strong>{money.format(price)}</strong> <ExternalLink size={14}/>
         </a>)}
-        {!!guide.prices.length && <small>Search results can change. Check shipping, warranty and final checkout price.</small>}
+        {!!matches.length && <small>Search results can change. Check shipping, warranty and final checkout price.</small>}
         {[[guide.specs,'Specifications'],[guide.pros,'Pros'],[guide.cons,'Cons']].map(([items,label])=>
           items.length>0 && <section key={label}><h4>{label}</h4><ul>{items.map((s,i)=><li key={i}>{s}</li>)}</ul></section>)}
         {guide.alternatives.length>0 && <h4>Also consider</h4>}
-        {guide.alternatives.map(({name,reason})=><a key={name} href={'https://www.google.co.in/search?tbm=shop&q='+encodeURIComponent(name)}
+        {guide.alternatives.map(({name,reason})=><a key={name} href={storeSearches(name,limit)[2].url}
           target="_blank" rel="noopener noreferrer"><span><strong>{name}</strong><br/>{reason}</span><ExternalLink size={15}/></a>)}
       </>}
       {!!guide.sources.length && <details><summary>Research sources</summary>
         {guide.sources.map(({title,url})=><a key={url} href={url} target="_blank" rel="noopener noreferrer">{title}<ExternalLink size={14}/></a>)}
       </details>}
     </div>}
-    <CompareQuotes key={model} budget={budget}/>
-  </div>;
+    <CompareQuotes key={model} budget={limit}/>
+  </div>
+  {valid && <>
+    {limit && <p className="buy-search-note">Store searches for {name} up to {money.format(limit)}. Check the final price on each site.</p>}
+    <Stores links={stores}/>
+  </>}
+  </>;
 }

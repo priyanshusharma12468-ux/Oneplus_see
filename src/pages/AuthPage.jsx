@@ -1,212 +1,61 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { Eye, Lock, Mail, User } from 'lucide-react';
-import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { OseeLogo } from '../components/OseeLogo.jsx';
-import { useAuth } from '../context/authContextValue.js';
-import { useNotifications } from '../hooks/useNotifications.js';
-import { pageVariants } from '../utils/motion.js';
+import {useState} from 'react';
+import {Link,useNavigate,useSearchParams,Navigate} from 'react-router-dom';
+import {ArrowLeft,ArrowRight,Eye,EyeOff,Sparkles} from 'lucide-react';
+import {useAuth} from '../context/authContextValue.js';
+import '../styles/account.css';
 
-export default function AuthPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const prefersReducedMotion = useReducedMotion();
-  const { signIn, signUp, isSupabaseConfigured, enableGuestPreview } = useAuth();
-  const { notify } = useNotifications();
-
-  const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(null);
-
-  const destination = location.state?.from || '/';
-
-  const handleSubmit = async (e) => {
+export default function AuthPage(){
+  const {user,authenticate}=useAuth();
+  const navigate=useNavigate();
+  const [query]=useSearchParams();
+  const [mode,setMode]=useState(query.has('new')?'signup':'signin');
+  const [show,setShow]=useState(false);
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  const signup=mode==='signup';
+  const email=mode==='email';
+  if(user) return <Navigate replace to="/profile"/>;
+  async function submit(e){
     e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-
-    try {
-      if (mode === 'login') {
-        await signIn({ email, password });
-        notify({ title: 'Welcome back', type: 'success' });
-        navigate(destination, { replace: true });
-      } else {
-        const res = await signUp({ email, password, fullName });
-        if (res?.requiresEmailConfirmation) {
-          notify({
-            title: 'Check your email',
-            message: 'Confirm your email address before signing in.',
-            type: 'info',
-          });
-          setMode('login');
-        } else {
-          notify({ title: 'Account created', type: 'success' });
-          navigate(destination, { replace: true });
-        }
-      }
-    } catch (err) {
-      const msg = err?.message || 'Authentication failed.';
-      if (msg.toLowerCase().includes('failed to fetch')) {
-        setError(
-          'Could not reach the authentication server. Check that your Supabase URL in .env.local or your backend server (http://localhost:4000) is running.'
-        );
-      } else {
-        setError(msg);
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handlePreview = () => {
-    enableGuestPreview();
-    navigate(destination, { replace: true });
-  };
-
-  return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-        background: 'var(--bg-page)',
-      }}
-    >
-      <motion.div
-        className="card"
-        style={{ width: '100%', maxWidth: 420, padding: 26, display: 'flex', flexDirection: 'column', gap: 18 }}
-        variants={prefersReducedMotion ? undefined : pageVariants}
-        initial={prefersReducedMotion ? false : 'initial'}
-        animate="animate"
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <OseeLogo size={32} />
-          <h1 style={{ fontSize: 22, fontWeight: 650, marginTop: 4 }}>
-            {mode === 'login' ? 'Sign in to Luminous AI' : 'Create your Luminous AI account'}
-          </h1>
-          <p style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-            Access private visual scans, multi-agent analysis, and persistent conversation history.
-          </p>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <button
-            type="button"
-            className={`btn ${mode === 'login' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setMode('login')}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            className={`btn ${mode === 'register' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setMode('register')}
-          >
-            Create Account
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {mode === 'register' && (
-            <div>
-              <label htmlFor="auth-fullname" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                Full Name
-              </label>
-              <div style={{ position: 'relative' }}>
-                <User size={15} color="var(--text-tertiary)" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
-                <input
-                  id="auth-fullname"
-                  type="text"
-                  className="input-field"
-                  style={{ paddingLeft: 36 }}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Alex Mercer"
-                />
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="auth-email" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-              Email
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={15} color="var(--text-tertiary)" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
-              <input
-                id="auth-email"
-                type="email"
-                required
-                className="input-field"
-                style={{ paddingLeft: 36 }}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="auth-password" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-              Password
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={15} color="var(--text-tertiary)" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={8}
-                className="input-field"
-                style={{ paddingLeft: 36 }}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters"
-              />
-            </div>
-          </div>
-
-          {error && (
-            <p role="alert" style={{ fontSize: 13, color: 'var(--accent-danger)' }}>
-              {error}
-            </p>
-          )}
-
-          <button type="submit" className="btn btn-primary" disabled={submitting} style={{ marginTop: 4 }}>
-            {submitting
-              ? 'Please wait...'
-              : mode === 'login'
-              ? 'Sign In'
-              : 'Create Account'}
-          </button>
-        </form>
-
-        {!isSupabaseConfigured && (
-          <div
-            style={{
-              borderTop: '1px solid var(--border-subtle)',
-              paddingTop: 14,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}
-          >
-            <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
-              Supabase client environment variables are not set yet. You can inspect the UI locally
-              without fabricated AI analysis.
-            </p>
-            <button type="button" className="btn btn-secondary" onClick={handlePreview}>
-              <Eye size={15} />
-              <span>Explore Local UI Preview</span>
+    if(busy) return;
+    const values=Object.fromEntries(new FormData(e.currentTarget));
+    setBusy(true);setError('');
+    try{
+      await authenticate(mode,values);
+      navigate('/profile',{replace:true});
+    }catch(err){setError(err.status===503?'Account service unavailable. Please try again later.':err.message || 'Could not sign in. Try again.');}
+    finally{setBusy(false);}
+  }
+  function switchMode(next){setMode(next);setError('');setShow(false);}
+  return <main className="identity-screen">
+    <section className="identity-panel account-glass">
+      <Link to="/profile"><ArrowLeft size={17}/> Profile</Link>
+      <div className="identity-mark"><Sparkles/> Luminous AI</div>
+      <h1>{signup?'Create your ID':'Welcome back'}</h1>
+      <p>{signup?'Choose a unique username for your private collection.':'Sign in to open your scan history and preferences.'}</p>
+      <form onSubmit={submit} key={mode}>
+        {signup && <label>Display name<input name="fullName" autoComplete="name" maxLength={60} required placeholder="Your name"/></label>}
+        <label>{email?'Email':'Username'}
+          <input autoComplete="username" autoCapitalize="none" spellCheck={false} name={email?'email':'username'}
+            type={email?'email':'text'} required minLength={3} maxLength={email?254:32}
+            placeholder={email?'you@example.com':'priya_24'} pattern={email?undefined:'(?=.*[A-Za-z])[A-Za-z0-9._!#$+@\\-]{3,32}'}/>
+        </label>
+        {!email && <small>3–32 characters with at least one letter. Numbers and . _ ! # $ + @ - are welcome.</small>}
+        <label>Password
+          <span className="identity-password">
+            <input type={show?'text':'password'} name="password" required minLength={email?1:8} maxLength={128}
+              autoComplete={signup?'new-password':'current-password'} placeholder="At least 8 characters"/>
+            <button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>
+              {show?<EyeOff size={19}/>:<Eye size={19}/>}
             </button>
-          </div>
-        )}
-      </motion.div>
-    </div>
-  );
+          </span>
+        </label>
+        {signup && <small>Keep your login details safe. Username accounts have no email recovery.</small>}
+        {error && <p role="alert">{error}</p>}
+        <button disabled={busy} className="identity-primary">{busy?'Please wait…':signup?'Create account':'Sign in'} <ArrowRight size={17}/></button>
+      </form>
+      <button disabled={busy} onClick={()=>switchMode(signup?'signin':'signup')}>{signup?'Already registered? Sign in':'Create a Luminous ID'}</button>
+      {!signup && <button disabled={busy} onClick={()=>switchMode(email?'signin':'email')}>{email?'Use a username':'Use an existing email account'}</button>}
+    </section>
+  </main>;
 }

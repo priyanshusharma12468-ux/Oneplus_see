@@ -1,3 +1,6 @@
+import {useAuth} from '../context/authContextValue.js';
+import {accountLabel,currentOwner} from '../utils/identity.js';
+import '../styles/account.css';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { ArrowLeft, Bookmark, Clock, Heart, Search, Star, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -44,52 +47,28 @@ const HISTORY_BOXES = [
   {
     id: 'saved',
     label: 'Saved',
-    subtitle: 'Bookmarked items',
     icon: Bookmark,
-    bg: '#eaf2ff',
-    border: '#bfd6ff',
-    activeBorder: '#2563eb',
-    iconBg: '#d8e7ff',
-    accent: '#1d4ed8',
     emptyTitle: 'No saved scans yet',
     emptyDescription: 'Tap the bookmark icon on any scan to save it here.',
   },
   {
     id: 'liked',
     label: 'Liked',
-    subtitle: 'Loved by you',
     icon: Heart,
-    bg: '#fdeef3',
-    border: '#f9cadb',
-    activeBorder: '#db2777',
-    iconBg: '#fbdbe7',
-    accent: '#be185d',
     emptyTitle: 'No liked scans yet',
     emptyDescription: 'Tap the heart icon on scans you liked to keep them here.',
   },
   {
     id: 'important',
-    label: 'Important',
-    subtitle: 'Priority & key scans',
+    label: 'Starred',
     icon: Star,
-    bg: '#fef6e0',
-    border: '#f7de9c',
-    activeBorder: '#d97706',
-    iconBg: '#fdead2',
-    accent: '#b45309',
     emptyTitle: 'No important scans yet',
     emptyDescription: 'Star important documents, medicines, or QR scans to find them fast.',
   },
   {
     id: 'all',
     label: 'All History',
-    subtitle: 'Every scan',
     icon: Clock,
-    bg: '#f2eefe',
-    border: '#d6c8fc',
-    activeBorder: '#7c3aed',
-    iconBg: '#e5ddfd',
-    accent: '#6d28d9',
     emptyTitle: 'No scan history yet',
     emptyDescription: 'Capture or upload a photo in Scan to see your Luminous results here.',
   },
@@ -97,6 +76,7 @@ const HISTORY_BOXES = [
 
 export default function LibraryPage() {
   const navigate = useNavigate();
+  const {user}=useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
   const { notify } = useNotifications();
@@ -235,86 +215,17 @@ export default function LibraryPage() {
         )}
       </header>
 
-      {/* Four Light-Colored Pastel Square Boxes */}
-      <section
-        aria-label="History collections"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-          gap: 10,
-        }}
-      >
-        {HISTORY_BOXES.map((box) => {
-          const Icon = box.icon;
-          const isActive = activeBox === box.id;
-          const count = counts[box.id] ?? 0;
-
-          return (
-            <HistoryCard
-              key={box.id}
-              type="button"
-              onClick={() => handleSelectBox(box.id)}
-              aria-pressed={isActive}
-              style={{
-                background: box.bg,
-                border: `${isActive ? 2 : 1}px solid ${isActive ? box.activeBorder : box.border}`,
-                borderRadius: 20,
-                padding: '13px 14px',
-                minHeight: 112,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                textAlign: 'left',
-                boxShadow: isActive ? `0 8px 20px -10px ${box.activeBorder}55` : 'none',
-                transition: 'box-shadow 0.16s ease, border-color 0.16s ease',
-              }}
-            >
-              <div
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <span
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 11,
-                    background: box.iconBg,
-                    color: box.accent,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon size={17} fill={box.id !== 'all' && isActive ? 'currentColor' : 'none'} />
-                </span>
-                <span
-                  style={{
-                    fontSize: 18,
-                    fontWeight: 750,
-                    color: box.accent,
-                    letterSpacing: '-0.02em',
-                  }}
-                >
-                  {count}
-                </span>
-              </div>
-
-              <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 700, color: '#111827', lineHeight: 1.2 }}>
-                  {box.label}
-                </div>
-                <div style={{ fontSize: 11.5, color: '#4b5563', marginTop: 2 }}>
-                  {box.subtitle}
-                </div>
-              </div>
-            </HistoryCard>
-          );
-        })}
+      <button type="button" className="history-owner account-glass" onClick={()=>navigate(user?'/profile':'/auth')}>
+        <span className="account-badge"><Clock/></span>
+        <span className="account-copy"><strong>{user?accountLabel(user):'Guest history'}</strong>
+          <small>{user?'Your scans and collections':'This tab only · Sign in to your own space'}</small>
+        </span><span>{user?'Profile':'Sign in'} →</span>
+      </button>
+      <section className="history-filters" aria-label="History collections">
+        {[HISTORY_BOXES[3],...HISTORY_BOXES.slice(0,3)].map(({id,label,icon:Icon})=>
+          <button key={id} aria-pressed={activeBox===id} onClick={()=>handleSelectBox(id)}>
+            <Icon size={18}/><strong>{counts[id]}</strong><span>{id==='all'?'All scans':label}</span>
+          </button>)}
       </section>
 
       {scans.length > 0 && (
@@ -370,7 +281,7 @@ export default function LibraryPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <button
                     type="button"
-                    onClick={() => navigate(`/results/${sid}`, { state: { scan } })}
+                    onClick={() => navigate(`/results/${sid}`, { state: { owner:currentOwner(),scan } })}
                     style={{
                       flex: 1,
                       minWidth: 0,

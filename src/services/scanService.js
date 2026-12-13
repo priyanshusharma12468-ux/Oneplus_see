@@ -1,4 +1,6 @@
-import { ApiClientError, apiFetch, getApiBaseUrl } from './apiClient.js';
+import { loadUserPreferences } from '../utils/preferences.js';
+import { currentOwner } from '../utils/identity.js';
+import { ApiClientError, apiFetch, identityHeaders, getApiBaseUrl } from './apiClient.js';
 
 function parseSseChunk(rawEvent) {
   let eventName = 'message';
@@ -20,7 +22,11 @@ function parseSseChunk(rawEvent) {
 
 export const scanService = {
   async analyzeImage({ file, secondFile = null, prompt = '', mode = 'auto', compareLayout = 'single', onStage, signal }) {
+    const owner=currentOwner();
+    const {interests,explanationStyle}=loadUserPreferences();
     const formData = new FormData();
+    formData.append('interests',interests.join(','));
+    formData.append('explanationStyle',explanationStyle);
     formData.append('image', file);
     if (secondFile) {
       formData.append('secondImage', secondFile);
@@ -43,7 +49,7 @@ export const scanService = {
     try {
       response = await fetch(`${getApiBaseUrl()}/api/scan?stream=true`, {
         method: 'POST',
-        headers: { Accept: 'text/event-stream' },
+        headers: { ...await identityHeaders(), Accept: 'text/event-stream' },
         body: formData,
         signal,
       });
@@ -57,6 +63,7 @@ export const scanService = {
       );
     }
 
+    if(owner!==currentOwner()) throw new Error('Account changed.');
     const contentType = response.headers.get('content-type') || '';
     if (!response.ok || !contentType.includes('text/event-stream') || !response.body) {
       const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
@@ -74,6 +81,7 @@ export const scanService = {
           }
         );
       }
+      if(owner!==currentOwner()) throw new Error('Account changed.');
       return data;
     }
 
@@ -115,6 +123,7 @@ export const scanService = {
       });
     }
 
+    if(owner!==currentOwner()) throw new Error('Account changed.');
     return finalResult;
   },
 

@@ -92,7 +92,7 @@ export class CompareAgent extends BaseAgent {
 
     const response = await aiProvider.generate({
       model: this.model,
-      systemInstruction: COMPARE_INSTRUCTION,
+      systemInstruction: COMPARE_INSTRUCTION + (context.guidance || ''),
       prompt: promptText,
       images,
       responseMimeType: 'application/json',

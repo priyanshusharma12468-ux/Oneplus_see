@@ -37,7 +37,7 @@ export class KnowledgeAgent extends BaseAgent {
 
     const response = await aiProvider.generate({
       model: this.model,
-      systemInstruction: SYSTEM_INSTRUCTION,
+      systemInstruction: SYSTEM_INSTRUCTION + (context.guidance || ''),
       prompt,
       responseMimeType: 'application/json',
       temperature: 0.3,

@@ -1,3 +1,4 @@
+import {currentOwner} from '../utils/identity.js';
 import SmartBuy from '../components/SmartBuy.jsx';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -204,7 +205,7 @@ export default function ChatPage() {
               type="button"
               onClick={() =>
                 navigate(`/results/${attachedScan.scanId || attachedScan.id}`, {
-                  state: { scan: attachedScan },
+                  state: { owner:currentOwner(), scan: attachedScan },
                 })
               }
               style={{

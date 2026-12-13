@@ -16,7 +16,7 @@ export function requestLoggerMiddleware(req, res, next) {
       path: req.path,
       statusCode: res.statusCode,
       durationMs: Date.now() - startedAt,
-      userId: req.user?.id || null,
+      userId: req.user?.id?.startsWith('guest:') ? null : req.user?.id || null,
     });
   });
 

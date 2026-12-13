@@ -58,8 +58,10 @@ export const aiController = {
       const message = trimmedMessage || 'Describe and explain what is in this attached photo.';
 
       let conversation = conversationId ? memoryStore.conversations.get(conversationId) : null;
+      if(scanId && memoryStore.scans.has(scanId) && memoryStore.scans.get(scanId).userId!==userId) throw new ApiError(404,'NOT_FOUND','Scan not found.');
+      if(conversation && conversation.user_id!==userId) throw new ApiError(404,'NOT_FOUND','Conversation not found.');
       if (!conversation) {
-        const id = conversationId || crypto.randomUUID();
+        const id = crypto.randomUUID();
         conversation = {
           id,
           user_id: userId,
@@ -79,7 +81,7 @@ export const aiController = {
       let image = attachedImage;
       if (effectiveScanId) {
         const scan = memoryStore.scans.get(effectiveScanId);
-        if (scan?.result) {
+        if (scan?.userId===userId && scan?.result) {
           scanContext = {
             scanId: scan.id,
             title: scan.result.title,
@@ -159,7 +161,7 @@ export const aiController = {
   async getConversationMessages(req, res, next) {
     try {
       const conversation = memoryStore.conversations.get(req.params.id);
-      if (!conversation) {
+      if (!conversation || conversation.user_id!==req.user.id) {
         throw new ApiError(404, 'NOT_FOUND', 'Conversation not found.');
       }
       const messages = memoryStore.messages.get(conversation.id) || [];
@@ -177,7 +179,7 @@ export const aiController = {
         throw new ApiError(400, 'SCAN_ID_REQUIRED', 'A valid scanId is required to run agents.');
       }
       const scan = memoryStore.scans.get(scanId);
-      if (!scan?.rawBuffer) {
+      if (!scan?.rawBuffer || scan.userId!==userId) {
         throw new ApiError(404, 'NOT_FOUND', 'Scan not found in active memory.');
       }
 

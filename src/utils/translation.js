@@ -1,3 +1,4 @@
+import {canDownload,downloadNotice} from './offline.js';
 import { LANGUAGE_OPTIONS } from './oseeOptions.js';
 import { apiFetch } from '../services/apiClient.js';
 
@@ -22,7 +23,7 @@ export async function localTranslate(text,source,target) {
   const options={sourceLanguage:source,targetLanguage:target};
   const state=await window.Translator.availability(options);
   if(state==='unavailable') throw Error('This language pair is unavailable on this device.');
-  if(state!=='available' && !navigator.onLine) throw Error('Connect once to download this language pair.');
+  if(state!=='available' && !canDownload()) throw Error(downloadNotice());
   const model=await window.Translator.create(options);
   try {
     if(!text) return null;

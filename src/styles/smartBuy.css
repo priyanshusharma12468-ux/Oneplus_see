@@ -6,7 +6,7 @@
 .smart-buy h3,.smart-buy a {display:flex;gap:8px;align-items:center}
 .smart-buy h3 {font-size:17px;letter-spacing:-.03em}
 .smart-buy form,.buy-report {display:grid;gap:9px;min-width:0}
-.smart-buy form div {display:grid;grid-template-columns:38% 1fr;gap:7px}
+.smart-buy form div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
 .smart-buy input,.smart-buy button {
   min-width:0;width:100%;padding:11px;border:1px solid #8896c756;
   background:var(--bg-page);color:inherit;font:inherit;border-radius:15px
@@ -21,6 +21,8 @@
 .smart-buy a svg {flex:none}
 .smart-buy ul {padding-left:18px}
 .smart-buy summary {cursor:pointer}
-.smart-buy input:focus {font-size:16px}
+.smart-buy input {font-size:16px}
+.smart-buy input[aria-invalid=true] {border-color:#e35c68}
+.buy-search-note {font-size:13px;line-height:1.45;margin:8px 0 12px;color:var(--text-secondary)}
 
 .smart-buy .buy-quotes {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}

@@ -2,6 +2,15 @@ import { apiFetch } from './apiClient.js';
 import { isSupabaseClientConfigured, supabase } from './supabaseClient.js';
 
 export const authService = {
+  async username(mode,values) {
+    const result=await apiFetch('/api/auth/'+mode,{method:'POST',body:JSON.stringify(values)});
+    if(supabase){
+      const {error}=await supabase.auth.setSession(result.session);
+      if(error) throw error;
+    }
+    return result;
+  },
+
   isConfigured() {
     return isSupabaseClientConfigured;
   },
