@@ -23,7 +23,13 @@ export default function AuthPage(){
     try{
       await authenticate(mode,values);
       navigate('/profile',{replace:true});
-    }catch(err){setError(err.status===503?'Account service unavailable. Please try again later.':err.message || 'Could not sign in. Try again.');}
+    }catch(err){
+      if(err.code==='SUPABASE_NOT_CONFIGURED'){
+        setError('Accounts are not configured on this site yet. You can still use the camera as a guest.');
+      }else{
+        setError(err.status===503?'Account service unavailable. Please try again later.':err.message || 'Could not sign in. Try again.');
+      }
+    }
     finally{setBusy(false);}
   }
   function switchMode(next){setMode(next);setError('');setShow(false);}

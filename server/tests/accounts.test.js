@@ -13,6 +13,17 @@ const {memoryStore}=await import('../src/services/memoryStore.service.js');
 const {scanRequestBodySchema,explanationGuidance}=await import('../src/schemas/scan.schema.js');
 const app=createApp();
 
+test('hosted signup accepts public config aliases and requires a server-only secret',async()=>{
+  const {loadConfig}=await import('../src/config/env.js');
+  const publicSettings={VITE_SUPABASE_URL:'https://unit-test.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'test-public'};
+  assert.equal(loadConfig(publicSettings).isSupabaseConfigured,false);
+  assert.equal(loadConfig({...publicSettings,VITE_SUPABASE_SERVICE_ROLE_KEY:'unsafe'}).isSupabaseConfigured,false);
+  const settings=loadConfig({...publicSettings,SUPABASE_SECRET_KEY:'server-only'});
+  assert.equal(settings.isSupabaseConfigured,true);
+  assert.equal(settings.SUPABASE_ANON_KEY,'test-public');
+  assert.equal(settings.SUPABASE_SERVICE_ROLE_KEY,'server-only');
+});
+
 test('case-insensitive IDs accept punctuation, reject duplicates and require a password',async t=>{
   const accounts=new Map();
   t.mock.method(getSupabaseAdmin().auth.admin,'createUser',async values=>{

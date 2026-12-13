@@ -1,7 +1,12 @@
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-dotenv.config();
+// Resolve local files independently of the directory used to launch the API.
+// Hosted functions must use deployment secrets, never bundled dotenv files.
+if (process.env.VERCEL !== '1') {
+  dotenv.config({path:[fileURLToPath(new URL('../../.env',import.meta.url)),'.env']});
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -40,7 +45,13 @@ function isPlaceholder(value) {
 }
 
 export function loadConfig(source = process.env) {
-  const parsed = envSchema.parse(source);
+  const parsed = envSchema.parse({
+    ...source,
+    SUPABASE_URL: source.SUPABASE_URL || source.VITE_SUPABASE_URL,
+    SUPABASE_ANON_KEY: source.SUPABASE_ANON_KEY || source.SUPABASE_PUBLISHABLE_KEY ||
+      source.VITE_SUPABASE_ANON_KEY || source.VITE_SUPABASE_PUBLISHABLE_KEY,
+    SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY || source.SUPABASE_SECRET_KEY,
+  });
   const corsOrigins = parsed.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
