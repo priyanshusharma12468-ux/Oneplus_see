@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { setAIProvider,getAIProvider,GeminiAIProvider } from '../src/services/aiProvider.service.js';
+import { getSerpApiService,setSerpApiService,SerpApiGoogleLensService } from '../src/services/serpapi.service.js';
 
 const app=createApp();
 function mock(t,generate){
@@ -111,4 +112,67 @@ test('batch text translation translates OCR segments without image upload',async
   assert.equal(res.status,200);
   assert.equal(res.body.language,'es');
   assert.deepEqual(res.body.translations,['Entrance','Exit']);
+});
+
+test('SerpApiGoogleLensService handles image upload and parses visual_matches with currency safety',async()=>{
+  const calls=[];
+  const mockFetch=async(url,init)=>{
+    calls.push({url,method:init?.method || 'GET'});
+    if(url==='https://serpapi.com/image'){
+      return new Response(JSON.stringify({image_id:'img_123'}),{status:200});
+    }
+    return new Response(JSON.stringify({
+      visual_matches:[
+        {position:1,title:'Sample 128GB',source:'Flipkart',link:'https://flipkart.com/sample',price:{value:'₹380',extracted_value:380,currency:'₹'},in_stock:true},
+        {position:2,title:'Sample 128GB Global',source:'US Store',link:'https://us.example.com/sample',price:{value:'$260',extracted_value:260,currency:'$'},in_stock:true},
+        {position:3,title:'Invalid Link',source:'Bad',link:'javascript:alert(1)'},
+      ],
+    }),{status:200});
+  };
+  const service=new SerpApiGoogleLensService();
+  const out=await service.search({
+    imageBuffer:Buffer.from([1,2,3]),
+    mimeType:'image/png',
+    query:'Sample 128GB',
+    apiKey:'test-serp-key',
+    fetchImpl:mockFetch,
+  });
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].url,'https://serpapi.com/image');
+  assert.match(calls[1].url,/engine=google_lens/);
+  assert.match(calls[1].url,/image_id=img_123/);
+  assert.equal(out.visualMatches.length,2);
+  assert.equal(out.visualMatches[0].isInr,true);
+  assert.equal(out.visualMatches[1].isInr,false);
+});
+
+test('Smart Buy merges verified INR SerpApi Google Lens matches from uploaded image',async t=>{
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+  const prevSerp=getSerpApiService();
+  t.after(()=>setSerpApiService(prevSerp));
+  setSerpApiService({
+    async search({imageBuffer,query}){
+      assert.ok(Buffer.isBuffer(imageBuffer));
+      assert.equal(query,'Sample 128GB');
+      return {
+        enabled:true,
+        visualMatches:[
+          {position:1,title:'Sample 128GB',store:'Croma',url:'https://croma.com/sample',price:395,currency:'₹',formattedPrice:'₹395',inStock:true,isInr:true,thumbnail:'https://img.example.com/1.jpg'},
+          {position:2,title:'Sample 128GB US',store:'BestBuy',url:'https://bestbuy.com/sample',price:260,currency:'$',formattedPrice:'$260',inStock:true,isInr:false,thumbnail:null},
+        ],
+      };
+    },
+  });
+  mock(t,async()=>({parsedJson:{...guide,offers:[]}}));
+  const res=await request(app).post('/api/smart-buy')
+    .field('product','Sample 128GB')
+    .field('budget','400')
+    .attach('image',png,'product.png');
+  assert.equal(res.status,200);
+  assert.equal(res.body.guide.lensResearched,true);
+  assert.equal(res.body.guide.visualMatches.length,2);
+  assert.equal(res.body.guide.prices.length,1);
+  assert.equal(res.body.guide.prices[0].store,'Croma');
+  assert.equal(res.body.guide.prices[0].price,395);
+  assert.equal(res.body.guide.verdict,'Consider');
 });

@@ -47,7 +47,7 @@ function Stores({links}){
   </div>);
 }
 
-export default function SmartBuy({product,links,storesOnly}){
+export default function SmartBuy({product,links,storesOnly,imageUrl}){
   const [model,setModel]=useState(String(product || '').slice(0,160));
   const [guide,setGuide]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -59,6 +59,7 @@ export default function SmartBuy({product,links,storesOnly}){
   const name=model.trim();
   const valid=name.length>=2 && limit!==null;
   const matches=guide?.prices.filter(item=>limit===undefined || item.price<=limit) ?? [];
+  const visualMatches=guide?.visualMatches ?? [];
   const customSearch=limit!==undefined || name!==product;
   const stores=customSearch || !links?.length ? storeSearches(name,limit) : links;
   useEffect(()=>()=>controller.current?.abort(),[]);
@@ -73,9 +74,26 @@ export default function SmartBuy({product,links,storesOnly}){
     controller.current=new AbortController();
     setBusy(true);setError('');setGuide(null);
     try {
+      let body;
+      const isHttpsUrl=typeof imageUrl==='string' && /^https:\/\//i.test(imageUrl);
+      const isLocalUrl=typeof imageUrl==='string' && /^(blob:|data:image\/)/i.test(imageUrl);
+      if(isLocalUrl){
+        try {
+          const blob=await (await fetch(imageUrl,{signal:controller.current.signal})).blob();
+          const form=new FormData();
+          form.append('product',name);
+          if(priority.trim()) form.append('priority',priority.trim());
+          if(limit!==undefined) form.append('budget',String(limit));
+          form.append('image',blob,'scan.jpg');
+          body=form;
+        } catch {
+          body=JSON.stringify({product:name,priority:priority.trim(),budget:limit});
+        }
+      } else {
+        body=JSON.stringify({product:name,priority:priority.trim(),budget:limit,...(isHttpsUrl?{imageUrl}:{})});
+      }
       const result=await apiFetch('/api/smart-buy',{
-        method:'POST',signal:controller.current.signal,
-        body:JSON.stringify({product:name,priority:priority.trim(),budget:limit}),
+        method:'POST',signal:controller.current.signal,body,
       });
       if(!result?.guide) throw new Error('No buying guide returned. Try the store searches below.');
       setGuide(result.guide);
@@ -122,6 +140,20 @@ export default function SmartBuy({product,links,storesOnly}){
         {guide.alternatives.map(({name,reason})=><a key={name} href={storeSearches(name,limit)[2].url}
           target="_blank" rel="noopener noreferrer"><span><strong>{name}</strong><br/>{reason}</span><ExternalLink size={15}/></a>)}
       </>}
+      {!!visualMatches.length && <section className="buy-lens-matches">
+        <h4>Google Lens visual matches</h4>
+        {visualMatches.map((item)=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" className="buy-lens-card">
+          {item.thumbnail && <img src={item.thumbnail} alt="" className="buy-lens-thumb" loading="lazy"/>}
+          <span className="buy-lens-meta">
+            <strong>{item.title}</strong>
+            <small>{item.store}{item.inStock===false?' · Out of stock':item.inStock===true?' · In stock':''}</small>
+          </span>
+          <span className="buy-lens-price">
+            {item.isInr && item.price ? <strong>{money.format(item.price)}</strong> : item.formattedPrice ? <strong>{item.formattedPrice}</strong> : null}
+            <ExternalLink size={14}/>
+          </span>
+        </a>)}
+      </section>}
       {!!guide.sources.length && <details><summary>Research sources</summary>
         {guide.sources.map(({title,url})=><a key={url} href={url} target="_blank" rel="noopener noreferrer">{title}<ExternalLink size={14}/></a>)}
       </details>}

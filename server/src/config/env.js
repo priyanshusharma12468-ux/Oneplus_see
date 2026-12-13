@@ -17,6 +17,7 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
   SUPABASE_STORAGE_BUCKET: z.string().default('osee-scans'),
   GEMINI_API_KEY: z.string().optional().default(''),
+  SERPAPI_API_KEY: z.string().trim().optional().default(''),
   SIMULATION_OPENAI_API_KEY: z.string().trim().default(''),
   SIMULATION_OPENAI_MODEL: z.string().trim().min(1).default('gpt-image-2.5-flare'),
   GEMINI_IMAGE_MODEL: z.string().default('gemini-3.1-flash-image'),
@@ -40,7 +41,8 @@ function isPlaceholder(value) {
   return (
     value.includes('your-project-ref') ||
     value.includes('your-supabase-') ||
-    value.includes('your-gemini-api-key')
+    value.includes('your-gemini-api-key') ||
+    value.includes('your-serpapi-api-key')
   );
 }
 
@@ -70,6 +72,7 @@ export function loadConfig(source = process.env) {
         !isPlaceholder(parsed.SUPABASE_SERVICE_ROLE_KEY)
     ),
     isGeminiConfigured: Boolean(!isPlaceholder(parsed.GEMINI_API_KEY)),
+    isSerpApiConfigured: Boolean(!isPlaceholder(parsed.SERPAPI_API_KEY)),
   };
 }
 
