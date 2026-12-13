@@ -8,14 +8,14 @@ import { Router } from 'express';
 import { scanController } from '../controllers/scan.controller.js';
 import { authMiddleware, optionalScanAuth } from '../middleware/auth.middleware.js';
 import { publicAiRateLimiter } from '../middleware/rateLimit.middleware.js';
-import { simulationUpload, uploadImageMiddleware } from '../middleware/upload.middleware.js';
+import { simulationUpload, uploadImageMiddleware, optionalUploadImageMiddleware } from '../middleware/upload.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
 import { listScansQuerySchema, scanIdParamSchema, scanRequestBodySchema } from '../schemas/scan.schema.js';
 
 const router = Router();
 
 router.post('/smart-buy', publicAiRateLimiter, smartBuy);
-router.post('/camera-translate', publicAiRateLimiter, uploadImageMiddleware, translate);
+router.post('/camera-translate', publicAiRateLimiter, optionalUploadImageMiddleware, translate);
 router.get('/simulation/provider', editorInfo);
 router.post('/simulation/regions', publicAiRateLimiter, uploadImageMiddleware, detectRegions);
 router.post('/simulation', publicAiRateLimiter, simulationUpload, simulate);

@@ -1,234 +1,670 @@
-import {quality} from '../performance/engine.js';
-import { placeTranslations } from '../utils/translationLayout.js';
-import { useLayoutEffect, useEffect, useRef, useState } from 'react';
-import { BookOpen, Languages, Pause, Play, X, Check, Search } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Check,
+  Crop,
+  Eye,
+  Languages,
+  Pause,
+  Play,
+  Search,
+  SlidersHorizontal,
+  Snowflake,
+  Sparkles,
+  Star,
+  X,
+} from 'lucide-react';
 import { cameraFrame } from '../utils/cameraFrame.js';
-import { encode } from '../utils/simulation.js';
-import { codeFor,languages,translate } from '../utils/translation.js';
+import { codeFor, languages } from '../utils/translation.js';
+import { InstantTranslateEngine } from '../translation/instantTranslateEngine.js';
+import {
+  loadTranslatePreferences,
+  recordRecentLanguage,
+  saveTranslatePreferences,
+  swapTranslateLanguages,
+  toggleFavoritePair,
+} from '../translation/languageEngine.js';
+import { LiveTranslationOverlay } from '../translation/overlayRenderer.jsx';
+import { checkPairAvailability } from '../translation/translatorEngine.js';
 import '../styles/translation.css';
 
-const nativeNames = Object.fromEntries(Object.entries(languages).map(([code,name]) => {
-  const native = Intl.DisplayNames ? new Intl.DisplayNames([code], {type:'language'}).of(code) : name;
-  return [name, native];
-}));
+const nativeNames = Object.fromEntries(
+  Object.entries(languages).map(([code, name]) => {
+    const native = Intl.DisplayNames
+      ? new Intl.DisplayNames([code], { type: 'language' }).of(code)
+      : name;
+    return [name, native];
+  }),
+);
 
-function LanguagePicker({target,offline,choose,close,notice}) {
-  const dialog=useRef(null);
-  useEffect(()=>{
-    const element=dialog.current;
+function LanguagePicker({
+  source,
+  onSelectSource,
+  target,
+  onSelectTarget,
+  onSwap,
+  offline,
+  close,
+  notice,
+}) {
+  const dialog = useRef(null);
+  const [prefs, setPrefs] = useState(loadTranslatePreferences);
+  const [query, setQuery] = useState('');
+  const [pairStatus, setPairStatus] = useState('');
+
+  useEffect(() => {
+    const element = dialog.current;
     element.showModal();
-    return ()=>element.close();
-  },[]);
-  const [query,setQuery]=useState('');
-  const term=query.trim().toLowerCase();
-  const names=[...new Set([target,'English','Hindi',...Object.values(languages).sort()])]
-    .filter(name=>[name,nativeNames[name],codeFor(name)].some(value=>value?.toLowerCase().includes(term)));
-  return <dialog ref={dialog} className="tr-picker" onCancel={close} aria-labelledby="tr-title"
-    onTouchStart={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
-    {notice}
-    <div className="tr-line">
-      <h2 id="tr-title"><Languages aria-hidden="true"/>Translate into</h2>
-      <button aria-label="Close language picker" onClick={close}><X/></button>
-    </div>
-    <p>{offline?'Choose a language for offline reading.':'Choose a language to go live. Gemini receives camera frames as the view changes.'}</p>
-    <label className="tr-search">
-      <Search aria-hidden="true"/>
-      <input type="search" aria-label="Search languages" placeholder="Search languages"
-        value={query} onChange={e=>setQuery(e.target.value)} />
-    </label>
-    <div className="tr-language-list" key={term}>
-      {names.map(name=><button key={name} aria-pressed={target===name} onClick={()=>choose(name)}>
-        <strong>{name}</strong>
-        <span lang={codeFor(name)} dir="auto">{nativeNames[name]}</span>
-        {target===name && <Check aria-hidden="true"/>}
-      </button>)}
-      {!names.length && <p role="status">No matching language. Try another name.</p>}
-    </div>
-  </dialog>;
-}
+    return () => element.close();
+  }, []);
 
-function sample(ctx,video,frame){
-  const {sx,sy,sw,sh}=frame;
-  ctx.drawImage(video,sx,sy,sw,sh,0,0,48,48);
-  return ctx.getImageData(0,0,48,48).data;
-}
-
-function difference(a,b){
-  if(!a || !b) return Infinity;
-  let diff=0;
-  for(let i=0;i<a.length;i+=4) diff+=Math.abs(a[i+1]-b[i+1]);
-  return diff/(a.length/4);
-}
-
-function TranslationLabels({regions,videoRef,target,fallback}) {
-  const overlay=useRef(null);
-  const [positions,setPositions]=useState(null);
-  useLayoutEffect(()=>{
-    const layer=overlay.current;
-    const camera=videoRef.current?.parentElement;
-    if(!camera) return;
-    const controls=[...layer.parentElement.querySelectorAll('.tr-live,.osee-zoom-stack')];
-    const labels=[...layer.querySelectorAll('.tr-label')];
-    const layout=()=>{
-      const area=layer.getBoundingClientRect();
-      const avoid=controls.map(control=>{
-        const rect=control.getBoundingClientRect();
-        return {x:rect.left-area.left,y:rect.top-area.top,w:rect.width,h:rect.height};
-      });
-      const sizes=labels.map(node=>({w:node.offsetWidth,h:node.offsetHeight}));
-      setPositions(placeTranslations(regions,camera.getBoundingClientRect(),area,sizes,avoid));
+  useEffect(() => {
+    let cancelled = false;
+    const srcCode = source === 'auto' ? 'en' : source;
+    const dstCode = codeFor(target);
+    checkPairAvailability(srcCode, dstCode).then((status) => {
+      if (!cancelled) setPairStatus(status);
+    });
+    return () => {
+      cancelled = true;
     };
-    layout();
-    const observer=new ResizeObserver(layout);
-    [camera,layer,...labels,...controls].forEach(node=>observer.observe(node));
-    return ()=>observer.disconnect();
-  },[regions,videoRef]);
-  return <>
-    <div ref={overlay} className="tr-overlay" lang={codeFor(target)} role="status" aria-live="polite">
-      <svg aria-hidden="true" width="100%" height="100%">
-        {positions?.map((pos,i)=>pos && <g key={i}>
-          <line x1={pos.startX} y1={pos.startY} x2={pos.endX} y2={pos.endY}/>
-          <circle cx={pos.endX} cy={pos.endY} r="3"/>
-        </g>)}
-      </svg>
-      {regions.map(({quote,translated},i)=>{
-        const pos=positions?.[i];
-        return <span key={i} dir="auto" className="tr-label" title={quote}
-          style={pos?{left:pos.x,top:pos.y}:{visibility:'hidden'}}>{translated}</span>;
-      })}
-    </div>
-    {positions && !positions.some(Boolean) && fallback}
-  </>;
+  }, [source, target]);
+
+  const term = query.trim().toLowerCase();
+  const names = [
+    ...new Set([
+      target,
+      ...(prefs.recentLanguages || []),
+      'English',
+      'Hindi',
+      ...Object.values(languages).sort(),
+    ]),
+  ].filter(
+    (name) =>
+      languages[codeFor(name)] &&
+      [name, nativeNames[name], codeFor(name)].some((value) =>
+        value?.toLowerCase().includes(term),
+      ),
+  );
+
+  const favorites = (prefs.favoritePairs || [])
+    .map((pair) => {
+      const [srcCode, dstCode] = String(pair).split('->');
+      return {
+        key: pair,
+        source: srcCode || 'auto',
+        targetCode: dstCode || 'en',
+        targetName: languages[dstCode],
+      };
+    })
+    .filter((f) => Boolean(f.targetName));
+  const recents = (prefs.recentLanguages || []).filter((n) => n !== target).slice(0, 4);
+  const targetCode = codeFor(target);
+  const pairKey = `${source || 'auto'}->${targetCode}`;
+  const isFavorited = (prefs.favoritePairs || []).includes(pairKey);
+
+  const handleToggleFavorite = () => {
+    const next = toggleFavoritePair(source, target);
+    setPrefs(next);
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      className="tr-picker"
+      onCancel={close}
+      aria-labelledby="tr-title"
+      onTouchStart={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      {notice}
+      <div className="tr-line">
+        <h2 id="tr-title">
+          <Languages aria-hidden="true" />
+          InstantTranslate
+        </h2>
+        <div className="it-picker-top-btns">
+          <button
+            type="button"
+            aria-label={isFavorited ? 'Remove favorite pair' : 'Save favorite pair'}
+            aria-pressed={isFavorited}
+            onClick={handleToggleFavorite}
+          >
+            <Star size={16} />
+          </button>
+          <button type="button" aria-label="Close language picker" onClick={close}>
+            <X />
+          </button>
+        </div>
+      </div>
+
+      <div className="it-picker-pair-row">
+        <label className="it-pair-select">
+          <span>From</span>
+          <select
+            aria-label="Source language"
+            value={source}
+            onChange={(e) => onSelectSource(e.target.value)}
+          >
+            <option value="auto">Auto detect</option>
+            {Object.entries(languages).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <button
+          type="button"
+          className="it-swap-btn"
+          aria-label="Swap source and target languages"
+          onClick={onSwap}
+        >
+          <ArrowLeftRight size={15} />
+        </button>
+
+        <div className="it-pair-target-badge">
+          <span>To</span>
+          <strong>{target}</strong>
+        </div>
+      </div>
+
+      <p className="it-picker-sub">
+        {offline
+          ? `Offline mode · Chrome pack: ${pairStatus || 'checking'}`
+          : `On-device OCR + ${
+              pairStatus === 'available'
+                ? 'instant local translation ready'
+                : pairStatus === 'downloadable'
+                  ? 'local model downloadable'
+                  : 'hybrid local + fallback translation'
+            }`}
+      </p>
+
+      {(favorites.length > 0 || recents.length > 0) && !term && (
+        <div className="it-picker-chips" aria-label="Recent and favorite languages">
+          {favorites.slice(0, 3).map((fav) => (
+            <button
+              key={fav.key}
+              type="button"
+              className="it-quick-chip fav"
+              onClick={() => {
+                onSelectSource(fav.source);
+                onSelectTarget(fav.targetName);
+              }}
+            >
+              <Star size={11} aria-hidden="true" />
+              {(fav.source === 'auto' ? 'Auto' : fav.source.toUpperCase())} → {fav.targetName}
+            </button>
+          ))}
+          {recents.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="it-quick-chip"
+              onClick={() => onSelectTarget(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <label className="tr-search">
+        <Search aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Search target languages"
+          placeholder="Search target languages"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+
+      <div className="tr-language-list" key={term}>
+        {names.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={target === name}
+            onClick={() => {
+              recordRecentLanguage(name);
+              onSelectTarget(name);
+              close();
+            }}
+          >
+            <strong>{name}</strong>
+            <span lang={codeFor(name)} dir="auto">
+              {nativeNames[name]}
+            </span>
+            {target === name && <Check aria-hidden="true" />}
+          </button>
+        ))}
+        {!names.length && (
+          <p role="status">No matching language. Try another name.</p>
+        )}
+      </div>
+
+      {targetCode && (
+        <small className="it-picker-footnote">
+          Tap any translated text in the camera view for Copy, Audio, Save, or Deep Understanding.
+        </small>
+      )}
+    </dialog>
+  );
 }
 
-function CameraCaption({videoRef,zoom,ratio,target}) {
-  const [caption,setCaption]=useState(null);
-  const [status,setStatus]=useState('Point at text');
-  useEffect(()=>{
-    const controller=new AbortController();
-    const {signal}=controller;
-    const grid=document.createElement('canvas');
-    grid.width=grid.height=48;
-    const ctx=grid.getContext('2d',{willReadFrequently:true});
-    const canvas=document.createElement('canvas');
+export default function LiveTranslation({
+  offline,
+  videoRef,
+  zoom,
+  ratio,
+  active,
+  target,
+  setTarget,
+  openReader,
+  state,
+  setState,
+  notice,
+}) {
+  const toolbar = useRef(null);
+  const overlayRef = useRef(null);
+  const engineRef = useRef(null);
+  const frozenCanvasRef = useRef(null);
 
-    let timer,last,previous,nextRequest=0;
-    async function read() {
-      if(signal.aborted) return;
-      const video=videoRef.current;
-      const profile=quality();
-      let delay=profile.fps===30?250:115;
-      try {
-        if(document.hidden || !video?.videoWidth || !video.clientWidth || video.readyState<2) return;
-        const frame=cameraFrame(video.videoWidth,video.videoHeight,ratio,
-          video.clientHeight>video.clientWidth,zoom);
-        const pixels=sample(ctx,video,frame);
-        const movement=difference(pixels,previous);
-        previous=pixels;
-        const change=difference(pixels,last);
-        if(change<6) {
-          delay=Math.min(450,profile.interval/3);
-          return;
-        }
-        // Let the camera settle before uploading. Only one request runs at a time.
-        if(movement>15) {
-          setCaption(null);
-          setStatus('Hold steady');
-          last=null;
-          return;
-        }
-        if(Date.now()<nextRequest) {
-          delay=Math.min(180,nextRequest-Date.now());
-          return;
-        }
-        const {sx,sy,sw,sh}=frame;
-        const scale=Math.min(1,960/Math.max(sw,sh));
-        const width=Math.round(sw*scale),height=Math.round(sh*scale);
-        if(canvas.width!==width)canvas.width=width;
-        if(canvas.height!==height)canvas.height=height;
-        canvas.getContext('2d').drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-        setStatus('Translating…');
-        if(change>14) setCaption(null);
-        const file=await encode(canvas,'image/jpeg',.8);
-        if(signal.aborted || document.hidden) return;
-        nextRequest=Date.now()+profile.translation;
-        const {translation}=await translate({task:'live',target:codeFor(target)},file,signal);
-        if(signal.aborted || document.hidden || video.readyState<2) return;
-        // A response from a previous view should never replace the new view.
-        if(difference(pixels,sample(ctx,video,frame))>14) {
-          last=null;
-          setCaption(null);
-          setStatus('Hold steady');
-          return;
-        }
-        last=pixels;
-        setCaption(translation);
-        setStatus(translation?'':'Point at readable text');
-      } catch(err) {
-        if(signal.aborted || document.hidden || err.name==='AbortError') return;
-        last=null;
-        if(err.status===429){
-          setCaption(null);
-          setStatus('Live limit reached. Try again later.');
-          delay=60000;
-        } else {
-          setCaption(null);
-          setStatus('Translation unavailable. Retrying…');
-          delay=6000;
-        }
-      } finally {
-        if(!signal.aborted) timer=setTimeout(read,delay);
-      }
-    }
-    timer=setTimeout(read,0);
-    return ()=>{controller.abort();clearTimeout(timer);};
-  },[videoRef,zoom,ratio,target]);
-  const fallback=<div className="tr-caption" role="status" aria-live="polite">
-    {caption?<p lang={codeFor(target)} dir="auto">{caption.translated}</p>:<small>{status}</small>}
-  </div>;
-  return caption?.regions?.length
-    ? <TranslationLabels regions={caption.regions} videoRef={videoRef} target={target} fallback={fallback}/>
-    : fallback;
-}
+  const [sourceLang, setSourceLang] = useState(() => loadTranslatePreferences().sourceLanguage || 'auto');
+  const [frozen, setFrozen] = useState(false);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [opacity, setOpacity] = useState(() => loadTranslatePreferences().overlayOpacity ?? 0.92);
+  const [fontScale, setFontScale] = useState(() => loadTranslatePreferences().overlayFontScale ?? 1);
+  const [selectingRoi, setSelectingRoi] = useState(false);
+  const [manualRoi, setManualRoi] = useState(null);
+  const [controlsOpen, setControlsOpen] = useState(false);
 
-export default function LiveTranslation({offline,videoRef,zoom,ratio,active,target,setTarget,openReader,state,setState,notice}) {
-  const toolbar=useRef(null);
-  useLayoutEffect(()=>{
-    const bar=toolbar.current;
-    const stack=bar?.parentElement.querySelector('.osee-zoom-stack');
-    if(!stack) return;
-    const align=()=>{
-      const stage=bar.parentElement;
-      const center=stack.offsetLeft+stack.offsetWidth/2;
-      bar.style.right=(stage.clientWidth-center-28)+'px';
-      bar.style.bottom=(stage.clientHeight-stack.offsetTop+6)+'px';
+  const [statusText, setStatusText] = useState('Preparing on-device OCR…');
+  const [telemetry, setTelemetry] = useState(null);
+  const [modelProgress, setModelProgress] = useState(null);
+  const [hasTracks, setHasTracks] = useState(false);
+
+  // Latest values read by engine without tearing down worker/models
+  const liveValuesRef = useRef({
+    sourceLang,
+    targetCode: codeFor(target),
+    offline,
+    manualRoi,
+    ratio,
+    zoom,
+    frozen,
+  });
+  useEffect(() => {
+    liveValuesRef.current = {
+      sourceLang,
+      targetCode: codeFor(target),
+      offline,
+      manualRoi,
+      ratio,
+      zoom,
+      frozen,
+    };
+  }, [sourceLang, target, offline, manualRoi, ratio, zoom, frozen]);
+
+  useLayoutEffect(() => {
+    const bar = toolbar.current;
+    const stack = bar?.parentElement?.querySelector('.osee-zoom-stack');
+    if (!stack || !bar) return;
+    const align = () => {
+      const stage = bar.parentElement;
+      const center = stack.offsetLeft + stack.offsetWidth / 2;
+      bar.style.right = stage.clientWidth - center - 28 + 'px';
+      bar.style.bottom = stage.clientHeight - stack.offsetTop + 6 + 'px';
     };
     align();
-    const observer=new ResizeObserver(align);
+    const observer = new ResizeObserver(align);
     observer.observe(stack);
     observer.observe(bar.parentElement);
-    return ()=>observer.disconnect();
-  },[state,active]);
-  const live=state==='live' && !offline;
-  const [offlineOpen,setOfflineOpen]=useState(false);
-  const expanded=offline ? offlineOpen : !live;
-  if(state==='choose') return <LanguagePicker notice={notice} target={target} offline={offline}
-    close={()=>setState('paused')} choose={name=>{setTarget(name);setState(offline?'paused':'live');}}/>;
-  return <>
-    <div ref={toolbar} className="tr-live" data-open={expanded} onTouchStart={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
-      <div className="tr-tools" aria-hidden={!expanded}>
-        <button disabled={!expanded} aria-label={'Change language, '+target} onClick={()=>{setOfflineOpen(false);setState('choose');}}>
-          <Languages/>{target}
+    return () => observer.disconnect();
+  }, [state, active]);
+
+  const live = state === 'live';
+  const expanded = !live;
+
+  // Snapshot the live video frame cleanly onto a still canvas when Freeze Frame is toggled
+  const toggleFreeze = () => {
+    if (!frozen) {
+      const video = videoRef.current;
+      const canvas = frozenCanvasRef.current;
+      if (video && canvas && video.videoWidth && video.clientWidth) {
+        const crop = cameraFrame(
+          video.videoWidth,
+          video.videoHeight,
+          ratio,
+          video.clientHeight > video.clientWidth,
+          zoom,
+        );
+        canvas.width = Math.max(1, Math.round(crop.sw));
+        canvas.height = Math.max(1, Math.round(crop.sh));
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(
+          video,
+          crop.sx,
+          crop.sy,
+          crop.sw,
+          crop.sh,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+      }
+      setFrozen(true);
+      engineRef.current?.setFrozen(true);
+    } else {
+      setFrozen(false);
+      engineRef.current?.setFrozen(false);
+    }
+  };
+
+  useEffect(() => {
+    const engine = new InstantTranslateEngine({
+      getSourceElement: () => (liveValuesRef.current.frozen ? frozenCanvasRef.current : videoRef.current),
+      getFrameCrop: (vw, vh) => {
+        if (liveValuesRef.current.frozen) {
+          return { sx: 0, sy: 0, sw: vw, sh: vh };
+        }
+        const video = videoRef.current;
+        const portrait = video ? video.clientHeight > video.clientWidth : true;
+        return cameraFrame(vw, vh, liveValuesRef.current.ratio, portrait, liveValuesRef.current.zoom);
+      },
+      getSourceLang: () => liveValuesRef.current.sourceLang,
+      getTargetLang: () => liveValuesRef.current.targetCode,
+      getOffline: () => liveValuesRef.current.offline,
+      getManualRoi: () => liveValuesRef.current.manualRoi,
+      onTracks: (tracks) => {
+        overlayRef.current?.updateTracks(tracks);
+      },
+      onTracksCommitted: (tracks) => {
+        setHasTracks(Boolean(tracks?.length));
+      },
+      onTelemetry: (next) => setTelemetry(next),
+      onStatus: (st) => {
+        if (st?.message) setStatusText(st.message);
+      },
+      onModelProgress: (progress) => {
+        setModelProgress(progress && progress.percent < 100 ? progress : null);
+      },
+    });
+    engineRef.current = engine;
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, [videoRef]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (live && active) {
+      engine.start();
+    } else {
+      engine.pause();
+    }
+  }, [live, active]);
+
+  // Re-trigger OCR cleanly when source/target/offline/ROI changes without tearing down worker
+  useEffect(() => {
+    saveTranslatePreferences({
+      sourceLanguage: sourceLang,
+      targetLanguage: target,
+      overlayOpacity: opacity,
+      overlayFontScale: fontScale,
+    });
+  }, [sourceLang, target, opacity, fontScale]);
+
+  useEffect(() => {
+    if (live && active) {
+      engineRef.current?.triggerOcr(true);
+    }
+  }, [sourceLang, target, offline, manualRoi, live, active]);
+
+  const handleSourceChange = (nextSource) => {
+    setSourceLang(nextSource);
+    engineRef.current?.resetTracks();
+  };
+
+  const handleTargetChange = (nextTarget) => {
+    setTarget(nextTarget);
+    recordRecentLanguage(nextTarget);
+    engineRef.current?.resetTracks();
+  };
+
+  const handleSwap = () => {
+    const swapped = swapTranslateLanguages(sourceLang, target);
+    if (!swapped) return;
+    setSourceLang(swapped.sourceCode);
+    setTarget(swapped.targetName);
+    engineRef.current?.resetTracks();
+  };
+
+  if (state === 'choose') {
+    return (
+      <LanguagePicker
+        notice={notice}
+        source={sourceLang}
+        onSelectSource={handleSourceChange}
+        target={target}
+        onSelectTarget={handleTargetChange}
+        onSwap={handleSwap}
+        offline={offline}
+        close={() => setState('live')}
+      />
+    );
+  }
+
+  return (
+    <>
+      <canvas
+        ref={frozenCanvasRef}
+        className={`it-frozen-backdrop ${frozen ? 'visible' : ''}`}
+        aria-hidden="true"
+      />
+
+      {live && active && (
+        <LiveTranslationOverlay
+          ref={overlayRef}
+          target={target}
+          showOriginal={showOriginal}
+          opacity={opacity}
+          fontScale={fontScale}
+          selectingRoi={selectingRoi}
+          manualRoi={manualRoi}
+          onManualRoiChange={setManualRoi}
+          onCancelSelectRoi={() => setSelectingRoi(false)}
+          animations={telemetry?.animations || 'smooth'}
+          onDeepUnderstand={(track) => {
+            openReader?.({
+              text: track.text,
+              translated: track.translated,
+              sourceLang: track.sourceLang || sourceLang,
+              targetLang: codeFor(target),
+            });
+          }}
+        />
+      )}
+
+      <div
+        ref={toolbar}
+        className="tr-live"
+        data-open={expanded}
+        onTouchStart={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        <div className="tr-tools" aria-hidden={!expanded}>
+          <button
+            type="button"
+            disabled={!expanded}
+            aria-label={`Change language, ${target}`}
+            onClick={() => setState('choose')}
+          >
+            <Languages />
+            {sourceLang === 'auto' ? target : `${sourceLang.toUpperCase()}→${target}`}
+          </button>
+          <button
+            type="button"
+            disabled={!expanded}
+            aria-label="Open Deep Understanding reader and saved history"
+            onClick={() => openReader?.(null)}
+          >
+            <BookOpen />
+          </button>
+        </div>
+        <button
+          type="button"
+          className={live ? 'tr-orb live-pause' : 'tr-orb'}
+          aria-expanded={expanded}
+          aria-label={live ? 'Pause instant translation' : 'Resume instant translation'}
+          onClick={() => setState(live ? 'paused' : 'live')}
+        >
+          {live ? <Pause /> : <Play />}
         </button>
-        <button disabled={!expanded} aria-label="Open reader, offline translation and history" onClick={openReader}><BookOpen/></button>
       </div>
-      <button className={live?'tr-orb live-pause':'tr-orb'} aria-expanded={expanded}
-        aria-label={offline?'Translation options':live?'Pause translation':'Resume translation'}
-        onClick={()=>offline?setOfflineOpen(!offlineOpen):setState(live?'paused':'live')}>
-        {offline?(expanded?<X/>:<Languages/>):live?<Pause/>:<Play/>}
-      </button>
-    </div>
-    {live && active && <CameraCaption key={[target,ratio,zoom].join("-")} videoRef={videoRef} zoom={zoom} ratio={ratio} target={target}/>}
-    {offline && <div className="tr-caption"><small>Offline · Tap the shutter to read</small></div>}
-  </>;
+
+      {live && active && (
+        <div
+          className="it-quick-bar"
+          onTouchStart={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="it-pill-btn"
+            aria-label={`Languages: ${sourceLang === 'auto' ? 'Auto' : sourceLang} to ${target}`}
+            onClick={() => setState('choose')}
+          >
+            <Languages size={14} />
+            <span>
+              {sourceLang === 'auto' ? 'Auto' : sourceLang.toUpperCase()} → {target}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`it-pill-btn ${frozen ? 'active' : ''}`}
+            aria-pressed={frozen}
+            aria-label={frozen ? 'Resume live camera feed' : 'Freeze camera frame'}
+            onClick={toggleFreeze}
+          >
+            <Snowflake size={14} />
+            <span>{frozen ? 'Unfreeze' : 'Freeze'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`it-pill-btn ${showOriginal ? 'active' : ''}`}
+            aria-pressed={showOriginal}
+            aria-label="Toggle original vs translated text"
+            onClick={() => setShowOriginal((v) => !v)}
+          >
+            <Eye size={14} />
+            <span>{showOriginal ? 'Translated' : 'Original'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`it-pill-btn ${selectingRoi || manualRoi ? 'active' : ''}`}
+            aria-pressed={selectingRoi}
+            aria-label="Select translation region"
+            onClick={() => {
+              if (manualRoi) {
+                setManualRoi(null);
+              } else {
+                setSelectingRoi((v) => !v);
+              }
+            }}
+          >
+            <Crop size={14} />
+          </button>
+
+          <button
+            type="button"
+            className={`it-pill-btn ${controlsOpen ? 'active' : ''}`}
+            aria-expanded={controlsOpen}
+            aria-label="Overlay settings and Deep Understanding"
+            onClick={() => setControlsOpen((v) => !v)}
+          >
+            <SlidersHorizontal size={14} />
+          </button>
+
+          <button
+            type="button"
+            className="it-pill-btn deep"
+            aria-label="Open Deep Understanding Visual Bridge"
+            onClick={() => openReader?.(null)}
+          >
+            <Sparkles size={14} />
+            <span>Explain</span>
+          </button>
+        </div>
+      )}
+
+      {controlsOpen && live && active && (
+        <div
+          className="it-display-popover"
+          onTouchStart={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <div className="it-popover-head">
+            <strong>InstantTranslate Controls</strong>
+            <span>
+              {telemetry?.ready
+                ? `${telemetry.backend?.toUpperCase()} · ${telemetry.ocrMs || 0}ms OCR`
+                : 'Initializing'}
+            </span>
+          </div>
+          <label className="it-slider-row">
+            <span>Overlay opacity</span>
+            <input
+              type="range"
+              min="0.45"
+              max="1"
+              step="0.05"
+              value={opacity}
+              onChange={(e) => setOpacity(Number(e.target.value))}
+            />
+            <strong>{Math.round(opacity * 100)}%</strong>
+          </label>
+          <label className="it-slider-row">
+            <span>Text size</span>
+            <input
+              type="range"
+              min="0.8"
+              max="1.35"
+              step="0.05"
+              value={fontScale}
+              onChange={(e) => setFontScale(Number(e.target.value))}
+            />
+            <strong>{Math.round(fontScale * 100)}%</strong>
+          </label>
+          {telemetry && (
+            <small className="it-telemetry-note">
+              {telemetry.profileName} ({telemetry.resolutionLabel} · {telemetry.trackingFps} FPS track ·{' '}
+              {telemetry.translatorProvider || 'local'})
+              {offline ? ' · Offline only' : ''}
+            </small>
+          )}
+        </div>
+      )}
+
+      {live && active && (!hasTracks || modelProgress) && (
+        <div className="tr-caption" role="status" aria-live="polite">
+          <small>
+            {modelProgress
+              ? `Downloading ${modelProgress.pair} pack: ${modelProgress.percent}%`
+              : `${statusText}${offline ? ' · Offline' : ''}`}
+          </small>
+        </div>
+      )}
+    </>
+  );
 }

@@ -43,12 +43,22 @@ function Prices({prices}){
     <small>Printed prices · {prices.map(p=>p.quote).join(', ')} · Indicative rates from Frankfurter</small>
   </article>;
 }
-export default function Translation({offline,setOffline,file,photo,onClose,target,setTarget,initialQuestion,trackLight}){
+export default function Translation({offline,setOffline,file,photo,onClose,target,setTarget,initialQuestion,initialRegion,trackLight}){
   const [style,setStyle]=useState('Simple');
   const [tab,setTab]=useState('Read');
-  const [doc,setDoc]=useState(null);
-  const [text,setText]=useState('');
-  const [source,setSource]=useState(target==='English'?'hi':'en');
+  const [doc,setDoc]=useState(()=>initialRegion && (offline || !navigator.onLine) ? {
+    original:initialRegion.text||'',
+    translated:initialRegion.translated||initialRegion.text||'',
+    language:initialRegion.sourceLang||'en',
+    target:initialRegion.targetLang||codeFor(target),
+    style:'Simple',
+    category:'Instant capture',
+    offline:true,
+    highlights:[],
+    prices:[],
+  } : null);
+  const [text,setText]=useState(()=>initialRegion?.text||'');
+  const [source,setSource]=useState(()=>initialRegion?.sourceLang && languages[initialRegion.sourceLang] ? initialRegion.sourceLang : (target==='English'?'hi':'en'));
   const [local,setLocal]=useState(offline || !navigator.onLine);
   const [question,setQuestion]=useState(initialQuestion||'');
   const [answer,setAnswer]=useState(null);
@@ -57,7 +67,7 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
   const [busy,setBusy]=useState(false);
   const request=useRef(null);
   const [usePhoto,setUsePhoto]=useState(Boolean(file));
-  const [history,setHistory]=useState(!file && saved.length>0);
+  const [history,setHistory]=useState(!file && !initialRegion && saved.length>0);
 
   useEffect(()=>()=>{request.current?.abort();window.speechSynthesis?.cancel();},[]);
   function clear(){
@@ -101,13 +111,13 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
     finally {if(!controller.signal.aborted)setBusy(false);}
   }
 
-  // Delay the initial photo request to avoid duplicate work during a strict-mode remount.
-  const readPhoto=useEffectEvent(()=>{if (!local && usePhoto) run('read');});
+  // Delay the initial photo/prefill request to avoid duplicate work during a strict-mode remount.
+  const readInitial=useEffectEvent(()=>{if (!local && (usePhoto || initialRegion?.text)) run('read');});
   useEffect(()=>{
-    if(!file || !navigator.onLine) return;
-    const timer=setTimeout(()=>readPhoto(),80);
+    if((!file && !initialRegion?.text) || !navigator.onLine) return;
+    const timer=setTimeout(()=>readInitial(),80);
     return ()=>clearTimeout(timer);
-  },[file]);
+  },[file, initialRegion]);
 
   function store(list){
     try {personalStorage().setItem(scoped(savedKey),JSON.stringify(list));setSaved(list);setNotice('Saved translations updated on this device.');}

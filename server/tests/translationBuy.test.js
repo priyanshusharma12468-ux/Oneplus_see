@@ -97,3 +97,18 @@ test('a malformed search response falls back to advice without invented prices',
   assert.equal(res.body.guide.researched,false);
   assert.deepEqual(res.body.guide.prices,[]);
 });
+
+test('batch text translation translates OCR segments without image upload',async t=>{
+  mock(t,async ({image,prompt})=>{
+    assert.equal(image ?? null,null);
+    const parsed=JSON.parse(prompt);
+    assert.equal(parsed.target,'en');
+    assert.deepEqual(parsed.texts,['Entrada','Salida']);
+    return {parsedJson:{language:'es',translations:['Entrance','Exit']}};
+  });
+  const res=await request(app).post('/api/camera-translate')
+    .send({task:'batch',source:'auto',target:'en',texts:['Entrada','Salida']});
+  assert.equal(res.status,200);
+  assert.equal(res.body.language,'es');
+  assert.deepEqual(res.body.translations,['Entrance','Exit']);
+});

@@ -118,8 +118,9 @@ export default function ScannerPage() {
     const timer=setTimeout(()=>setModeNotice(null),1000);
     return ()=>clearTimeout(timer);
   },[modeNotice]);
-  const [translationState,setTranslationState]=useState('choose');
+  const [translationState,setTranslationState]=useState('live');
   const [translationTarget,setTranslationTarget] = useState(initialPrefs.defaultTranslateLanguage);
+  const [translationPrefill, setTranslationPrefill] = useState(null);
   const [exploring, setExploring] = useState(false);
   const [compareLayout, setCompareLayout] = useState('single');
   const [compareSlots, setCompareSlots] = useState({
@@ -506,7 +507,7 @@ export default function ScannerPage() {
     if (analyzing || !next) return;
     setModeNotice({label:next.label});
     if (next.id===mode) return;
-    if(next.id==='translate') setTranslationState('choose');
+    if(next.id==='translate') setTranslationState('live');
     setMode(next.id);
     if (opensEditor(next.id)) setShowPromptBar(false);
     setToolsOpen(false);
@@ -535,8 +536,9 @@ export default function ScannerPage() {
     return (
       <Suspense fallback={<div className="osee-desktop-stage">Loading editor…</div>}>
         <Editor advanced={advanced} offline={offlineTranslation} setOffline={setOfflineTranslation}
-          target={translationTarget} setTarget={setTranslationTarget} initialQuestion={prompt} trackLight={trackLight} file={file} photo={previewUrl} onClose={() => {
+          target={translationTarget} setTarget={setTranslationTarget} initialQuestion={prompt} initialRegion={translationPrefill} trackLight={trackLight} file={file} photo={previewUrl} onClose={() => {
           clearImage();
+          setTranslationPrefill(null);
           setExploring(false);
         }} />
       </Suspense>
@@ -965,7 +967,7 @@ export default function ScannerPage() {
               <LiveTranslation notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}
                 active={cameraActive && !isPinching && !toolsOpen && !showPromptBar && !productConsent}
                 target={translationTarget} setTarget={setTranslationTarget}
-                openReader={()=>{stopCamera();setExploring(true);}} />
+                openReader={(region)=>{setTranslationPrefill(region||null);stopCamera();setExploring(true);}} />
             </Suspense>
           )}
           {cameraActive && initialPrefs.localRecognition && mode === 'auto' && !previewUrl && !analyzing ? (

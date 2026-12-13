@@ -1,5 +1,5 @@
 import { currentOwner, guestId } from '../utils/identity.js';
-const configuredApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const configuredApiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const isLegacyOrLocalConfiguredUrl =
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredApiBaseUrl) ||
   /osee-ai-backend\.onrender\.com/i.test(configuredApiBaseUrl);

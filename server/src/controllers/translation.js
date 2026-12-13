@@ -5,14 +5,16 @@ import { ApiError } from '../utils/apiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { validateUploadedImage } from '../utils/imageValidation.js';
 
+const line = z.string().trim().min(1).max(8000);
 const request = z.object({
   target:z.string().regex(/^[a-z]{2,3}$/),
+  source:z.union([z.literal('auto'), z.string().regex(/^[a-z]{2,3}$/)]).optional(),
   style:z.enum(['Simple','Detailed','Technical','Child-friendly']).default('Simple'),
-  task:z.enum(['live','read','ask','reply']).default('read'),
+  task:z.enum(['live','read','ask','reply','batch']).default('read'),
   text:z.string().trim().max(8000).optional(),
+  texts:z.array(line.max(600)).min(1).max(24).optional(),
   question:z.string().trim().max(500).optional(),
 });
-const line = z.string().trim().min(1).max(8000);
 const highlight = z.object({
   kind:z.enum(['Warning','Allergen','Restriction','Date','Deadline','Contact','Address','Instruction']),
   quote:line.max(400), meaning:line.max(500),
@@ -75,7 +77,21 @@ export async function translate(req,res,next) {
     res.set('Cache-Control','no-store');
     const parsed=request.safeParse(req.body);
     if (!parsed.success) throw new ApiError(400,'INVALID_TRANSLATION','Check the language and text length.');
-    const {task,target,style,text,question}=parsed.data;
+    const {task,target,source,style,text,texts,question}=parsed.data;
+    if (task==='batch') {
+      if (!texts?.length) throw new ApiError(400,'EMPTY_SOURCE','Provide text items to translate.');
+      const {parsedJson:raw}=await getAIProvider().generate({
+        systemInstruction:rules+'\nTranslate each item in "texts" faithfully into the target language, preserving order, numbers, units and tone. Return {"language":"detected lowercase ISO 639-1 code","translations":["..."]}.',
+        prompt:JSON.stringify({source:source||'auto',target,texts}), temperature:0,
+      });
+      const batchSchema=z.object({
+        language:z.string().regex(/^[a-z]{2,3}$/).catch(source && source!=='auto' ? source : 'en'),
+        translations:z.array(z.string().max(1200)).length(texts.length),
+      });
+      const out=batchSchema.safeParse(raw);
+      if (!out.success) throw new ApiError(502,'INVALID_TRANSLATION','Batch translation failed.');
+      return sendSuccess(res,out.data);
+    }
     const follow=task==='ask'||task==='reply';
     if ((follow && (!text || !question)) || (!req.file && !text))
       throw new ApiError(400,'EMPTY_SOURCE','Provide text or a photo and a question for follow-ups.');
