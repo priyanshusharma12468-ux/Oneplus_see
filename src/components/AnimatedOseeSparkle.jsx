@@ -1,52 +1,53 @@
-import { useReducedMotion } from 'framer-motion';
+import { useId } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 
-/**
- * Live animated ColorOS OSee 4-point rainbow sparkle icon shown while analyzing/loading.
- */
+// Both outlines use the same 16 rounded segments so every point can morph in place.
+function outline(radii) {
+  const points = Array.from({ length: 16 }, (_, i) => {
+    const angle = i * Math.PI / 8;
+    const radius = radii[i % radii.length];
+    return [32 + radius * Math.cos(angle), 32 + radius * Math.sin(angle)];
+  });
+  const midway = (a, b) => a.map((n, i) => (n + b[i]) / 2);
+  const xy = point => point.map(n => n.toFixed(2)).join(' ');
+  const curves = points.map((point, i) =>
+    'Q' + xy(point) + ' ' + xy(midway(point, points[(i + 1) % points.length]))
+  );
+  return 'M' + xy(midway(points[15], points[0])) + curves.join('') + 'Z';
+}
+
+const sparkle = outline([14, 18, 33, 18]);
+const bloom = outline([34, 10]);
+const morph = { d: [sparkle, bloom, sparkle] };
+
 export function AnimatedOseeSparkle({ size = 46, label = '', subtleText = false }) {
-  const prefersReducedMotion = useReducedMotion();
+  const reduced = useReducedMotion();
+  const gradient = useId();
 
   return (
-    <div
-      className={`osee-live-sparkle-wrap ${prefersReducedMotion ? 'reduced' : ''}`}
-      role="status"
-      aria-live="polite"
-    >
-      <div className="osee-live-sparkle-aura" aria-hidden="true" />
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 64 64"
-        fill="none"
-        className="osee-live-sparkle-svg"
-        aria-hidden="true"
-      >
+    <div className="osee-live-sparkle-wrap" role="status" aria-live="polite">
+      <svg width={size} height={size} viewBox="0 0 64 64" fill="none"
+        className="osee-live-sparkle-svg" aria-hidden="true">
         <defs>
-          <linearGradient id="oseeRainbowStroke" x1="8%" y1="8%" x2="92%" y2="92%">
-            <stop offset="0%" stopColor="#ef4444" />
-            <stop offset="22%" stopColor="#f59e0b" />
-            <stop offset="46%" stopColor="#22c55e" />
-            <stop offset="70%" stopColor="#06b6d4" />
-            <stop offset="86%" stopColor="#3b82f6" />
-            <stop offset="100%" stopColor="#a855f7" />
+          <linearGradient id={gradient} x1="5%" y1="20%" x2="95%" y2="80%">
+            <stop stopColor="#35caff" />
+            <stop offset=".18" stopColor="#547aff" />
+            <stop offset=".36" stopColor="#cf62ff" />
+            <stop offset=".53" stopColor="#ff6287" />
+            <stop offset=".72" stopColor="#ff792c" />
+            <stop offset=".86" stopColor="#ffbf24" />
+            <stop offset="1" stopColor="#20baff" />
           </linearGradient>
         </defs>
-        <path
-          d="M32 7C33.8 7 35.1 17.5 38.6 22.8C42.2 28.2 57 30.2 57 32C57 33.8 42.2 35.8 38.6 41.2C35.1 46.5 33.8 57 32 57C30.2 57 28.9 46.5 25.4 41.2C21.8 35.8 7 33.8 7 32C7 30.2 21.8 28.2 25.4 22.8C28.9 17.5 30.2 7 32 7Z"
-          stroke="url(#oseeRainbowStroke)"
-          strokeWidth="3.6"
-          strokeLinejoin="round"
-          strokeLinecap="round"
+        <motion.path d={sparkle} stroke={'url(#' + gradient + ')'} strokeWidth="4.2"
+          strokeLinejoin="round" animate={reduced ? { d: sparkle } : morph}
+          transition={reduced ? { duration: 0 } : {
+            duration: 2.4, ease: [0.42, 0, 0.25, 1], repeat: Infinity,
+          }}
         />
       </svg>
-      {label && (
-        <span
-          className="osee-live-sparkle-label"
-          style={subtleText ? { color: '#9ca3af' } : undefined}
-        >
-          {label}
-        </span>
-      )}
+      {label && <span className="osee-live-sparkle-label"
+        style={subtleText ? { color: '#b8bbc3' } : undefined}>{label}</span>}
     </div>
   );
 }
