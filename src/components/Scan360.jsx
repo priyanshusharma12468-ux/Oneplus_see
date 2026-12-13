@@ -4,6 +4,9 @@ import {cloudOwner,latestModel,recordModel} from '../services/cloudModels.js';
 
 import { apiFetch } from '../services/apiClient.js';
 import { validateImageFile } from '../utils/imageOptimizer.js';
+import { Camera, ImagePlus, RotateCcw, SwitchCamera } from 'lucide-react';
+import { useCamera } from '../hooks/useCamera.js';
+import { triggerFeedback } from '../utils/feedback.js';
 
 const Viewer=lazy(()=>import('./MeshViewer.jsx'));
 const path='/api/seethrough/mesh';
@@ -12,16 +15,63 @@ async function tile(file){
   const check=validateImageFile(file);
   if(!check.valid) throw new Error(check.error);
   const image=await createImageBitmap(file);
+  try{return frameTile(image,image.width,image.height);}
+  finally{image.close();}
+}
+function frameTile(image,width,height,cover=false){
   const c=document.createElement('canvas');
   c.width=c.height=640;
   const ctx=c.getContext('2d');
   ctx.fillStyle='#eee';
   ctx.fillRect(0,0,640,640);
-  const scale=640/Math.max(image.width,image.height);
-  const w=image.width*scale,h=image.height*scale;
+  const scale=640/(cover?Math.min(width,height):Math.max(width,height));
+  const w=width*scale,h=height*scale;
   ctx.drawImage(image,(640-w)/2,(640-h)/2,w,h);
-  image.close();
   return c.toDataURL('image/jpeg',.93);
+}
+
+function AngleCamera({photos,index,busy,save,upload,review,message}){
+  const {videoRef,isActive,isStarting,error,startCamera,switchCamera}=useCamera();
+  const [ready,setReady]=useState(false);
+  const [flash,setFlash]=useState(false);
+  const name=views[index];
+  const label=(photos[index]?'Retake ':'Capture ')+name;
+  useEffect(()=>{startCamera();},[startCamera]);
+  useEffect(()=>{
+    if(!flash)return;
+    const timeout=setTimeout(()=>setFlash(false),240);
+    return ()=>clearTimeout(timeout);
+  },[flash]);
+  function shoot(){
+    const video=videoRef.current;
+    if(busy || flash || !video?.videoWidth || video.readyState<2)return;
+    save(()=>frameTile(video,video.videoWidth,video.videoHeight,true));
+    setFlash(true);
+    triggerFeedback('shutter');
+  }
+  return <div className="angle-camera">
+    <div className="angle-preview">
+      <video ref={videoRef} autoPlay muted playsInline onPlaying={()=>setReady(true)}
+        onEmptied={()=>setReady(false)} aria-label="Live camera preview"/>
+      {isActive && ready && <div className="angle-guide" aria-hidden="true"/>}
+      {flash && <div className="angle-flash"/>}
+      {!isActive && <div className="angle-status">
+        {error || (isStarting?'Opening camera…':'Waiting for camera…')}
+        {error && <button onClick={()=>startCamera()}><RotateCcw/> Retry</button>}
+      </div>}
+    </div>
+    <p role="status">{message || (index===8?'Hold the camera directly above the object.':
+      index===0?'Keep the whole object inside the frame.':'Move to the '+name.toLowerCase()+' view. Keep the object centered.')}</p>
+    <div className="angle-controls">
+      <label className="st-upload"><ImagePlus/>Upload<input aria-label="Upload angle" disabled={busy} type="file" accept="image/*" onChange={upload}/></label>
+      {error && !isActive ?
+        <label className="st-upload angle-shutter"><Camera/><input aria-label={label} type="file" accept="image/*" capture="environment" disabled={busy} onChange={upload}/></label> :
+        <button type="button" className="angle-shutter" aria-label={label} data-feedback="custom"
+          disabled={busy || flash || !isActive || !ready} onClick={shoot}><Camera/></button>}
+      <button type="button" disabled={busy || isStarting || !isActive} onClick={switchCamera}><SwitchCamera/>Flip</button>
+    </div>
+    <button disabled={busy} onClick={review}>Review angles</button>
+  </div>;
 }
 async function sheet(photos){
   const c=document.createElement('canvas');
@@ -39,6 +89,8 @@ async function sheet(photos){
 export default function Scan360({file,onClose}){
   const [photos,change]=useState(()=>views.map(()=>null));
   const [index,select]=useState(0);
+  const [review,setReview]=useState(false);
+  const [initializing,setInitializing]=useState(true);
   const [available,enable]=useState(false);
   const [gpu,setGpu]=useState(false);
   const [busy,work]=useState(false);
@@ -55,7 +107,8 @@ export default function Scan360({file,onClose}){
   useEffect(()=>{
     let live=true;
     tile(file).then(url=>{if(live){change(list=>list.map((p,i)=>i?p:url));select(1);}})
-      .catch(()=>{if(live)say('Retake the front view.');});
+      .catch(()=>{if(live)say('Retake the front view.');})
+      .finally(()=>{if(live)setInitializing(false);});
     const controller=new AbortController();
     cached(['recent-glb'],()=>null).then(value=>{if(live)setLocal(Boolean(value));});
     apiFetch(path,{signal:controller.signal}).then(r=>enable(r.available)).catch(()=>{});
@@ -89,17 +142,21 @@ export default function Scan360({file,onClose}){
     document.addEventListener('visibilitychange',resume);
     return ()=>{document.removeEventListener('visibilitychange',resume);controller.abort();clearTimeout(timer);};
   },[job,sync,owner]);
-  async function capture(e){
+  function capture(e){
     const input=e.target.files[0];
     e.target.value='';
     if(!input)return;
+    save(()=>tile(input));
+  }
+  async function save(read){
     work(true);say('');
     try{
-      const url=await tile(input);
+      const url=await read();
       if(photos.some((p,i)=>i!==index && p===url))throw new Error('Duplicate photo. Choose a different angle.');
       const next=photos.map((p,i)=>index===i?url:p);
       change(next);
       if(next.includes(null))select(next.indexOf(null));
+      else setReview(true);
     }catch(error){say(error.message);}
     finally{work(false);}
   }
@@ -137,7 +194,7 @@ export default function Scan360({file,onClose}){
   }
   return <section className="mesh-flow">
     <div className="mesh-row"><button onClick={back}>← Back</button><small>SEETHROUGH / 360°</small></div>
-    {message && <p role="status">{message}</p>}
+      {message && (review || model || blob) && <p role="status">{message}</p>}
     {model||blob ? <>
       <h2>{model?.name || 'Imported model'}</h2>
       {job && <p role="status">PartCrafter is generating a second model…</p>}
@@ -148,21 +205,21 @@ export default function Scan360({file,onClose}){
       <p>{generated?'Imported or generated geometry · Verify against the real object.':'AI-estimated shape from nine views · Hidden parts are hypothetical.'} Drag to rotate. Pinch to zoom.</p>
       <Suspense fallback={<p>Loading viewer…</p>}><Viewer key={String(generated)} model={model} blob={generated?blob:null}/></Suspense>
     </> : <>
-      <div className="mesh-row"><h2>{count===9?'Review angles':views[index]}</h2><strong>{count} / 9</strong></div>
+      <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?'Review angles':(photos[index]?'Retake ':'')+views[index]}</h2><strong>{count} / 9</strong></div>
       <progress aria-label="Angles photographed" max="9" value={count}/>
-      <p>Use the first photo as the front. Move around the same object in 45° steps at a steady height. Keep the whole object in frame against a plain background. Finish directly overhead.</p>
+      {!initializing && (!review ? <AngleCamera photos={photos} index={index} busy={busy} message={message}
+        save={save} upload={capture} review={()=>{say('');setReview(true);}}/> : <>
+      <p>Tap an angle to capture or replace it. Move around the object in 45° steps and finish overhead.</p>
       <div className="mesh-grid">{views.map((name,i)=><button key={name} disabled={busy} aria-pressed={index===i}
-        onClick={()=>select(i)}>
+        onClick={()=>{say('');select(i);setReview(false);}}>
         {photos[i]?<img alt="" src={photos[i]}/>:<strong>{i+1}</strong>}
         {photos[i]?'✓ ':''}{name}</button>)}</div>
-      <div className="mesh-row">{[true,false].map(camera=><label className="st-upload" key={String(camera)}>
-        {camera?(photos[index]?'Retake ':'Capture ')+views[index]:'Upload'}
-        <input disabled={busy} type="file" accept="image/*" capture={camera?'environment':undefined} onChange={capture}/>
-      </label>)}</div>
-      <p>Tap a tile to replace it. Building sends the nine photos together for AI analysis.</p>
+      {count<9 ? <button aria-pressed="true" disabled={busy} onClick={()=>{say('');select(photos.indexOf(null));setReview(false);}}>Continue scan</button> : <>
+      <p>Building sends the nine photos together for AI analysis.</p>
       {available && <label><input type="checkbox" checked={gpu} onChange={e=>setGpu(e.target.checked)}/> Also send the grid to PartCrafter for a front-view model</label>}
       {owner && gpu && <label><input type="checkbox" checked={sync} onChange={e=>setSync(e.target.checked)}/> Save generated model and job status to my online account</label>}
       <button aria-pressed="true" disabled={busy||count!==9} onClick={build}>{busy?'Processing…':'Build 3D model'}</button>
+      </>}
       {local && <button disabled={busy} onClick={()=>reopen(true)}>Reopen cached GPU model</button>}
       <details><summary>Open GLB or use Kaggle</summary>
         {owner && <button disabled={busy} onClick={()=>reopen()}>Open latest online model</button>}
@@ -176,6 +233,7 @@ export default function Scan360({file,onClose}){
           say('');store(f);toggle(true);
         }}/></label>
       </details>
+      </>)}
     </>}
   </section>;
 }
