@@ -66,7 +66,7 @@ export async function meshJob(req,res,next){
     if(!available || !/^[a-f0-9]{32}$/.test(req.params.job)) throw new ApiError(404,'NO_JOB','Model unavailable.');
     const reply=await worker('/jobs/'+req.params.job);
     res.set('Cache-Control','no-store');
-    if(reply.status===202) return sendSuccess(res,{pending:true},202);
+    if(reply.status===202) return sendSuccess(res,{pending:true,stage:reply.headers.get('X-Stage')},202);
     res.type('model/gltf-binary').send(Buffer.from(await reply.arrayBuffer()));
   }catch(error){next(error);}
 }

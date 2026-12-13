@@ -99,6 +99,8 @@ export default function Scan360({file,onClose}){
   const [blob,store]=useState(null);
   const [generated,toggle]=useState(false);
   const [job,watch]=useState(null);
+  const [stage,setStage]=useState('');
+  const stages={exterior:'COLMAP is matching camera angles and reconstructing the surface…',parts:'PartCrafter is generating possible components…',assembly:'Refining meshes and exporting GLB…'};
   const [local,setLocal]=useState(false);
   const [sync,setSync]=useState(false);
   const owner=cloudOwner();
@@ -130,7 +132,8 @@ export default function Scan360({file,onClose}){
           if(sync)recordModel(owner,job,'ready',data).catch(()=>say('Cloud save failed. Download the GLB to keep it.'));
           return;
         }
-        if(++attempts>130) throw new Error();
+        setStage(data.stage);
+        if(++attempts>225) throw new Error();
         timer=setTimeout(poll,5000);
       }catch{
         if(!controller.signal.aborted){
@@ -172,7 +175,7 @@ export default function Scan360({file,onClose}){
       if(controller.signal.aborted)return;
       if(data.job && sync)await recordModel(owner,data.job,'processing').catch(()=>say('Cloud job sync unavailable.'));
       if(controller.signal.aborted)return;
-      show(data.model);watch(data.job);
+      show(data.model);setStage('');watch(data.job);
       if(gpu&&!data.job)say('GPU unavailable. Showing the multi-view estimate.');
     }catch(error){if(!controller.signal.aborted)say(error.message);}
     finally{work(false);}
@@ -197,26 +200,26 @@ export default function Scan360({file,onClose}){
       {message && (review || model || blob) && <p role="status">{message}</p>}
     {model||blob ? <>
       <h2>{model?.name || 'Imported model'}</h2>
-      {job && <p role="status">PartCrafter is generating a second model…</p>}
+      {job && <p role="status">{stages[stage] || 'Preparing 3D reconstruction…'}</p>}
       {model && blob && <div className="mesh-row">
         <button aria-pressed={!generated} onClick={()=>toggle(false)}>Nine views</button>
-        <button aria-pressed={generated} onClick={()=>toggle(true)}>PartCrafter</button>
+        <button aria-pressed={generated} onClick={()=>toggle(true)}>GPU model</button>
       </div>}
-      <p>{generated?'Imported or generated geometry · Verify against the real object.':'AI-estimated shape from nine views · Hidden parts are hypothetical.'} Drag to rotate. Pinch to zoom.</p>
+      <p>{generated?'Check the source labels. Component placement is approximate.':'AI-estimated shape from nine views · Hidden parts are hypothetical.'} Drag to rotate. Pinch to zoom.</p>
       <Suspense fallback={<p>Loading viewer…</p>}><Viewer key={String(generated)} model={model} blob={generated?blob:null}/></Suspense>
     </> : <>
       <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?'Review angles':(photos[index]?'Retake ':'')+views[index]}</h2><strong>{count} / 9</strong></div>
       <progress aria-label="Angles photographed" max="9" value={count}/>
       {!initializing && (!review ? <AngleCamera photos={photos} index={index} busy={busy} message={message}
         save={save} upload={capture} review={()=>{say('');setReview(true);}}/> : <>
-      <p>Tap an angle to capture or replace it. Move around the object in 45° steps and finish overhead.</p>
+      <p>Tap an angle to capture or replace it. Keep the object still, center it and overlap adjacent views. Finish overhead.</p>
       <div className="mesh-grid">{views.map((name,i)=><button key={name} disabled={busy} aria-pressed={index===i}
         onClick={()=>{say('');select(i);setReview(false);}}>
         {photos[i]?<img alt="" src={photos[i]}/>:<strong>{i+1}</strong>}
         {photos[i]?'✓ ':''}{name}</button>)}</div>
       {count<9 ? <button aria-pressed="true" disabled={busy} onClick={()=>{say('');select(photos.indexOf(null));setReview(false);}}>Continue scan</button> : <>
       <p>Building sends the nine photos together for AI analysis.</p>
-      {available && <label><input type="checkbox" checked={gpu} onChange={e=>setGpu(e.target.checked)}/> Also send the grid to PartCrafter for a front-view model</label>}
+      {available && <label><input type="checkbox" checked={gpu} onChange={e=>setGpu(e.target.checked)}/> Reconstruct the exterior with COLMAP where available and estimate parts with PartCrafter on the GPU server</label>}
       {owner && gpu && <label><input type="checkbox" checked={sync} onChange={e=>setSync(e.target.checked)}/> Save generated model and job status to my online account</label>}
       <button aria-pressed="true" disabled={busy||count!==9} onClick={build}>{busy?'Processing…':'Build 3D model'}</button>
       </>}

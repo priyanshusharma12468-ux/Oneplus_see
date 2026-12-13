@@ -1,6 +1,9 @@
 """Single GPU, single Uvicorn process. Run from the official PartCrafter checkout."""
 import os
+import logging
 import secrets
+import shutil
+from reconstruction import reconstruct, clean, assemble
 import subprocess
 import sys
 from io import BytesIO
@@ -29,30 +32,35 @@ lock = Lock()
 jobs = {}
 
 
-def generate(grid, count):
+def generate(grid, count, state):
     with TemporaryDirectory() as folder:
         root = Path(folder)
         image = Image.open(BytesIO(grid))
         if image.size != (1920, 1920):
             raise ValueError("Expected a nine-view sheet")
+        image = image.convert("RGB")
+        shell, parts = None, []
+        # Sequential inference avoids competing for the same GPU memory.
+        if shutil.which("colmap"):
+            state["stage"] = "exterior"
+            try:
+                shell = clean(reconstruct(root, image), 26000)
+            except Exception:
+                logging.exception("Exterior reconstruction unavailable")
+        state["stage"] = "parts"
         front = root / "front.png"
-        image.crop((0, 0, 640, 640)).convert("RGB").save(front)
-        subprocess.run([
-            sys.executable, "scripts/inference_partcrafter.py", "--image_path", str(front),
-            "--num_parts", str(count), "--tag", "scan", "--output_dir", folder, "--rmbg"
-        ], check=True, timeout=600, env={k:v for k,v in os.environ.items() if k != "PARTCRAFTER_TOKEN"})
-        scene = trimesh.Scene()
-        for i in range(count):
-            mesh = trimesh.load(root / "scan" / f"part_{i:02}.glb", force="mesh")
-            if not len(mesh.faces):
-                raise ValueError("Empty component")
-            if len(mesh.faces) > 12000:
-                mesh = mesh.simplify_quadric_decimation(face_count=12000)
-            scene.add_geometry(mesh, node_name=f"Part {i+1}")
-        data = scene.export(file_type="glb")
-        if len(data) > 4000000:
-            raise ValueError("Model exceeds proxy limit")
-        return data
+        image.crop((0, 0, 640, 640)).save(front)
+        try:
+            subprocess.run([
+                sys.executable, "scripts/inference_partcrafter.py", "--image_path", str(front),
+                "--num_parts", str(count), "--tag", "scan", "--output_dir", folder, "--rmbg"
+            ], check=True, timeout=600, env={k:v for k,v in os.environ.items() if k != "PARTCRAFTER_TOKEN"})
+            parts = [clean(trimesh.load(root / "scan" / f"part_{i:02}.glb", force="mesh"), 9000)
+                     for i in range(count)]
+        except Exception:
+            logging.exception("Part generation unavailable")
+        state["stage"] = "assembly"
+        return assemble(shell, parts)
 
 
 def expire(job):
@@ -66,11 +74,12 @@ async def submit(request: Request, parts: int = Query(ge=2, le=8)):
     if len(grid) > 4000000:
         raise HTTPException(413)
     with lock:
-        if len(jobs) >= 12 or any(not f.done() for f in jobs.values()):
+        if len(jobs) >= 12 or any(not f.done() for f, _ in jobs.values()):
             raise HTTPException(429)
         job = secrets.token_hex(16)
-        jobs[job] = pool.submit(generate, grid, parts)
-        timer = Timer(900, expire, [job])
+        state = {"stage": "queued"}
+        jobs[job] = (pool.submit(generate, grid, parts, state), state)
+        timer = Timer(1500, expire, [job])
         timer.daemon = True
         timer.start()
     return {"job": job}
@@ -79,11 +88,11 @@ async def submit(request: Request, parts: int = Query(ge=2, le=8)):
 @app.get("/jobs/{job}")
 def status(job: str):
     with lock:
-        task = jobs.get(job)
+        task, state = jobs.get(job, (None, None))
     if not task:
         raise HTTPException(404)
     if not task.done():
-        return Response(status_code=202)
+        return Response(status_code=202, headers={"X-Stage": state["stage"]})
     if task.exception():
         raise HTTPException(503)
     return Response(task.result(), media_type="model/gltf-binary")

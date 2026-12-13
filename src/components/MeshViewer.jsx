@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { AmbientLight, Box3, DirectionalLight, Group, LoadingManager, PerspectiveCamera, Plane, Raycaster, Scene, Vector3, WebGLRenderer } from 'three';
+import { Canvas, useThree } from '@react-three/fiber';
+import { Component, useEffect, useRef, useState } from 'react';
+import { Box3, Group, LoadingManager, Plane, Raycaster, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {quality,subscribeQuality,metrics} from '../performance/engine.js';
 import { addPart, buildScan } from '../utils/scanMesh.js';
 
-const labels={outline:'Multi-view estimate',visible:'Visible · estimated shape',inferred:'Inferred · unverified',generated:'Generated · unverified'};
+const labels={colmap:'COLMAP · reconstructed surface',outline:'Multi-view estimate',visible:'Visible · estimated shape',inferred:'Inferred · unverified',generated:'Generated · unverified'};
+const exterior=p=>p.source==='outline'||p.source==='colmap';
 const defaults={focus:0,hidden:[],alone:false,spread:0,cut:100,xray:35};
 async function generated(blob){
   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
@@ -25,6 +27,9 @@ async function generated(blob){
     addPart(root,obj.geometry.clone().applyMatrix4(obj.matrixWorld),saved?{
       name:info.name,group:info.group,source:info.source,purpose:info.purpose,
       material:typeof info.material==='string'?info.material:''
+    }:obj.name==='COLMAP_Exterior'?{
+      name:'Outer surface',source:'colmap',group:'Exterior',
+      purpose:'Reconstructed from matching features across photos. Gaps, background fragments and scale errors are possible.'
     }:{
       name:'Part '+(root.children.length+1),group:'Generated geometry',source:'generated',
       purpose:'Estimated from the front photo. Part identity and material are unverified.'
@@ -36,14 +41,11 @@ async function generated(blob){
   return root;
 }
 
-function setup(canvas,root,choose){
-  const renderer=new WebGLRenderer({canvas,antialias:true,alpha:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,quality().dpr));
+function setup({gl:renderer,camera,scene,invalidate,setDpr},root,choose){
+  const canvas=renderer.domElement;
   renderer.localClippingEnabled=true;
-  const scene=new Scene(),camera=new PerspectiveCamera(40,1,.01,100);
-  const light=new DirectionalLight(0xffffff,3);
-  light.position.set(3,5,4);
-  scene.add(root,new AmbientLight(0xe2ecff,1.6),light);
+  root.position.set(0,0,0);
+  root.scale.setScalar(1);
   const box=new Box3().setFromObject(root);
   const size=box.getSize(new Vector3()).length();
   const centre=box.getCenter(new Vector3());
@@ -67,23 +69,16 @@ function setup(canvas,root,choose){
     if(document.hidden)return;
     if(now-last<1000/quality().fps-1){draw();return;}
     last=now;
-    renderer.render(scene,camera);
-    const {render:stats,memory}=renderer.info;
-    Object.assign(metrics,{calls:stats.calls,triangles:stats.triangles,textures:memory.textures});
+    invalidate();
   }
   function draw(){if(!raf&&!document.hidden)raf=requestAnimationFrame(render);}
-  const off=subscribeQuality(p=>{renderer.setPixelRatio(Math.min(devicePixelRatio,p.dpr));draw();});
+  const off=subscribeQuality(p=>{setDpr(Math.min(devicePixelRatio,p.dpr));draw();});
   document.addEventListener('visibilitychange',draw);
   controls.addEventListener('change',draw);
-  const observer=new ResizeObserver(()=>{
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    if(!w||!h)return;
-    camera.aspect=w/h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w,h,false);
-    draw();
-  });
-  observer.observe(canvas);
+  scene.onAfterRender=()=>{
+    const {render:stats,memory}=renderer.info;
+    Object.assign(metrics,{calls:stats.calls,triangles:stats.triangles,textures:memory.textures});
+  };
   const plane=new Plane(new Vector3(-1,0,0),1);
   let start;
   canvas.onpointerdown=e=>{start=e;};
@@ -103,7 +98,7 @@ function setup(canvas,root,choose){
         m.visible=alone ? focus===i : !hidden.includes(i);
         m.position.copy(directions[i]).multiplyScalar(alone?0:size*spread/180);
         const mat=m.material;
-        mat.opacity=alone?1:m.userData.source==='outline'||m.userData.source==='visible'?1-xray/100:1;
+        mat.opacity=alone?1:exterior(m.userData)||m.userData.source==='visible'?1-xray/100:1;
         mat.transparent=mat.opacity<1;
         mat.depthWrite=!mat.transparent;
         mat.emissive.set(i===focus?0x164068:0);
@@ -117,13 +112,34 @@ function setup(canvas,root,choose){
       document.removeEventListener('visibilitychange',draw);
       off();cancelAnimationFrame(raf);
       Object.assign(metrics,{calls:0,triangles:0,textures:0});
-      observer.disconnect();controls.dispose();renderer.dispose();
+      scene.onAfterRender=()=>{};controls.dispose();
     }
   };
 }
 
+function Assembly({root,viewRef,settings,set}){
+  const get=useThree(state=>state.get);
+  useEffect(()=>{
+    const instance=setup(get(),root,i=>set(prev=>({...prev,focus:i})));
+    viewRef.current=instance;
+    return ()=>{instance.dispose();viewRef.current=null;};
+  },[get,root,viewRef,set]);
+  useEffect(()=>{viewRef.current?.update(settings);},[viewRef,settings,root]);
+  return <>
+    <ambientLight color={0xe2ecff} intensity={1.6}/>
+    <directionalLight position={[3,5,4]} intensity={3}/>
+    <primitive object={root} dispose={null}/>
+  </>;
+}
+
+class GraphicsBoundary extends Component{
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<p role="alert">WebGL unavailable. You can still download the model.</p>:this.props.children;}
+}
+
 export default function MeshViewer({model,blob}){
-  const canvas=useRef(),view=useRef();
+  const viewRef=useRef();
   const [root,setRoot]=useState(null);
   const [settings,set]=useState(defaults);
   const [error,fail]=useState('');
@@ -136,11 +152,11 @@ export default function MeshViewer({model,blob}){
       if(closed) return release(g);
       group=g;
       setRoot(g);
-      view.current=setup(canvas.current,g,i=>set(prev=>({...prev,focus:i})));
+
     }).catch(()=>{if(!closed)fail('Could not display this model. Check WebGL support.');});
-    return ()=>{closed=true;view.current?.dispose();view.current=null;if(group)release(group);};
+    return ()=>{closed=true;if(group)release(group);};
   },[model,blob]);
-  useEffect(()=>{view.current?.update(settings);},[settings,root]);
+
   async function save(){
     try{
       const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
@@ -153,7 +169,7 @@ export default function MeshViewer({model,blob}){
       const data=await new GLTFExporter().parseAsync(copy,{binary:true});
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));
-      a.download='Luminous-'+(parts.some(p=>p.source==='outline')?'360':'parts')+'.glb';
+      a.download='Luminous-'+(parts.some(exterior)?'360':'parts')+'.glb';
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }catch{fail('Could not export the model.');}
@@ -161,11 +177,20 @@ export default function MeshViewer({model,blob}){
   const parts=root?.children.map(m=>m.userData);
   const part=parts?.[focus];
   return <>
-    <canvas className="mesh-stage" ref={canvas} aria-label="3D model. Drag to rotate, pinch to zoom or tap a part."/>
+    <div className="mesh-stage">
+      {root && <GraphicsBoundary><Canvas frameloop="demand" camera={{fov:40,near:.01,far:100}}
+        dpr={Math.min(devicePixelRatio,quality().dpr)} gl={{antialias:true,alpha:true}}
+        aria-label="3D model. Drag to rotate, pinch to zoom or tap a part.">
+        <Assembly root={root} viewRef={viewRef} settings={settings} set={set}/>
+      </Canvas></GraphicsBoundary>}
+    </div>
+    {parts && blob && <p>{parts.some(p=>p.source==='colmap')?
+      (parts.length>1?'COLMAP exterior · AI parts fitted approximately':'COLMAP exterior only · No generated parts'):
+      'No COLMAP exterior in this model.'}</p>}
     {error && <p role="alert">{error}</p>}
     {part && <>
       <div className="mesh-row">
-        <button onClick={()=>{set(defaults);view.current?.reset();}}>Reset</button>
+        <button onClick={()=>{set(defaults);viewRef.current?.reset();}}>Reset</button>
         <button onClick={save}>Save 3D model · GLB</button>
       </div>
       <div className="mesh-card">
@@ -177,7 +202,7 @@ export default function MeshViewer({model,blob}){
           <button disabled={alone} onClick={()=>patch({hidden:hidden.includes(focus)?hidden.filter(i=>i!==focus):[...hidden,focus]})}>{hidden.includes(focus)?'Show':'Hide'}</button>
         </div>
       </div>
-      {Object.entries({spread:'Explode',cut:'Cross-section',...(parts.some(p=>p.source==='outline') && {xray:'X-ray'})}).map(([key,title])=>
+      {Object.entries({spread:'Explode',cut:'Cross-section',...(parts.some(exterior) && {xray:'X-ray'})}).map(([key,title])=>
         <label key={key} className="mesh-slider">{title}<input type="range" disabled={alone && key!=='cut'} value={settings[key]} onChange={e=>patch({[key]:+e.target.value})}/></label>)}
       <details open><summary>Architecture · {parts.length} parts</summary>
         {[...new Set(parts.map(p=>p.group))].map(group=><section key={group}>
