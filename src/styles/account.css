@@ -130,6 +130,9 @@
 .identity-password input {padding-right:48px}
 .identity-password button {position:absolute;inset:0 0 0 auto;width:44px}
 .identity-mark {font-weight:700;color:#8876ff}
+.identity-location {display:grid;grid-template-columns:1fr 1fr;background:var(--bg-muted);padding:4px;border-radius:18px}
+.identity-location button {min-height:44px;border-radius:15px;font-size:14px;font-weight:600}
+.identity-location button[aria-pressed=true] {background:linear-gradient(130deg,#725fe2,#4935af);color:white}
 .identity-primary {border-radius:18px;justify-content:center;background:linear-gradient(130deg,#725fe2,#4935af);color:white;min-height:46px;padding:0 20px;font-weight:650}
 .identity-invite {padding:19px}
 .identity-invite>div {margin-top:14px;gap:24px}

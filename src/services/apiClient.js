@@ -49,7 +49,7 @@ export async function identityHeaders(){
   const token=await tokenGetter();
   if(owner!==currentOwner()) throw new Error('Account changed. Please retry.');
   if(token) return { Authorization:'Bearer '+token };
-  if(!owner.startsWith('guest:')) throw new Error('Sign in again to continue.');
+  if(!owner.startsWith('guest:') && !owner.startsWith('local:')) throw new Error('Sign in again to continue.');
   return {'X-Luminous-Guest':guestId()};
 }
 

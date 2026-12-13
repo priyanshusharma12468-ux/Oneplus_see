@@ -10,6 +10,7 @@ export default function AuthPage(){
   const [query]=useSearchParams();
   const [mode,setMode]=useState(query.has('new')?'signup':'signin');
   const [show,setShow]=useState(false);
+  const [local,setLocal]=useState(true);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const signup=mode==='signup';
@@ -21,7 +22,7 @@ export default function AuthPage(){
     const values=Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);setError('');
     try{
-      await authenticate(mode,values);
+      await authenticate(mode,values,local);
       navigate('/profile',{replace:true});
     }catch(err){
       if(err.code==='SUPABASE_NOT_CONFIGURED'){
@@ -38,8 +39,15 @@ export default function AuthPage(){
       <Link to="/profile"><ArrowLeft size={17}/> Profile</Link>
       <div className="identity-mark"><Sparkles/> Luminous AI</div>
       <h1>{signup?'Create your ID':'Welcome back'}</h1>
-      <p>{signup?'Choose a unique username for your private collection.':'Sign in to open your scan history and preferences.'}</p>
-      <form onSubmit={submit} key={mode}>
+      <div className="identity-location" role="group" aria-label="Account type">
+        {[true,false].map(value=><button key={String(value)} disabled={busy} aria-pressed={local===value}
+          onClick={()=>{setLocal(value);switchMode(email?'signin':mode);}}>
+          {value?'This browser':'Online'}
+        </button>)}
+      </div>
+      <p>{local?'Your account and preferences stay in this browser. Clearing site data removes them. AI scans still use online services.':
+        signup?'Choose a unique username for your collection.':'Sign in to your online account.'}</p>
+      <form onSubmit={submit} key={mode+local}>
         {signup && <label>Display name<input name="fullName" autoComplete="name" maxLength={60} required placeholder="Your name"/></label>}
         <label>{email?'Email':'Username'}
           <input autoComplete="username" autoCapitalize="none" spellCheck={false} name={email?'email':'username'}
@@ -61,7 +69,7 @@ export default function AuthPage(){
         <button disabled={busy} className="identity-primary">{busy?'Please wait…':signup?'Create account':'Sign in'} <ArrowRight size={17}/></button>
       </form>
       <button disabled={busy} onClick={()=>switchMode(signup?'signin':'signup')}>{signup?'Already registered? Sign in':'Create a Luminous ID'}</button>
-      {!signup && <button disabled={busy} onClick={()=>switchMode(email?'signin':'email')}>{email?'Use a username':'Use an existing email account'}</button>}
+      {!local && !signup && <button disabled={busy} onClick={()=>switchMode(email?'signin':'email')}>{email?'Use a username':'Use an existing email account'}</button>}
     </section>
   </main>;
 }

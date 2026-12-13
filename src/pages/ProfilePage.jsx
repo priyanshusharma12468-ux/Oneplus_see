@@ -47,6 +47,7 @@ export default function ProfilePage(){
         <div className="profile-avatar" aria-hidden="true">{initials(name)}</div>
         <h2>{name}</h2>
         <span className="identity-handle">{user?accountLabel(user):'Guest session · This tab only'}</span>
+        {user?.isLocal && <small className="identity-handle">Local account · This browser only</small>}
         <button onClick={()=>setDraft(name)}><Pencil size={14}/> Edit name</button>
       </section>
       {!user && <section className="account-glass identity-invite">

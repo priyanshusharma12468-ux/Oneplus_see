@@ -1,6 +1,8 @@
 let owner='';
 let guest='';
+let localGuest='';
 export function guestId(){
+  if(localGuest) return localGuest;
   if(guest) return guest;
   try { guest=sessionStorage.getItem('luminous.guest'); } catch { /* memory only */ }
   if(!guest || !/^[a-f0-9]{64}$/.test(guest)){
@@ -9,8 +11,9 @@ export function guestId(){
   }
   return guest;
 }
-export function setOwner(id){
+export function setOwner(id, localToken){
   owner=id||'';
+  localGuest=localToken || '';
 }
 export function currentOwner(){return owner || 'guest:'+guestId();}
 export function personalStorage(){return owner?window.localStorage:window.sessionStorage;}
