@@ -240,10 +240,6 @@
   flex-direction: column;
 }
 
-.chat-history-sidebar {
-  display: none;
-}
-
 .chat-panel {
   flex: 1;
   display: flex;
@@ -441,40 +437,6 @@
   border-radius: 6px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-}
-
-/* Hidden-scrollbar prompt chips */
-.osee-prompt-strip {
-  padding: 8px 12px;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  border-top: 1px solid var(--border-subtle);
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  flex-shrink: 0;
-}
-
-.osee-prompt-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.osee-prompt-chip {
-  white-space: nowrap;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  flex-shrink: 0;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.osee-prompt-chip:hover {
-  background: var(--bg-muted);
-  color: var(--text-primary);
 }
 
 .chat-composer {

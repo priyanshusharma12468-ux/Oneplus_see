@@ -60,7 +60,7 @@ export default function SmartBuy({product,links,storesOnly}){
   const valid=name.length>=2 && limit!==null;
   const matches=guide?.prices.filter(item=>limit===undefined || item.price<=limit) ?? [];
   const customSearch=limit!==undefined || name!==product;
-  const stores=customSearch ? storeSearches(name,limit) : links;
+  const stores=customSearch || !links?.length ? storeSearches(name,limit) : links;
   useEffect(()=>()=>controller.current?.abort(),[]);
   async function research(e){
     e.preventDefault();

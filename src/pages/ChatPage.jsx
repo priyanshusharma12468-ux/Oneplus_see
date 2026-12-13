@@ -7,7 +7,7 @@ import {
   Image as ImageIcon,
   ImagePlus,
   Plus,
-  Send,
+  ArrowUp, ArrowUpRight, ChevronRight, ScanLine, AlignLeft, Lightbulb,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -15,12 +15,24 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet.jsx';
 import { ChatMessage } from '../components/ChatMessage.jsx';
-import { EmptyState } from '../components/EmptyState.jsx';
+import '../styles/chat.css';
 import { TypingIndicator } from '../components/TypingIndicator.jsx';
 import { useChat } from '../hooks/useChat.js';
 import { useImageUpload } from '../hooks/useImageUpload.js';
 import { scanService } from '../services/scanService.js';
 import { pageVariants } from '../utils/motion.js';
+
+const ideas = [ScanLine, AlignLeft, Lightbulb];
+const scanPrompts = ['What am I looking at?', 'Summarize the key details', 'What should I check next?'];
+const photoPrompts = ['What can you see in this photo?', 'How can I improve the lighting?', 'How should I frame a clearer shot?'];
+
+function Welcome({unclear, hasScan}) {
+  return <div className="ask-welcome">
+    <div className="ask-mark" aria-hidden="true"><Sparkles size={31} strokeWidth={1.8}/></div>
+    <h2>{unclear?'Let’s get a clearer view':hasScan?'What caught your eye?':'What are you curious about?'}</h2>
+    <p>{unclear?'This photo looks dark. Ask for tips or attach a brighter one.':hasScan?'Ask about your scan or start with a suggestion.':'Add a photo or type a question to get started.'}</p>
+  </div>;
+}
 
 export default function ChatPage() {
   const navigate = useNavigate();
@@ -65,7 +77,22 @@ export default function ChatPage() {
     dragHandlers,
   } = useImageUpload();
 
-  const attachedScan = attachedScanId ? fetchedScan : null;
+  const attachedScan = attachedScanId && (fetchedScan?.scanId || fetchedScan?.id)===attachedScanId ? fetchedScan : null;
+  const empty = !messages.length && !sending;
+  const unclear = /underexposed|blank image|too dark|unidentifiable/i.test(attachedScan?.title || '');
+  const prompts = empty ? (unclear ? photoPrompts : attachedScanId ? scanPrompts : []) : suggestedQuestions;
+  const suggestions = <div className="ask-ideas" aria-label="Suggested questions">
+    {prompts.map((question,index)=>{
+      const Icon=ideas[index % ideas.length];
+      return <button key={question} type="button" disabled={sending} onClick={()=>{
+        followLatest.current=true;
+        sendMessage(question,attachedFile,attachedPreviewUrl);
+        if(attachedFile) clearAttachedImage();
+      }}>
+        <Icon size={18}/><span>{question}</span><ArrowUpRight size={16}/>
+      </button>;
+    })}
+  </div>;
 
   useEffect(() => {
     if (autoSend && initialQuestion && !autoSentRef.current) {
@@ -76,7 +103,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     const container = chatMessagesRef.current;
-    if (!container || !followLatest.current) return;
+    if (!container || !followLatest.current || !messages.length) return;
     container.scrollTo({
       top: container.scrollHeight,
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
@@ -118,6 +145,7 @@ export default function ChatPage() {
         className="btn btn-secondary"
         style={{ width: '100%', justifyContent: 'flex-start' }}
         onClick={() => {
+          followLatest.current=true;
           startNewChat(null);
           onPicked?.();
         }}
@@ -136,6 +164,7 @@ export default function ChatPage() {
             key={conv.id}
             type="button"
             onClick={() => {
+              followLatest.current=true;
               loadConversationMessages(conv.id);
               onPicked?.();
             }}
@@ -153,50 +182,22 @@ export default function ChatPage() {
 
   return (
     <motion.div
-      style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}
+      className="ask-page"
       variants={prefersReducedMotion ? undefined : pageVariants}
       initial={prefersReducedMotion ? false : 'initial'}
       animate="animate"
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon"
-            style={{ width: 34, height: 34, minHeight: 34 }}
-            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
-            aria-label="Go back"
-          >
-            <ArrowLeft size={18} />
-          </button>
-          <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em' }}>Ask Luminous</h1>
-        </div>
-
-        <button
-          type="button"
-          className="btn btn-secondary"
-          style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5, borderRadius: 9999 }}
-          onClick={() => setHistorySheetOpen(true)}
-        >
-          <History size={14} />
-          <span>Chats</span>
+      <header className="ask-header">
+        <button type="button" aria-label="Go back" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate('/')}>
+          <ArrowLeft size={20}/>
         </button>
-      </div>
-
+        <h1>Ask Luminous</h1>
+        <button type="button" onClick={()=>setHistorySheetOpen(true)}><History size={17}/> Chats</button>
+      </header>
       <div className="chat-layout">
-        {/* Desktop History Sidebar */}
-        <aside className="card chat-history-sidebar" aria-label="Conversation history">
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingInline: 4 }}>
-            Conversations
-          </div>
-          {renderHistoryList()}
-        </aside>
-
-        {/* Active Chat Panel */}
         <section
-          className="card chat-panel"
-          style={{ borderRadius: 22 }}
+          className="chat-panel"
           aria-label="Chat thread"
           {...dragHandlers}
         >
@@ -208,53 +209,11 @@ export default function ChatPage() {
                   state: { owner:currentOwner(), scan: attachedScan },
                 })
               }
-              style={{
-                padding: '10px 14px',
-                borderBottom: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                background: 'var(--bg-subtle)',
-                textAlign: 'left',
-                flexShrink: 0,
-              }}
+              className="ask-context"
             >
-              {attachedScan.imageUrl ? (
-                <img
-                  src={attachedScan.imageUrl}
-                  alt={attachedScan.title}
-                  style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
-                />
-              ) : (
-                <ImageIcon size={18} color="var(--text-tertiary)" />
-              )}
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 500 }}>
-                  Scan context
-                </div>
-                <div
-                  style={{
-                    fontSize: 13.5,
-                    fontWeight: 650,
-                    color: 'var(--text-primary)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {attachedScan.title}
-                </div>
-              </div>
-              <span
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: 'var(--accent-lens)',
-                  flexShrink: 0,
-                }}
-              >
-                View
-              </span>
+              {attachedScan.imageUrl ? <img src={attachedScan.imageUrl} alt=""/> : <ImageIcon size={22}/>}
+              <span><small>Current scan</small><strong>{attachedScan.title}</strong></span>
+              <span>View <ChevronRight size={15}/></span>
             </button>
           )}
 
@@ -262,15 +221,10 @@ export default function ChatPage() {
             onScroll={({currentTarget: el}) => {
               followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}>
-            {messages.length === 0 ? (
-              <EmptyState
-                icon={Sparkles}
-                title="Ask anything about your scan"
-                description="Tap a suggested prompt below or type your own question."
-              />
-            ) : (
-              messages.map((msg) => <ChatMessage key={msg.id} message={msg} />)
-            )}
+            {empty ? <div className="ask-start">
+              <Welcome hasScan={attachedScanId} unclear={unclear}/>
+              {prompts.length>0 && suggestions}
+            </div> : messages.map(msg=><ChatMessage key={msg.id} message={msg}/>)}
 
             {messages.at(-1)?.metadata?.productQuery && <SmartBuy key={messages.at(-1).id}
               product={messages.at(-1).metadata.productQuery}/>}
@@ -290,25 +244,10 @@ export default function ChatPage() {
                 {error}
               </div>
             )}
+            {!empty && !sending && prompts.length>0 && <details className="ask-more" key={messages.at(-1)?.id}>
+              <summary>Suggested follow-ups</summary>{suggestions}
+            </details>}
           </div>
-
-          {/* Suggested Prompts — Hidden Scrollbar Horizontal Strip */}
-          {suggestedQuestions.length > 0 && (
-            <div className="osee-prompt-strip">
-              {suggestedQuestions.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  className="osee-prompt-chip"
-                  onClick={() => {
-                    if (!sending) { followLatest.current = true; sendMessage(q); }
-                  }}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-          )}
 
           {/* Attached Photo Preview Chip */}
           {(attachedPreviewUrl || attachError) && (
@@ -364,12 +303,11 @@ export default function ChatPage() {
             />
             <button
               type="button"
-              className="btn btn-secondary btn-icon"
+              className="ask-attach"
               onClick={() => fileInputRef.current?.click()}
               disabled={sending}
               aria-label="Attach photo"
               title="Attach photo"
-              style={{ width: 40, height: 40, minHeight: 40, borderRadius: 9999, flexShrink: 0 }}
             >
               <ImagePlus size={18} />
             </button>
@@ -379,21 +317,19 @@ export default function ChatPage() {
             <input
               id="chat-message-input"
               type="text"
-              className="input-field"
-              style={{ borderRadius: 9999, paddingInline: 16, minHeight: 42 }}
-              placeholder={attachedFile ? 'Ask about this photo...' : 'Ask a follow-up...'}
+              enterKeyHint="send"
+              placeholder={attachedFile ? 'Ask about this photo...' : empty ? 'Ask Luminous…' : 'Ask a follow-up…'}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               disabled={sending}
             />
             <button
               type="submit"
-              className="btn btn-primary btn-icon"
+              className="ask-send"
               disabled={sending || (!draft.trim() && !attachedFile)}
               aria-label="Send message"
-              style={{ width: 42, height: 42, minHeight: 42, borderRadius: 9999, flexShrink: 0 }}
             >
-              <Send size={16} />
+              <ArrowUp size={21} strokeWidth={2.4}/>
             </button>
           </form>
         </section>
