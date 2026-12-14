@@ -138,7 +138,7 @@ class GraphicsBoundary extends Component{
   render(){return this.state.failed?<p role="alert">WebGL unavailable. You can still download the model.</p>:this.props.children;}
 }
 
-export default function MeshViewer({model,blob}){
+export default function MeshViewer({model,blob,onlineSave}){
   const viewRef=useRef();
   const [root,setRoot]=useState(null);
   const [settings,set]=useState(defaults);
@@ -184,6 +184,9 @@ export default function MeshViewer({model,blob}){
         <Assembly root={root} viewRef={viewRef} settings={settings} set={set}/>
       </Canvas></GraphicsBoundary>}
     </div>
+    {parts && blob && onlineSave && (blob.size<=4000000
+      ? <button onClick={onlineSave}>Save privately to my account</button>
+      : <p>Online saves support files up to 4 MB.</p>)}
     {parts && blob && <p>{parts.some(p=>p.source==='colmap')?
       (parts.length>1?'COLMAP exterior · AI parts fitted approximately':'COLMAP exterior only · No generated parts'):
       'No COLMAP exterior in this model.'}</p>}

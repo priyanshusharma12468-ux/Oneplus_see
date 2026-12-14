@@ -191,6 +191,26 @@ export default function Scan360({file,onClose}){
     }catch{say('No saved model available.');}
     finally{work(false);}
   }
+  async function downloadViews(){
+    work(true);
+    try {
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(await sheet(photos));
+      link.download='views.jpg';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    } catch {say('Could not prepare the nine photos. Try again.');}
+    finally {work(false);}
+  }
+  async function saveImported(){
+    work(true);
+    try {
+      const key=crypto.randomUUID().replaceAll('-','');
+      await recordModel(owner,key,'ready',blob.slice(0,blob.size,'model/gltf-binary'));
+      say('Saved to your online account.');
+    } catch {say('Online save failed. Keep your original GLB and try again.');}
+    finally {work(false);}
+  }
   function back(){
     if(!model&&!blob)return onClose();
     watch(null);show(null);store(null);toggle(false);say('');
@@ -206,7 +226,8 @@ export default function Scan360({file,onClose}){
         <button aria-pressed={generated} onClick={()=>toggle(true)}>GPU model</button>
       </div>}
       <p>{generated?'Check the source labels. Component placement is approximate.':'AI-estimated shape from nine views · Hidden parts are hypothetical.'} Drag to rotate. Pinch to zoom.</p>
-      <Suspense fallback={<p>Loading viewer…</p>}><Viewer key={String(generated)} model={model} blob={generated?blob:null}/></Suspense>
+      <Suspense fallback={<p>Loading viewer…</p>}><Viewer key={String(generated)} model={model} blob={generated?blob:null}
+        onlineSave={owner && blob instanceof File && !busy ? saveImported : null}/></Suspense>
     </> : <>
       <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?'Review angles':(photos[index]?'Retake ':'')+views[index]}</h2><strong>{count} / 9</strong></div>
       <progress aria-label="Angles photographed" max="9" value={count}/>
@@ -226,7 +247,8 @@ export default function Scan360({file,onClose}){
       {local && <button disabled={busy} onClick={()=>reopen(true)}>Reopen cached GPU model</button>}
       <details><summary>Open GLB or use Kaggle</summary>
         {owner && <button disabled={busy} onClick={()=>reopen()}>Open latest online model</button>}
-        <p>Download the front view, run the private PartCrafter notebook, then open its GLB here.</p>
+        <p>Attach views.jpg to the private Kaggle notebook for exterior reconstruction and estimated parts. For parts only, use front.jpg. Run the notebook and open Luminous.glb here.</p>
+        {count===9 && <button disabled={busy} onClick={downloadViews}>Download all 9 views</button>}
         {photos[0] && <a download="front.jpg" href={photos[0]}>Save front photo</a>}
         <a href="/partcrafter.ipynb" download>Download Kaggle notebook</a>
         <label className="st-upload">Open GLB<input type="file" disabled={busy} accept=".glb" onChange={e=>{

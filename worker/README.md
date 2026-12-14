@@ -6,9 +6,9 @@ The standard path uses the existing server-side vision provider on a 3 × 3 shee
 
 ## Private batch job on Kaggle
 
-1. Download the notebook and front photo under **Open GLB or use Kaggle**. The notebook is also in `public/partcrafter.ipynb`.
-2. Import the notebook at https://www.kaggle.com/code and keep it private. Attach a private dataset containing one `front.jpg`. Enable Internet and a CUDA GPU if your account has quota. Only upload photos you are comfortable sharing with Kaggle.
-3. Run the setup and inference cells. Review the printed upstream commit and dependencies for reproducibility. Model downloads and installation can take time. Stop the GPU session after downloading `Luminous.glb`. Manage the input dataset and saved outputs separately on Kaggle.
+1. Download the notebook and nine-view sheet under **Open GLB or use Kaggle**. The notebook is also in `public/partcrafter.ipynb`.
+2. Import the notebook at https://www.kaggle.com/code and keep it private. Attach a private dataset containing one `views.jpg` (1920 × 1920). Alternatively attach only `front.jpg` for generated parts alone. Enable Internet and a CUDA GPU if your account has quota. Only upload photos you are comfortable sharing with Kaggle.
+3. Run the setup and inference cells. The optional CUDA PyCOLMAP stage runs separately so a failed alignment can still yield a parts-only file. Inspect the source labels in the viewer. Authenticated Supabase users can explicitly save an imported GLB up to 4 MB after migration 003. Local accounts keep files on the device. Review the printed upstream commit and dependencies for reproducibility. Model downloads and installation can take time. Stop the GPU session after downloading `Luminous.glb`. Manage the input dataset and saved outputs separately on Kaggle.
 4. Open that file in Luminous. PartCrafter estimates parts from the front photo alone. Its geometry is independent of the multi-view estimate. Part numbers are not verified identities.
 
 ## Optional live worker
