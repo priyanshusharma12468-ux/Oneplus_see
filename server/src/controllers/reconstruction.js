@@ -60,6 +60,7 @@ export async function reconstruct(req,res,next) {
   try {
     if(!req.file) throw new ApiError(400,'NO_GRID','Capture all nine views.');
     const {mimeType}=validateUploadedImage(req.file, config.MAX_UPLOAD_BYTES);
+    let gpuIssue;
     if(kaggleEnabled && req.body.partcrafter==='auto' && mimeType==='image/jpeg'){
       try{
         const job=await submitScan(req.file.buffer,req.user.id);
@@ -69,7 +70,11 @@ export async function reconstruct(req,res,next) {
         if(error.code==='GPU_SLOT' && !available){
           return sendSuccess(res,{provider:'kaggle',retryMs:Math.max(3000,error.details.retryAt-Date.now())},202);
         }
-        // The estimate remains available if Kaggle rejects a job or is busy.
+        gpuIssue=['GPU_AUTH','GPU_QUOTA','GPU_REJECTED','GPU_STORAGE','GPU_CAPACITY'].includes(error.code)
+          ? error.code : 'GPU_CONNECTION';
+        if(!available && !['GPU_AUTH','GPU_QUOTA','GPU_REJECTED'].includes(gpuIssue)){
+          return sendSuccess(res,{provider:'kaggle',gpuIssue,retryMs:gpuIssue==='GPU_CAPACITY'?60000:15000},202);
+        }
       }
     }
     const {parsedJson}=await getAIProvider().generate({
@@ -86,7 +91,7 @@ export async function reconstruct(req,res,next) {
         job=z.string().regex(/^[a-f0-9]{32}$/).parse((await reply.json()).job);
       } catch { /* Keep the multi-view model available if the GPU is busy. */ }
     }
-    sendSuccess(res,{model:parsed.data,job,available});
+    sendSuccess(res,{model:parsed.data,job,available:available||kaggleEnabled,gpuIssue});
   } catch(error){next(error);}
 }
 

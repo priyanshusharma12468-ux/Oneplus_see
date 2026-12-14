@@ -14,6 +14,14 @@ const path='/api/seethrough/mesh';
 const workspace=import.meta.env.VITE_KAGGLE_NOTEBOOK_URL || '';
 const notebookUrl=/^https:\/\/www\.kaggle\.com\/code\/[\w-]+\/[\w-]+(?:\/edit)?$/.test(workspace)
   ? workspace : 'https://www.kaggle.com/code';
+const gpuReasons={
+  GPU_AUTH:'Kaggle denied access. Check the server token.',
+  GPU_QUOTA:'Kaggle GPU hours are used up.',
+  GPU_REJECTED:'Kaggle declined this scan.',
+  GPU_STORAGE:'Could not transfer the photos.',
+  GPU_CAPACITY:'Waiting for a free Kaggle GPU.',
+  GPU_CONNECTION:'Reconnecting to Kaggle.',
+};
 const views=['Front','Front right','Right','Back right','Back','Back left','Left','Front left','Top'];
 async function tile(file){
   const check=validateImageFile(file);
@@ -210,8 +218,15 @@ export default function Scan360({file,onClose}){
           .then(r=>{if(!controller.signal.aborted)show(r.model);}).catch(()=>{});
         if(data.retryMs)setWaiting(true);
         try{
+          let retries=0;
           while(data.retryMs && !controller.signal.aborted){
-            say('Free GPU slot busy. Retrying automatically in about '+Math.ceil(data.retryMs/60000)+' min. Keep this screen open.');
+            if(data.gpuIssue && retries++>=3){
+              say(gpuReasons[data.gpuIssue]+' Automatic retries stopped. Your photos are still available.');
+              return;
+            }
+            const seconds=Math.ceil(data.retryMs/1000);
+            const wait=seconds>=60?Math.ceil(seconds/60)+' min':seconds+' sec';
+            say((gpuReasons[data.gpuIssue]||'Waiting for the next GPU slot.')+' Retrying in '+wait+'. Keep this screen open.');
             await new Promise(resolve=>{
               const done=()=>{clearTimeout(timer);controller.signal.removeEventListener('abort',done);resolve();};
               const timer=setTimeout(done,data.retryMs);
@@ -230,7 +245,7 @@ export default function Scan360({file,onClose}){
       }else{
         if(data.job && sync)recordModel(owner,data.job,'processing').catch(()=>say('Cloud job sync unavailable.'));
         show(data.model);
-        if(!data.job)say(available?'GPU busy or unavailable. Showing the nine-view estimate.':'GPU is not configured. Showing the nine-view estimate.');
+        if(!data.job)say((gpuReasons[data.gpuIssue] || (data.available?'The GPU worker did not accept this scan.':'GPU is not configured.'))+' Showing the nine-view estimate.');
       }
     }catch(error){if(!controller.signal.aborted)say(error.message);}
     finally{if(!controller.signal.aborted)work(false);}
@@ -284,6 +299,8 @@ export default function Scan360({file,onClose}){
       <h2>{model?.name || (provider==='kaggle'?'GPU reconstruction':'Imported model')}</h2>
       {!generated && model?.omittedParts>0 && <p role="status">Some parts could not be placed reliably and were left out.</p>}
       {job && <p role="status">{stages[stage] || 'Preparing 3D reconstruction…'}</p>}
+      {model && !blob && !job && !waiting && count===9 && (kaggle || available) &&
+        <button disabled={busy} onClick={()=>build()}>Retry GPU with these photos</button>}
       {model && blob && <div className="mesh-row">
         <button aria-pressed={!generated} onClick={()=>toggle(false)}>Nine views</button>
         <button aria-pressed={generated} onClick={()=>toggle(true)}>GPU model</button>

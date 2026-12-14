@@ -23,12 +23,13 @@ test('automatic notebook only consumes the supplied grid and delivers the assemb
 test('ninth photo submission, queue, processing and binary return work independently of AI',async t=>{
   const app=createApp();
   const files=new Map();
-  let state='QUEUED',kernel;
+  let state='QUEUED',kernel,overloaded=true;
   const json=data=>Response.json(data);
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     const path=new URL(url).pathname;
     const data=typeof options.body==='string'?JSON.parse(options.body):null;
     if(path.endsWith('/SaveKernel')){
+      if(overloaded)return Response.json({error:'Too many concurrent jobs'},{status:429});
       kernel=data;
       return json({ref:data.slug});
     }
@@ -54,7 +55,14 @@ test('ninth photo submission, queue, processing and binary return work independe
   assert.equal((await request(app).get(api)).body.kaggle,true);
   const grid=Buffer.from([255,216,255,192,0,17,8,7,128,7,128,3,1,34,0,2,17,1,3,17,1,255,217]);
   const guest='a'.repeat(64);
-  const reply=await request(app).post(api).set('X-Luminous-Guest',guest).field('partcrafter','auto').attach('image',grid,'views.jpg');
+  const submit=()=>request(app).post(api).set('X-Luminous-Guest',guest).field('partcrafter','auto').attach('image',grid,'views.jpg');
+  const delayed=await submit();
+  assert.equal(delayed.status,202);
+  assert.equal(delayed.body.gpuIssue,'GPU_CAPACITY');
+  assert.equal(delayed.body.retryMs,60000);
+  assert.equal(files.size,0);
+  overloaded=false;
+  const reply=await submit();
   assert.equal(reply.status,202);
   const id=reply.body.job;
   const second=await request(app).post(api).set('X-Luminous-Guest',guest).field('partcrafter','auto').attach('image',grid,'views.jpg');

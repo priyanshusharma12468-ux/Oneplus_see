@@ -11,7 +11,7 @@ const bucket=()=>getSupabaseAdmin().storage.from('luminous-gpu');
 const slug=id=>'luminous-'+createHash('sha256').update(id).digest('hex').slice(0,24);
 const failed=()=>new ApiError(422,'GPU_FAILED','Kaggle could not finish this scan.');
 function unwrap({data,error}){
-  if(error || !data)throw new Error('Private scan storage unavailable');
+  if(error || !data)throw new ApiError(503,'GPU_STORAGE','Private scan storage unavailable.');
   return data;
 }
 export async function kaggleCall(method,body){
@@ -20,9 +20,17 @@ export async function kaggleCall(method,body){
     headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify(body)
   });
-  if(!response.ok)throw new Error('Kaggle '+method+' HTTP '+response.status);
-  const result=await response.json();
-  if(result.error)throw new Error('Kaggle rejected the scan');
+  if(response.status===401 || response.status===403)throw new ApiError(503,'GPU_AUTH','Kaggle access denied.');
+  if(!response.ok && method!=='SaveKernel')throw new Error('Kaggle status unavailable');
+  const result=await response.json().catch(()=>null);
+  if(!response.ok || !result || result.error){
+    const reason=JSON.stringify(result?.error||'');
+    if(/quota|weekly limit|accelerator hours/i.test(reason))throw new ApiError(503,'GPU_QUOTA','Kaggle GPU quota reached.');
+    if(response.status===429 || response.status>=500 || /concurrent|too many|busy|temporar|running|capacity|limit|queue/i.test(reason)){
+      throw new ApiError(503,'GPU_CAPACITY','Kaggle is at capacity.');
+    }
+    throw new ApiError(503,'GPU_REJECTED','Kaggle rejected this request.');
+  }
   return result;
 }
 
@@ -82,7 +90,7 @@ export async function submitScan(grid,owner){
     if(String(lock.error.statusCode)==='409' || lock.error.error==='Duplicate'){
       throw new ApiError(429,'GPU_SLOT','GPU slot busy.',{retryAt:(slotIndex+1)*interval+2000});
     }
-    throw new Error('GPU storage unavailable');
+    throw new ApiError(503,'GPU_STORAGE','Private scan storage unavailable.');
   }
   const photo=id+'.jpg';
   try{
@@ -93,6 +101,12 @@ export async function submitScan(grid,owner){
     const result=await kaggleCall('SaveKernel',{
       slug:username+'/'+slug(id),newTitle:slug(id),text,language:'python',kernelType:'notebook',
       isPrivate:true,enableGpu:true,enableInternet:true,machineShape:'NvidiaTeslaT4',sessionTimeoutSeconds:3600
+    }).catch(async error=>{
+      // A lost response can still mean the private notebook was accepted.
+      if(error instanceof ApiError)throw error;
+      const existing=await kaggleCall('GetKernel',{userName:username,kernelSlug:slug(id)}).catch(()=>null);
+      if(existing?.metadata?.isPrivate && existing.metadata.ref===username+'/'+slug(id))return existing.metadata;
+      throw error;
     });
     if(!result.ref && !result.url && !result.kernelId)throw failed();
     return job;
