@@ -3,7 +3,7 @@ import { Component, useEffect, useRef, useState } from 'react';
 import { Box3, Group, LoadingManager, Plane, Raycaster, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {quality,subscribeQuality,metrics} from '../performance/engine.js';
-import { addPart, buildScan } from '../utils/scanMesh.js';
+import { addPart, buildScan, exportAssembly } from '../utils/scanMesh.js';
 
 const labels={colmap:'COLMAP · reconstructed surface',outline:'Multi-view estimate',visible:'Visible · estimated shape',inferred:'Inferred · unverified',generated:'Generated · unverified'};
 const exterior=p=>p.source==='outline'||p.source==='colmap';
@@ -157,22 +157,25 @@ export default function MeshViewer({model,blob,onlineSave}){
     return ()=>{closed=true;if(group)release(group);};
   },[model,blob]);
 
-  async function save(){
+  const [exporting,setExporting]=useState(false);
+  async function save(online=false){
+    if(exporting)return;
+    setExporting(true);
+    fail('');
     try{
-      const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
-      const copy=root.clone();
-      copy.children.forEach(m=>{
-        m.position.set(0,0,0);m.visible=true;
-        m.material=m.material.clone();
-        m.material.opacity=1;m.material.transparent=false;m.material.emissive.set(0);
-      });
-      const data=await new GLTFExporter().parseAsync(copy,{binary:true});
+      const file=online && blob ? blob.slice(0,blob.size,'model/gltf-binary') : await exportAssembly(root);
+      if(online){
+        if(file.size>4000000)return fail('Online saves support files up to 4 MB. Download this model instead.');
+        await onlineSave(file);
+        return;
+      }
       const a=document.createElement('a');
-      a.href=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));
+      a.href=URL.createObjectURL(file);
       a.download='Luminous-'+(parts.some(exterior)?'360':'parts')+'.glb';
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }catch{fail('Could not export the model.');}
+    finally{setExporting(false);}
   }
   const parts=root?.children.map(m=>m.userData);
   const part=parts?.[focus];
@@ -184,17 +187,15 @@ export default function MeshViewer({model,blob,onlineSave}){
         <Assembly root={root} viewRef={viewRef} settings={settings} set={set}/>
       </Canvas></GraphicsBoundary>}
     </div>
-    {parts && blob && onlineSave && (blob.size<=4000000
-      ? <button onClick={onlineSave}>Save privately to my account</button>
-      : <p>Online saves support files up to 4 MB.</p>)}
+    {parts && onlineSave && <button disabled={exporting} onClick={()=>save(true)}>Save privately to my account</button>}
     {parts && blob && <p>{parts.some(p=>p.source==='colmap')?
       (parts.length>1?'COLMAP exterior · AI parts fitted approximately':'COLMAP exterior only · No generated parts'):
-      'No COLMAP exterior in this model.'}</p>}
+      parts.some(p=>p.source==='outline')?'Multi-view estimate · Hidden parts are hypothetical.':'No COLMAP exterior in this model.'}</p>}
     {error && <p role="alert">{error}</p>}
     {part && <>
       <div className="mesh-row">
         <button onClick={()=>{set(defaults);viewRef.current?.reset();}}>Reset</button>
-        <button onClick={save}>Save 3D model · GLB</button>
+        <button disabled={exporting} onClick={()=>save()}>Save 3D model · GLB</button>
       </div>
       <div className="mesh-card">
         <small>{labels[part.source]}</small>

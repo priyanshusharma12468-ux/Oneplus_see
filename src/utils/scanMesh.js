@@ -46,6 +46,27 @@ export function addPart(group,geometry,data){
   return mesh;
 }
 
+// Export the complete assembled object independently of the current viewer controls.
+export async function exportAssembly(root){
+  const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
+  const copy=root.clone();
+  copy.children.forEach(m=>{
+    m.position.set(0,0,0);
+    m.visible=true;
+    m.material=m.material.clone();
+    m.material.opacity=1;
+    m.material.transparent=false;
+    m.material.emissive.set(0);
+    m.material.clippingPlanes=[];
+  });
+  try {
+    const data=await new GLTFExporter().parseAsync(copy,{binary:true});
+    return new Blob([data],{type:'model/gltf-binary'});
+  } finally {
+    copy.children.forEach(m=>m.material.dispose());
+  }
+}
+
 export function buildScan(model){
   const root=new Group();
   const segments=quality().fps===30?24:quality().fps===60?40:64;

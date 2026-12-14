@@ -15,7 +15,7 @@ export async function recordModel(owner,job,status,blob){
     const result=await bucket.upload(owner+'/'+job+'.glb',blob,{contentType:'model/gltf-binary',upsert:true});
     if(result.error)throw result.error;
   }
-  if(owner!==cloudOwner())return;
+  if(owner!==cloudOwner())throw new Error('Online session changed.');
   const {error}=await supabase.from('model_jobs').upsert({owner_id:owner,job,status});
   if(error)throw error;
 }
@@ -27,6 +27,8 @@ export async function latestModel(owner,signal){
   const signed=await bucket.createSignedUrl(owner+'/'+data.job+'.glb',60);
   if(signed.error)throw signed.error;
   const response=await fetch(signed.data.signedUrl,{signal,cache:'no-store',credentials:'omit'});
-  if(!response.ok||owner!==cloudOwner())throw new Error('Model unavailable.');
-  return response.blob();
+  if(!response.ok)throw new Error('Model unavailable.');
+  const blob=await response.blob();
+  if(owner!==cloudOwner() || signal?.aborted)throw new Error('Online session changed.');
+  return blob;
 }

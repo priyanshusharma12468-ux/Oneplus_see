@@ -202,13 +202,13 @@ export default function Scan360({file,onClose}){
     } catch {say('Could not prepare the nine photos. Try again.');}
     finally {work(false);}
   }
-  async function saveImported(){
+  async function saveOnline(file){
     work(true);
     try {
       const key=crypto.randomUUID().replaceAll('-','');
-      await recordModel(owner,key,'ready',blob.slice(0,blob.size,'model/gltf-binary'));
+      await recordModel(owner,key,'ready',file);
       say('Saved to your online account.');
-    } catch {say('Online save failed. Keep your original GLB and try again.');}
+    } catch {say('Online save failed. Download the GLB to keep a copy.');}
     finally {work(false);}
   }
   function back(){
@@ -216,10 +216,11 @@ export default function Scan360({file,onClose}){
     watch(null);show(null);store(null);toggle(false);say('');
   }
   return <section className="mesh-flow">
-    <div className="mesh-row"><button onClick={back}>← Back</button><small>SEETHROUGH / 360°</small></div>
+    <div className="mesh-row"><button disabled={busy} onClick={back}>← Back</button><small>SEETHROUGH / 360°</small></div>
       {message && (review || model || blob) && <p role="status">{message}</p>}
     {model||blob ? <>
       <h2>{model?.name || 'Imported model'}</h2>
+      {!generated && model?.omittedParts>0 && <p role="status">Some parts could not be placed reliably and were left out.</p>}
       {job && <p role="status">{stages[stage] || 'Preparing 3D reconstruction…'}</p>}
       {model && blob && <div className="mesh-row">
         <button aria-pressed={!generated} onClick={()=>toggle(false)}>Nine views</button>
@@ -227,7 +228,7 @@ export default function Scan360({file,onClose}){
       </div>}
       <p>{generated?'Check the source labels. Component placement is approximate.':'AI-estimated shape from nine views · Hidden parts are hypothetical.'} Drag to rotate. Pinch to zoom.</p>
       <Suspense fallback={<p>Loading viewer…</p>}><Viewer key={String(generated)} model={model} blob={generated?blob:null}
-        onlineSave={owner && blob instanceof File && !busy ? saveImported : null}/></Suspense>
+        onlineSave={owner && !busy && !(generated && sync && model) ? saveOnline : null}/></Suspense>
     </> : <>
       <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?'Review angles':(photos[index]?'Retake ':'')+views[index]}</h2><strong>{count} / 9</strong></div>
       <progress aria-label="Angles photographed" max="9" value={count}/>
@@ -247,6 +248,7 @@ export default function Scan360({file,onClose}){
       {local && <button disabled={busy} onClick={()=>reopen(true)}>Reopen cached GPU model</button>}
       <details><summary>Open GLB or use Kaggle</summary>
         {owner && <button disabled={busy} onClick={()=>reopen()}>Open latest online model</button>}
+        <p>Use a private notebook with Internet and GPU enabled. Kaggle may require phone verification.</p>
         <p>Attach views.jpg to the private Kaggle notebook for exterior reconstruction and estimated parts. For parts only, use front.jpg. Run the notebook and open Luminous.glb here.</p>
         {count===9 && <button disabled={busy} onClick={downloadViews}>Download all 9 views</button>}
         {photos[0] && <a download="front.jpg" href={photos[0]}>Save front photo</a>}

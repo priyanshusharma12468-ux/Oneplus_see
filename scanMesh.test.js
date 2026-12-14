@@ -23,3 +23,43 @@ test('assembly preserves independent inferred component and material metadata',(
   assert.equal(root.children[1].userData.material,'Unknown');
   assert.notEqual(root.children[1].geometry,root.children[0].geometry);
 });
+
+test('private and downloaded GLBs retain hidden parts and reset exploded positions', async t=>{
+  const {exportAssembly}=await import('./src/utils/scanMesh.js');
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const previous=globalThis.FileReader;
+  t.after(()=>{if(previous)globalThis.FileReader=previous;else delete globalThis.FileReader;});
+  globalThis.FileReader=class {
+    async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend();}
+  };
+  const root=buildScan({...model,material:'Ceramic',evidence:'Profile test',parts:[{
+    name:'Base',source:'visible',group:'Body',purpose:'Supports the bowl',material:'Ceramic',
+    centre:[0,-.4,0],size:[.45,.1,.45],taper:[1,1,1],roundness:1
+  }]});
+  root.children[1].visible=false;
+  root.children[1].position.x=2;
+  const file=await exportAssembly(root);
+  assert.equal(file.type,'model/gltf-binary');
+  assert.ok(file.size<4000000);
+  const {scene}=await new GLTFLoader().parseAsync(await file.arrayBuffer(),'');
+  const [shell,base]=scene.children[0].children;
+  assert.equal(shell.userData.source,'outline');
+  assert.equal(base.userData.purpose,'Supports the bowl');
+  assert.equal(base.position.x,0);
+  assert.equal(root.children[1].position.x,2);
+  assert.equal(root.children[1].visible,false);
+});
+
+test('invalid handle position omits only that component while preserving valid scan geometry',async()=>{
+  const {parseReconstruction}=await import('./server/src/controllers/reconstruction.js');
+  const body={name:'Body',source:'visible',size:[1,1,1],centre:[0,0,0],roundness:1,taper:[1,1,1],
+    purpose:'Holds water',material:'Ceramic',group:'Main'};
+  const raw={...model,material:'Ceramic',evidence:'Glaze',parts:[body,{...body,name:'Handle',centre:[.65,0,0]}]};
+  const result=parseReconstruction(raw);
+  assert.equal(result.success,true);
+  assert.deepEqual(result.data.parts,[body]);
+  assert.equal(result.data.omittedParts,1);
+  assert.equal(parseReconstruction({...raw,profiles:[]}).success,false);
+  assert.equal(parseReconstruction({...raw,parts:[body],retry:'Retake'}).success,false);
+  assert.equal(parseReconstruction({...raw,parts:Array(11).fill(body)}).success,false);
+});
