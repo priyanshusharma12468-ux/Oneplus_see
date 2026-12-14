@@ -13,7 +13,7 @@ export function requestLoggerMiddleware(req, res, next) {
     logger.info('http_request', {
       requestId,
       method: req.method,
-      path: req.path,
+      path: req.path.replace(/\/seethrough\/mesh\/[a-f0-9]{32}$/, '/seethrough/mesh/:job'),
       statusCode: res.statusCode,
       durationMs: Date.now() - startedAt,
       userId: req.user?.id?.startsWith('guest:') ? null : req.user?.id || null,

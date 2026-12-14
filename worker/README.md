@@ -1,12 +1,20 @@
 # SeeThrough reconstruction
 
-Select **SeeThrough → 360° Scan** before taking the front photo, or start from a single-photo diagram. Use an evenly lit stationary object and move clockwise at a constant distance. Check the angle tiles and retake poor views before choosing **Build 3D model**. The counter tracks filled slots. It cannot confirm camera poses.
+Select **SeeThrough → 360° Scan** before taking the front photo, or start from a single-photo diagram. Use an evenly lit stationary object and move clockwise at a constant distance. Check the angle tiles before completing the last view. Photo nine starts processing automatically. The counter tracks filled slots. It cannot confirm camera poses.
 
 The standard path uses the existing server-side vision provider on a 3 × 3 sheet. Nine height slices intersect eight estimated silhouette constraints with overhead bounds. The shell approximates an outer envelope. It cannot recover concavities, absolute measurements or actual hidden components. Part meshes use estimated positions, dimensions, taper and roundness. Evidence labels describe the source of an estimate, not calibrated probabilities. The GLB download saves a complete, assembled model with part metadata. Reopen it in **Open GLB or use Kaggle**. Use geometry-only files from trusted sources under 16 MB.
 
-## Private batch job on Kaggle
+## Automatic Kaggle reconstruction
 
-This is a manual batch workflow. The in-app **Build 3D model** action uses the standard server or the optional worker below. No camera frames or account credentials are sent automatically to Kaggle. To link your own notebook, set `VITE_KAGGLE_NOTEBOOK_URL` to the clean Kaggle editor URL in your local or deployment environment. This is a public build variable. Leave it blank for the general Kaggle notebooks page.
+Configure `KAGGLE_USERNAME`, `KAGGLE_API_TOKEN`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the server, including the deployment environment. Use a dedicated token from Kaggle Settings → API Tokens. Never prefix these server secrets with VITE. Apply migration 004 for the private staging bucket and restart or redeploy. Keep Kaggle GPU and Internet privileges enabled. Check that GET /api/seethrough/mesh returns `kaggle: true`.
+
+The server submits a private T4 notebook for each accepted scan. The notebook receives a one-hour signed download for the grid and a scoped upload link for the GLB. Both are private capabilities. Keep these notebooks private even after completion. Camera data is sent to Kaggle and Supabase, and the preview uses the configured vision provider. The model opens automatically once delivered. To resume after leaving, choose **Open 3D model** in the same tab and account. Returning to the camera does not cancel a running Kaggle job.
+
+The free-tier guard admits one submission per ten-minute UTC slot across the deployment. When the slot is busy and no standalone worker is configured, the open scan retries automatically at the next slot while displaying the estimate. Queue waits, GPU quota and alignment can limit results. Inputs are removed on observed success or failure. Subsequent submissions sweep abandoned inputs and results older than two hours. On an idle installation these files may remain until the next scan. Private notebook versions remain on Kaggle. For public deployments restrict access at the gateway to protect GPU quota.
+
+## Manual fallback
+
+To link your own notebook, set `VITE_KAGGLE_NOTEBOOK_URL` to the clean Kaggle editor URL in your local or deployment environment. This is a public build variable. Leave it blank for the general Kaggle notebooks page.
 
 1. Download the notebook and nine-view sheet under **Open GLB or use Kaggle**. The notebook is also in `public/partcrafter.ipynb`.
 2. Import the notebook at https://www.kaggle.com/code and keep it private. Attach a private dataset containing one `views.jpg` (1920 × 1920). Alternatively attach only `front.jpg` for generated parts alone. Enable Internet and a CUDA GPU if your account has quota. Only upload photos you are comfortable sharing with Kaggle.
@@ -28,8 +36,8 @@ Set the same random `PARTCRAFTER_TOKEN` in the worker and Node server environmen
 
 Install a CUDA-enabled [COLMAP CLI](https://colmap.github.io/cli.html) on the worker host and put `colmap` on PATH. Verify `colmap patch_match_stereo -h` works. The worker needs NumPy, Pillow and a recent trimesh 4.x with fast-simplification. Run `python worker/test_reconstruction.py` from the Luminous repo to check synthetic poses, assembly and partial results.
 
-The optional GPU checkbox submits all nine photos. With COLMAP available the worker runs feature extraction, exhaustive matching, mapping, dense stereo, fusion and Poisson meshing. Keep the object still and centered with overlapping views, even lighting and visible texture. Nine 640px views may be insufficient. The center crop is approximate and can retain nearby background. If fewer than five poses including the front register or reconstruction fails, only the AI components are returned. If PartCrafter fails, a successful exterior can still be downloaded.
+The optional standalone worker receives all nine photos when Kaggle is unavailable. With COLMAP available the worker runs feature extraction, exhaustive matching, mapping, dense stereo, fusion and Poisson meshing. Keep the object still and centered with overlapping views, even lighting and visible texture. Nine 640px views may be insufficient. The center crop is approximate and can retain nearby background. If fewer than five poses including the front register or reconstruction fails, only the AI components are returned. If PartCrafter fails, a successful exterior can still be downloaded.
 
 PartCrafter takes the front tile. Both stages run sequentially to limit peak GPU use. Trimesh cleans and decimates geometry and exports individually selectable nodes. The camera poses orient the exterior relative to the first view. Generated parts share an approximate bounding-box fit. Orientation, dimensions and hidden positions are unverified. The client reports the active stage and opens the GLB in a demand-rendered React Three Fiber canvas. To enable private online storage, apply `supabase/migrations/003_model_cache.sql` and opt in as a signed-in online user.
 
- Temporary input and output files are removed after inference. Results expire from memory 25 minutes after submission. One job runs at a time. Closing the viewer stops polling but an accepted job continues. If no worker is configured the checkbox stays hidden. No Kaggle credentials are needed by Luminous.
+ Temporary input and output files are removed after inference. Results expire from memory 25 minutes after submission. One job runs at a time. Closing the viewer stops polling but an accepted job continues. This independent worker does not use Kaggle credentials.

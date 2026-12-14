@@ -22,8 +22,10 @@ router.post('/simulation', publicAiRateLimiter, simulationUpload, simulate);
 router.post('/product-id', publicAiRateLimiter, uploadImageMiddleware, identifyProduct);
 router.post('/seethrough', publicAiRateLimiter, uploadImageMiddleware, seeThrough);
 router.get('/seethrough/mesh', meshCapabilities);
-router.post('/seethrough/mesh', publicAiRateLimiter, uploadImageMiddleware, reconstruct);
-router.get('/seethrough/mesh/:job', meshJob);
+router.post('/seethrough/mesh', publicAiRateLimiter, uploadImageMiddleware,
+  (req,res,next)=>req.body?.partcrafter==='auto'?authMiddleware(req,res,next):next(), reconstruct);
+router.get('/seethrough/mesh/:job',
+  (req,res,next)=>req.query.provider==='kaggle'?authMiddleware(req,res,next):next(), meshJob);
 
 router.post(
   '/scan',

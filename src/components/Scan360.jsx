@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {currentOwner} from '../utils/identity.js';
 import {cached} from '../performance/cache.js';
 import {cloudOwner,latestModel,recordModel} from '../services/cloudModels.js';
 
@@ -95,17 +96,28 @@ export default function Scan360({file,onClose}){
   const [review,setReview]=useState(!file);
   const [initializing,setInitializing]=useState(Boolean(file));
   const [available,enable]=useState(false);
-  const [gpu,setGpu]=useState(false);
+  const [kaggle,setKaggle]=useState(false);
+  const resumeKey='luminous:gpu:'+currentOwner();
+  const [pending]=useState(()=>{
+    if(file)return null;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(resumeKey));
+      if(saved && Date.now()-saved.time<6600000 && /^[a-f0-9]{32}$/.test(saved.id))return saved;
+    }catch{/* Storage may be disabled. */}
+    return null;
+  });
+  const [provider,setProvider]=useState(pending?'kaggle':'');
   const [busy,work]=useState(false);
   const [message,say]=useState('');
   const [model,show]=useState(null);
   const [blob,store]=useState(null);
   const [generated,toggle]=useState(false);
-  const [job,watch]=useState(null);
-  const [stage,setStage]=useState('');
-  const stages={exterior:'COLMAP is matching camera angles and reconstructing the surface…',parts:'PartCrafter is generating possible components…',assembly:'Refining meshes and exporting GLB…'};
+  const [job,watch]=useState(pending?.id||null);
+  const [stage,setStage]=useState(pending?'queued':'');
+  const stages={queued:'Waiting for a Kaggle GPU…',running:'Kaggle is reconstructing your model. This can take several minutes.',retry:'Reconnecting to the GPU…',exterior:'COLMAP is matching camera angles and reconstructing the surface…',parts:'PartCrafter is generating possible components…',assembly:'Refining meshes and exporting GLB…'};
+  const [waiting,setWaiting]=useState(false);
   const [local,setLocal]=useState(false);
-  const [sync,setSync]=useState(false);
+  const [sync,setSync]=useState(Boolean(pending?.sync));
   const owner=cloudOwner();
   const request=useRef();
   const count=photos.filter(Boolean).length;
@@ -116,38 +128,47 @@ export default function Scan360({file,onClose}){
       .finally(()=>{if(live)setInitializing(false);});
     const controller=new AbortController();
     cached(['recent-glb'],()=>null).then(value=>{if(live)setLocal(Boolean(value));});
-    apiFetch(path,{signal:controller.signal}).then(r=>enable(r.available)).catch(()=>{});
+    apiFetch(path,{signal:controller.signal}).then(r=>{if(live){enable(r.available);setKaggle(r.kaggle);}}).catch(()=>{});
+
     return ()=>{live=false;controller.abort();request.current?.abort();};
-  },[file]);
+  },[file,resumeKey]);
   useEffect(()=>{
     if(!job)return;
     const controller=new AbortController();
-    let timer,attempts=0;
+    let timer,attempts=0,errors=0;
+    const delay=provider==='kaggle'?20000:7000;
+    function forget(){
+      try{if(JSON.parse(sessionStorage.getItem(resumeKey))?.id===job)sessionStorage.removeItem(resumeKey);}catch{/* optional */}
+    }
     const resume=()=>{if(!document.hidden && !timer)timer=setTimeout(poll,50);};
     async function poll(){
       if(document.hidden){timer=null;return;}
       try{
-        const data=await apiFetch(path+'/'+job,{signal:controller.signal});
+        const data=await apiFetch(path+'/'+job+(provider==='kaggle'?'?provider=kaggle':''),{signal:controller.signal});
         if(controller.signal.aborted)return;
         if(data instanceof Blob){
-          store(data);watch(null);
+          forget();store(data);toggle(true);watch(null);say('');triggerFeedback('success');
           cached(['recent-glb'],()=>data,86400000,true).then(()=>cached(['recent-glb'],()=>null)).then(v=>setLocal(Boolean(v))).catch(()=>{});
           if(sync)recordModel(owner,job,'ready',data).catch(()=>say('Cloud save failed. Download the GLB to keep it.'));
           return;
         }
+        errors=0;
         setStage(data.stage);
-        if(++attempts>225) throw new Error();
-        timer=setTimeout(poll,5000);
-      }catch{
+        if(++attempts>(provider==='kaggle'?330:195))throw new Error();
+        timer=setTimeout(poll,delay);
+      }catch(error){
         if(!controller.signal.aborted){
+          if((error.status===0 || error.status===429 || error.status>=500) && ++errors<=8){
+            setStage('retry');timer=setTimeout(poll,Math.min(60000,delay*errors));return;
+          }
           if(sync)recordModel(owner,job,'failed').catch(()=>{});
-          watch(null);say('GPU model unavailable. Your multi-view model is ready.');}
+          forget();watch(null);setReview(true);say('GPU reconstruction stopped. You can use the estimate if available or retry the scan.');}
       }
     }
     timer=setTimeout(poll,5000);
     document.addEventListener('visibilitychange',resume);
     return ()=>{document.removeEventListener('visibilitychange',resume);controller.abort();clearTimeout(timer);};
-  },[job,sync,owner]);
+  },[job,sync,owner,provider,resumeKey]);
   function capture(e){
     const input=e.target.files[0];
     e.target.value='';
@@ -162,26 +183,57 @@ export default function Scan360({file,onClose}){
       const next=photos.map((p,i)=>index===i?url:p);
       change(next);
       if(next.includes(null))select(next.indexOf(null));
-      else setReview(true);
+      else {setReview(true);await build(next);}
     }catch(error){say(error.message);}
     finally{work(false);}
   }
-  async function build(){
+  async function build(angles=photos){
     const controller=new AbortController();
     request.current=controller;
+    function remember(id){
+      if(sync)recordModel(owner,id,'processing').catch(()=>say('Cloud job sync unavailable.'));
+      try{sessionStorage.setItem(resumeKey,JSON.stringify({id,time:Date.now(),sync}));}catch{/* optional */}
+    }
     work(true);say('');
     try{
       const body=new FormData();
-      body.append('image',await sheet(photos),'views.jpg');
-      if(gpu)body.append('partcrafter','yes');
-      const data=await apiFetch(path,{method:'POST',body,signal:controller.signal});
+      body.append('image',await sheet(angles),'views.jpg');
+      body.append('partcrafter','auto');
+      const send=()=>apiFetch(path,{method:'POST',body,signal:controller.signal});
+      let data=await send();
       if(controller.signal.aborted)return;
-      if(data.job && sync)await recordModel(owner,data.job,'processing').catch(()=>say('Cloud job sync unavailable.'));
-      if(controller.signal.aborted)return;
-      show(data.model);setStage('');watch(data.job);
-      if(gpu&&!data.job)say('GPU unavailable. Showing the multi-view estimate.');
+      if(data.provider==='kaggle'){
+        work(false);
+        const estimate=new FormData();
+        estimate.append('image',body.get('image'),'views.jpg');
+        apiFetch(path,{method:'POST',body:estimate,signal:controller.signal})
+          .then(r=>{if(!controller.signal.aborted)show(r.model);}).catch(()=>{});
+        if(data.retryMs)setWaiting(true);
+        try{
+          while(data.retryMs && !controller.signal.aborted){
+            say('Free GPU slot busy. Retrying automatically in about '+Math.ceil(data.retryMs/60000)+' min. Keep this screen open.');
+            await new Promise(resolve=>{
+              const done=()=>{clearTimeout(timer);controller.signal.removeEventListener('abort',done);resolve();};
+              const timer=setTimeout(done,data.retryMs);
+              controller.signal.addEventListener('abort',done,{once:true});
+            });
+            if(controller.signal.aborted)return;
+            data=await send();
+          }
+        }finally{if(!controller.signal.aborted)setWaiting(false);}
+        if(controller.signal.aborted)return;
+        say('');
+      }
+      setProvider(data.provider||'');setStage(data.provider?'queued':'');watch(data.job);
+      if(data.provider==='kaggle'){
+        remember(data.job);
+      }else{
+        if(data.job && sync)recordModel(owner,data.job,'processing').catch(()=>say('Cloud job sync unavailable.'));
+        show(data.model);
+        if(!data.job)say(available?'GPU busy or unavailable. Showing the nine-view estimate.':'GPU is not configured. Showing the nine-view estimate.');
+      }
     }catch(error){if(!controller.signal.aborted)say(error.message);}
-    finally{work(false);}
+    finally{if(!controller.signal.aborted)work(false);}
   }
   async function reopen(offline=false){
     const controller=new AbortController();
@@ -215,14 +267,21 @@ export default function Scan360({file,onClose}){
     finally {work(false);}
   }
   function back(){
-    if(!model&&!blob)return onClose();
-    watch(null);show(null);store(null);toggle(false);say('');
+    request.current?.abort();
+    request.current=null;
+    if((!model&&!blob) || job)return onClose();
+    setWaiting(false);setProvider('');watch(null);show(null);store(null);toggle(false);say('');
   }
   return <section className="mesh-flow">
     <div className="mesh-row"><button disabled={busy} onClick={back}>← Back</button><small>SEETHROUGH / 360°</small></div>
       {message && (review || model || blob) && <p role="status">{message}</p>}
-    {model||blob ? <>
-      <h2>{model?.name || 'Imported model'}</h2>
+    {waiting&&!model ? <div className="mesh-card"><h2>Waiting for a free GPU</h2><progress aria-label="Waiting for GPU"/></div> : job&&!model&&!blob ? <div className="mesh-card" role="status">
+      <small>{provider==='kaggle'?'KAGGLE GPU':'GPU'}</small>
+      <h2>Building your 3D model</h2><progress aria-label="Reconstructing"/>
+      <p>{stages[stage] || 'Preparing reconstruction…'}</p>
+      {provider==='kaggle' && <p>The model opens automatically. To resume in this tab, return to Open 3D model.</p>}
+    </div> : model||blob ? <>
+      <h2>{model?.name || (provider==='kaggle'?'GPU reconstruction':'Imported model')}</h2>
       {!generated && model?.omittedParts>0 && <p role="status">Some parts could not be placed reliably and were left out.</p>}
       {job && <p role="status">{stages[stage] || 'Preparing 3D reconstruction…'}</p>}
       {model && blob && <div className="mesh-row">
@@ -235,7 +294,9 @@ export default function Scan360({file,onClose}){
     </> : <>
       <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?(count?'Review angles':'Open 3D model'):(photos[index]?'Retake ':'')+views[index]}</h2>{(count>0 || !review) && <strong>{count} / 9</strong>}</div>
       {(count>0 || !review) && <progress aria-label="Angles photographed" max="9" value={count}/>}
-      {!initializing && (!review ? <AngleCamera photos={photos} index={index} busy={busy} message={message}
+      {!review && <small>Photo 9 starts AI processing automatically. GPU scans send all nine views to private Kaggle jobs via Supabase.</small>}
+      {owner && available && count<9 && <label><input type="checkbox" checked={sync} onChange={e=>setSync(e.target.checked)}/> Save the GPU model online</label>}
+      {busy && count===9 ? <div className="mesh-card" role="status"><h2>Processing nine views…</h2><progress aria-label="Sending photos"/></div> : !initializing && (!review ? <AngleCamera photos={photos} index={index} busy={busy} message={message}
         save={save} upload={capture} review={()=>{say('');setReview(true);}}/> : <>
       {count>0 && <><p>Tap an angle to capture or replace it. Keep the object still, center it and overlap adjacent views. Finish overhead.</p>
       <div className="mesh-grid">{views.map((name,i)=><button key={name} disabled={busy} aria-pressed={index===i}
@@ -243,10 +304,8 @@ export default function Scan360({file,onClose}){
         {photos[i]?<img alt="" src={photos[i]}/>:<strong>{i+1}</strong>}
         {photos[i]?'✓ ':''}{name}</button>)}</div>
       {count<9 ? <button aria-pressed="true" disabled={busy} onClick={()=>{say('');select(photos.indexOf(null));setReview(false);}}>Continue scan</button> : <>
-      <p>Building sends the nine photos together for AI analysis.</p>
-      {available && <label><input type="checkbox" checked={gpu} onChange={e=>setGpu(e.target.checked)}/> Reconstruct the exterior with COLMAP where available and estimate parts with PartCrafter on the GPU server</label>}
-      {owner && gpu && <label><input type="checkbox" checked={sync} onChange={e=>setSync(e.target.checked)}/> Save generated model and job status to my online account</label>}
-      <button aria-pressed="true" disabled={busy||count!==9} onClick={build}>{busy?'Processing…':'Build 3D model'}</button>
+      <p>Retry sends all nine views for AI processing{kaggle?' and private Kaggle reconstruction':''}.</p>
+      <button aria-pressed="true" disabled={busy} onClick={()=>build()}>Retry reconstruction</button>
       </>}
       </>}
       {local && <button disabled={busy} onClick={()=>reopen(true)}>Reopen cached GPU model</button>}

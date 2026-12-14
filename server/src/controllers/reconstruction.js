@@ -1,3 +1,4 @@
+import {kaggleEnabled,submitScan,pollScan} from '../services/kaggle.js';
 import { z } from 'zod';
 import { config } from '../config/env.js';
 import { getAIProvider } from '../services/aiProvider.service.js';
@@ -59,6 +60,18 @@ export async function reconstruct(req,res,next) {
   try {
     if(!req.file) throw new ApiError(400,'NO_GRID','Capture all nine views.');
     const {mimeType}=validateUploadedImage(req.file, config.MAX_UPLOAD_BYTES);
+    if(kaggleEnabled && req.body.partcrafter==='auto' && mimeType==='image/jpeg'){
+      try{
+        const job=await submitScan(req.file.buffer,req.user.id);
+        return sendSuccess(res,{job,provider:'kaggle',available:true},202);
+      }catch(error){
+        if(error.code==='INVALID_GRID')throw error;
+        if(error.code==='GPU_SLOT' && !available){
+          return sendSuccess(res,{provider:'kaggle',retryMs:Math.max(3000,error.details.retryAt-Date.now())},202);
+        }
+        // The estimate remains available if Kaggle rejects a job or is busy.
+      }
+    }
     const {parsedJson}=await getAIProvider().generate({
       image:{buffer:req.file.buffer,mimeType}, systemInstruction:instruction,
       prompt:'Estimate this object from all nine views.',temperature:0
@@ -66,7 +79,7 @@ export async function reconstruct(req,res,next) {
     const parsed=parseReconstruction(parsedJson);
     if(!parsed.success) throw new ApiError(422,'RETAKE','Check all nine angles and keep one object fully in frame.');
     let job=null;
-    if(available && req.body.partcrafter==='yes'){
+    if(available && ['yes','auto'].includes(req.body.partcrafter)){
       try {
         const count=Math.min(8,Math.max(2,parsed.data.parts.length));
         const reply=await worker('/jobs?parts='+count,req.file.buffer);
@@ -79,7 +92,19 @@ export async function reconstruct(req,res,next) {
 
 export async function meshJob(req,res,next){
   try {
-    if(!available || !/^[a-f0-9]{32}$/.test(req.params.job)) throw new ApiError(404,'NO_JOB','Model unavailable.');
+    res.set('Cache-Control','no-store');
+    if(!/^[a-f0-9]{32}$/.test(req.params.job))throw new ApiError(404,'NO_JOB','Model unavailable.');
+    if(kaggleEnabled && req.query.provider==='kaggle'){
+      try{
+        const result=await pollScan(req.params.job,req.user.id);
+        if(Buffer.isBuffer(result))return res.type('model/gltf-binary').send(result);
+        return sendSuccess(res,{pending:true,stage:result},202);
+      }catch(error){
+        if(error instanceof ApiError)throw error;
+        throw new ApiError(503,'GPU_STATUS','Waiting for Kaggle.');
+      }
+    }
+    if(!available) throw new ApiError(404,'NO_JOB','Model unavailable.');
     const reply=await worker('/jobs/'+req.params.job);
     res.set('Cache-Control','no-store');
     if(reply.status===202) return sendSuccess(res,{pending:true,stage:reply.headers.get('X-Stage')},202);
@@ -87,4 +112,4 @@ export async function meshJob(req,res,next){
   }catch(error){next(error);}
 }
 
-export function meshCapabilities(_req,res){sendSuccess(res,{available});}
+export function meshCapabilities(_req,res){res.set('Cache-Control','no-store');sendSuccess(res,{available:available||kaggleEnabled,kaggle:kaggleEnabled});}
