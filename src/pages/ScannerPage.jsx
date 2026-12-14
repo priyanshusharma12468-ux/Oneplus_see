@@ -507,7 +507,7 @@ export default function ScannerPage() {
     if (analyzing || !next) return;
     setModeNotice({label:next.label});
     if (next.id===mode) return;
-    if(next.id==='translate') setTranslationState('live');
+    if(next.id==='translate') setTranslationState('choose');
     setMode(next.id);
     if (opensEditor(next.id)) setShowPromptBar(false);
     setToolsOpen(false);
@@ -966,7 +966,7 @@ export default function ScannerPage() {
             onClick={()=>{stopCamera();setExploring(true);}}>Open 3D model</button>}
           {mode==='translate' && !previewUrl && !analyzing && (
             <Suspense fallback={null}>
-              <LiveTranslation notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}
+              <LiveTranslation capture={handleShutterPress} notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}
                 active={cameraActive && !isPinching && !toolsOpen && !showPromptBar && !productConsent}
                 target={translationTarget} setTarget={setTranslationTarget}
                 openReader={(region)=>{setTranslationPrefill(region||null);stopCamera();setExploring(true);}} />

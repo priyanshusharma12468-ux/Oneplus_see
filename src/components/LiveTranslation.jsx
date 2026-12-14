@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
+  Orbit,
   BookOpen,
   Check,
   Crop,
@@ -122,7 +123,7 @@ function LanguagePicker({
       <div className="tr-line">
         <h2 id="tr-title">
           <Languages aria-hidden="true" />
-          InstantTranslate
+          Translate into
         </h2>
         <div className="it-picker-top-btns">
           <button
@@ -229,11 +230,7 @@ function LanguagePicker({
             key={name}
             type="button"
             aria-pressed={target === name}
-            onClick={() => {
-              recordRecentLanguage(name);
-              onSelectTarget(name);
-              close();
-            }}
+            onClick={() => onSelectTarget(name)}
           >
             <strong>{name}</strong>
             <span lang={codeFor(name)} dir="auto">
@@ -256,7 +253,23 @@ function LanguagePicker({
   );
 }
 
+function OrbitButtons({active, expanded, actions, activate}) {
+  return (
+    <div className="tr-planets" inert={!expanded}>
+      {actions.map(({icon: Icon, label, title, run, red, pressed, needsCamera}, i) => (
+        <button key={i} type="button" className="tr-planet" data-red={red}
+          style={{'--i': i, '--angle': (i < 3 ? (i-1)*57 : (i-5)*34)+'deg'}}
+          aria-pressed={pressed} aria-label={title || label} disabled={needsCamera && !active}
+          onClick={() => activate(run)}>
+          <Icon aria-hidden="true" /><span>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function LiveTranslation({
+  capture,
   offline,
   videoRef,
   zoom,
@@ -269,7 +282,9 @@ export default function LiveTranslation({
   setState,
   notice,
 }) {
-  const toolbar = useRef(null);
+  const hub = useRef(null);
+  const [expanded, expand] = useState(false);
+  const popover = useRef(null);
   const overlayRef = useRef(null);
   const engineRef = useRef(null);
   const frozenCanvasRef = useRef(null);
@@ -310,25 +325,24 @@ export default function LiveTranslation({
     };
   }, [sourceLang, target, offline, manualRoi, ratio, zoom, frozen]);
 
-  useLayoutEffect(() => {
-    const bar = toolbar.current;
-    const stack = bar?.parentElement?.querySelector('.osee-zoom-stack');
-    if (!stack || !bar) return;
-    const align = () => {
-      const stage = bar.parentElement;
-      const center = stack.offsetLeft + stack.offsetWidth / 2;
-      bar.style.right = stage.clientWidth - center - 28 + 'px';
-      bar.style.bottom = stage.clientHeight - stack.offsetTop + 6 + 'px';
-    };
-    align();
-    const observer = new ResizeObserver(align);
-    observer.observe(stack);
-    observer.observe(bar.parentElement);
-    return () => observer.disconnect();
-  }, [state, active]);
-
   const live = state === 'live';
-  const expanded = !live;
+  useEffect(() => {
+    if (!expanded && !controlsOpen) return;
+    const dismiss = (event) => {
+      if (event.type === 'keydown' && event.key !== 'Escape') return;
+      if (event.type === 'pointerdown' &&
+        (hub.current?.parentElement.contains(event.target) || popover.current?.contains(event.target))) return;
+      expand(false);
+      setControlsOpen(false);
+      if (event.type === 'keydown') hub.current?.focus();
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('keydown', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('keydown', dismiss);
+    };
+  }, [expanded, controlsOpen]);
 
   // Snapshot the live video frame cleanly onto a still canvas when Freeze Frame is toggled
   const toggleFreeze = () => {
@@ -358,6 +372,7 @@ export default function LiveTranslation({
           canvas.height,
         );
       }
+      else return;
       setFrozen(true);
     } else {
       setFrozen(false);
@@ -438,6 +453,7 @@ export default function LiveTranslation({
   const handleTargetChange = (nextTarget) => {
     setTarget(nextTarget);
     recordRecentLanguage(nextTarget);
+    setState('live');
   };
 
   const handleSwap = () => {
@@ -447,8 +463,30 @@ export default function LiveTranslation({
     setTarget(swapped.targetName);
   };
 
-  if (state === 'choose') {
-    return (
+  function activate(run) {
+    expand(false);
+    hub.current?.focus();
+    run();
+  }
+
+  const actions = [
+    {icon: Languages, label: 'Language', title: 'Change language, ' + target, run: () => setState('choose')},
+    {icon: live ? Pause : Play, label: live ? 'Pause' : 'Resume', title: live ? 'Pause instant translation' : 'Resume instant translation', run: () => setState(live ? 'paused' : 'live'), red: live},
+    {icon: BookOpen, label: 'Reader', title: 'Open reader and saved translations', run: () => openReader(null)},
+    {icon: Snowflake, label: frozen ? 'Unfreeze' : 'Freeze', pressed: frozen, run: () => toggleFreeze(), needsCamera: true},
+    {icon: Eye, label: showOriginal ? 'Translated' : 'Original', pressed: showOriginal, run: () => setShowOriginal(v => !v)},
+    {icon: Crop, label: manualRoi ? 'Clear area' : 'Region', pressed: Boolean(manualRoi || selectingRoi), run: () => {
+      if (manualRoi) setManualRoi(null);
+      else setSelectingRoi(v => !v);
+      setState('live');
+    }, needsCamera: true},
+    {icon: SlidersHorizontal, label: 'Display', run: () => setControlsOpen(true)},
+    {icon: Sparkles, label: 'Explain', title: 'Capture and explain text', run: capture, needsCamera: true},
+  ];
+
+  return (
+    <>
+      {state === 'choose' && (
       <LanguagePicker
         notice={notice}
         source={sourceLang}
@@ -459,11 +497,7 @@ export default function LiveTranslation({
         offline={offline}
         close={() => setState('live')}
       />
-    );
-  }
-
-  return (
-    <>
+      )}
       <canvas
         ref={frozenCanvasRef}
         className={`it-frozen-backdrop ${frozen ? 'visible' : ''}`}
@@ -493,129 +527,27 @@ export default function LiveTranslation({
         />
       )}
 
-      <div
-        ref={toolbar}
-        className="tr-live"
-        data-open={expanded}
-        onTouchStart={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
-        <div className="tr-tools" aria-hidden={!expanded}>
-          <button
-            type="button"
-            disabled={!expanded}
-            aria-label={`Change language, ${target}`}
-            onClick={() => setState('choose')}
-          >
-            <Languages />
-            {sourceLang === 'auto' ? target : `${sourceLang.toUpperCase()}→${target}`}
+      {state !== 'choose' && (
+        <div className="tr-live" data-open={expanded} role="group" aria-label="Translation controls"
+          onTouchStart={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+          <button type="button" className="tr-hub" ref={hub} aria-expanded={expanded}
+            aria-label={expanded ? 'Close translation controls' : 'Translation controls, ' + target + (live ? '' : ', paused')}
+            data-live={live} onClick={() => {setControlsOpen(false); expand(v => !v);}}>
+            {expanded ? <X /> : <Orbit />}
           </button>
-          <button
-            type="button"
-            disabled={!expanded}
-            aria-label="Open Deep Understanding reader and saved history"
-            onClick={() => openReader?.(null)}
-          >
-            <BookOpen />
-          </button>
-        </div>
-        <button
-          type="button"
-          className={live ? 'tr-orb live-pause' : 'tr-orb'}
-          aria-expanded={expanded}
-          aria-label={live ? 'Pause instant translation' : 'Resume instant translation'}
-          onClick={() => setState(live ? 'paused' : 'live')}
-        >
-          {live ? <Pause /> : <Play />}
-        </button>
-      </div>
-
-      {live && active && (
-        <div
-          className="it-quick-bar"
-          onTouchStart={(e) => e.stopPropagation()}
-          onDoubleClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="it-pill-btn"
-            aria-label={`Languages: ${sourceLang === 'auto' ? 'Auto' : sourceLang} to ${target}`}
-            onClick={() => setState('choose')}
-          >
-            <Languages size={14} />
-            <span>
-              {sourceLang === 'auto' ? 'Auto' : sourceLang.toUpperCase()} → {target}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className={`it-pill-btn ${frozen ? 'active' : ''}`}
-            aria-pressed={frozen}
-            aria-label={frozen ? 'Resume live camera feed' : 'Freeze camera frame'}
-            onClick={toggleFreeze}
-          >
-            <Snowflake size={14} />
-            <span>{frozen ? 'Unfreeze' : 'Freeze'}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`it-pill-btn ${showOriginal ? 'active' : ''}`}
-            aria-pressed={showOriginal}
-            aria-label="Toggle original vs translated text"
-            onClick={() => setShowOriginal((v) => !v)}
-          >
-            <Eye size={14} />
-            <span>{showOriginal ? 'Translated' : 'Original'}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`it-pill-btn ${selectingRoi || manualRoi ? 'active' : ''}`}
-            aria-pressed={selectingRoi}
-            aria-label="Select translation region"
-            onClick={() => {
-              if (manualRoi) {
-                setManualRoi(null);
-              } else {
-                setSelectingRoi((v) => !v);
-              }
-            }}
-          >
-            <Crop size={14} />
-          </button>
-
-          <button
-            type="button"
-            className={`it-pill-btn ${controlsOpen ? 'active' : ''}`}
-            aria-expanded={controlsOpen}
-            aria-label="Overlay settings and Deep Understanding"
-            onClick={() => setControlsOpen((v) => !v)}
-          >
-            <SlidersHorizontal size={14} />
-          </button>
-
-          <button
-            type="button"
-            className="it-pill-btn deep"
-            aria-label="Open Deep Understanding Visual Bridge"
-            onClick={() => openReader?.(null)}
-          >
-            <Sparkles size={14} />
-            <span>Explain</span>
-          </button>
+          <OrbitButtons active={active} expanded={expanded} actions={actions} activate={activate} />
         </div>
       )}
 
-      {controlsOpen && live && active && (
-        <div
+      {controlsOpen && state !== 'choose' && (
+        <div ref={popover}
           className="it-display-popover"
           onTouchStart={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
           <div className="it-popover-head">
-            <strong>InstantTranslate Controls</strong>
+            <strong>Translation display</strong>
+            <button type="button" aria-label="Close display settings" onClick={()=>setControlsOpen(false)}><X size={18}/></button>
             <span>
               {telemetry?.ready
                 ? `${telemetry.backend?.toUpperCase()} · ${telemetry.ocrMs || 0}ms OCR`
