@@ -6,10 +6,14 @@ The standard path uses the existing server-side vision provider on a 3 × 3 shee
 
 ## Private batch job on Kaggle
 
+This is a manual batch workflow. The in-app **Build 3D model** action uses the standard server or the optional worker below. No camera frames or account credentials are sent automatically to Kaggle. To link your own notebook, set `VITE_KAGGLE_NOTEBOOK_URL` to the clean Kaggle editor URL in your local or deployment environment. This is a public build variable. Leave it blank for the general Kaggle notebooks page.
+
 1. Download the notebook and nine-view sheet under **Open GLB or use Kaggle**. The notebook is also in `public/partcrafter.ipynb`.
 2. Import the notebook at https://www.kaggle.com/code and keep it private. Attach a private dataset containing one `views.jpg` (1920 × 1920). Alternatively attach only `front.jpg` for generated parts alone. Enable Internet and a CUDA GPU if your account has quota. Only upload photos you are comfortable sharing with Kaggle.
 3. Run the setup and inference cells. The optional CUDA PyCOLMAP stage runs separately so a failed alignment can still yield a parts-only file. Inspect the source labels in the viewer. Authenticated Supabase users can explicitly save an imported GLB up to 4 MB after migration 003. Local accounts keep files on the device. Review the printed upstream commit and dependencies for reproducibility. Model downloads and installation can take time. Stop the GPU session after downloading `Luminous.glb`. Manage the input dataset and saved outputs separately on Kaggle.
-4. Open that file in Luminous. PartCrafter estimates parts from the front photo alone. Its geometry is independent of the multi-view estimate. Part numbers are not verified identities.
+4. Return to SeeThrough → 360° Scan → Open 3D model. Choose **Open GLB** to import the result without taking another photo. PartCrafter estimates parts from the front photo alone. Its geometry is independent of the multi-view estimate. Part numbers are not verified identities.
+
+For a smoke test, use a fresh session with no inputs and run all cells. The notebook uses the reference robot image from the pinned PartCrafter checkout and writes `Demo.glb` separately. It verifies that all three components survive export. PyTorch and CUDA-enabled PyCOLMAP use separate Python environments to avoid incompatible CUDA wheels. This test uses the GPU and exercises part generation and export. It does not test multi-view alignment. Check the printed output name before downloading and stop the session when finished to preserve quota.
 
 ## Optional live worker
 

@@ -962,6 +962,8 @@ export default function ScannerPage() {
             aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>
             {advanced?'360° Scan · Capture front first':'360° Scan'}
           </button>}
+          {mode==='inside' && advanced && !previewUrl && !analyzing && <button className="scan360-choice scan360-open"
+            onClick={()=>{stopCamera();setExploring(true);}}>Open 3D model</button>}
           {mode==='translate' && !previewUrl && !analyzing && (
             <Suspense fallback={null}>
               <LiveTranslation notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}

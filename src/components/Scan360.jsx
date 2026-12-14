@@ -10,6 +10,9 @@ import { triggerFeedback } from '../utils/feedback.js';
 
 const Viewer=lazy(()=>import('./MeshViewer.jsx'));
 const path='/api/seethrough/mesh';
+const workspace=import.meta.env.VITE_KAGGLE_NOTEBOOK_URL || '';
+const notebookUrl=/^https:\/\/www\.kaggle\.com\/code\/[\w-]+\/[\w-]+(?:\/edit)?$/.test(workspace)
+  ? workspace : 'https://www.kaggle.com/code';
 const views=['Front','Front right','Right','Back right','Back','Back left','Left','Front left','Top'];
 async function tile(file){
   const check=validateImageFile(file);
@@ -89,8 +92,8 @@ async function sheet(photos){
 export default function Scan360({file,onClose}){
   const [photos,change]=useState(()=>views.map(()=>null));
   const [index,select]=useState(0);
-  const [review,setReview]=useState(false);
-  const [initializing,setInitializing]=useState(true);
+  const [review,setReview]=useState(!file);
+  const [initializing,setInitializing]=useState(Boolean(file));
   const [available,enable]=useState(false);
   const [gpu,setGpu]=useState(false);
   const [busy,work]=useState(false);
@@ -108,7 +111,7 @@ export default function Scan360({file,onClose}){
   const count=photos.filter(Boolean).length;
   useEffect(()=>{
     let live=true;
-    tile(file).then(url=>{if(live){change(list=>list.map((p,i)=>i?p:url));select(1);}})
+    if(file)tile(file).then(url=>{if(live){change(list=>list.map((p,i)=>i?p:url));select(1);}})
       .catch(()=>{if(live)say('Retake the front view.');})
       .finally(()=>{if(live)setInitializing(false);});
     const controller=new AbortController();
@@ -230,11 +233,11 @@ export default function Scan360({file,onClose}){
       <Suspense fallback={<p>Loading viewer…</p>}><Viewer key={String(generated)} model={model} blob={generated?blob:null}
         onlineSave={owner && !busy && !(generated && sync && model) ? saveOnline : null}/></Suspense>
     </> : <>
-      <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?'Review angles':(photos[index]?'Retake ':'')+views[index]}</h2><strong>{count} / 9</strong></div>
-      <progress aria-label="Angles photographed" max="9" value={count}/>
+      <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?(count?'Review angles':'Open 3D model'):(photos[index]?'Retake ':'')+views[index]}</h2>{(count>0 || !review) && <strong>{count} / 9</strong>}</div>
+      {(count>0 || !review) && <progress aria-label="Angles photographed" max="9" value={count}/>}
       {!initializing && (!review ? <AngleCamera photos={photos} index={index} busy={busy} message={message}
         save={save} upload={capture} review={()=>{say('');setReview(true);}}/> : <>
-      <p>Tap an angle to capture or replace it. Keep the object still, center it and overlap adjacent views. Finish overhead.</p>
+      {count>0 && <><p>Tap an angle to capture or replace it. Keep the object still, center it and overlap adjacent views. Finish overhead.</p>
       <div className="mesh-grid">{views.map((name,i)=><button key={name} disabled={busy} aria-pressed={index===i}
         onClick={()=>{say('');select(i);setReview(false);}}>
         {photos[i]?<img alt="" src={photos[i]}/>:<strong>{i+1}</strong>}
@@ -245,20 +248,29 @@ export default function Scan360({file,onClose}){
       {owner && gpu && <label><input type="checkbox" checked={sync} onChange={e=>setSync(e.target.checked)}/> Save generated model and job status to my online account</label>}
       <button aria-pressed="true" disabled={busy||count!==9} onClick={build}>{busy?'Processing…':'Build 3D model'}</button>
       </>}
+      </>}
       {local && <button disabled={busy} onClick={()=>reopen(true)}>Reopen cached GPU model</button>}
-      <details><summary>Open GLB or use Kaggle</summary>
+      <details open={!count}><summary>Open GLB or use Kaggle</summary>
         {owner && <button disabled={busy} onClick={()=>reopen()}>Open latest online model</button>}
-        <p>Use a private notebook with Internet and GPU enabled. Kaggle may require phone verification.</p>
-        <p>Attach views.jpg to the private Kaggle notebook for exterior reconstruction and estimated parts. For parts only, use front.jpg. Run the notebook and open Luminous.glb here.</p>
-        {count===9 && <button disabled={busy} onClick={downloadViews}>Download all 9 views</button>}
-        {photos[0] && <a download="front.jpg" href={photos[0]}>Save front photo</a>}
-        <a href="/partcrafter.ipynb" download>Download Kaggle notebook</a>
         <label className="st-upload">Open GLB<input type="file" disabled={busy} accept=".glb" onChange={e=>{
           const f=e.target.files[0];
           if(!f)return;
           if(f.size>16000000)return say('Choose a GLB under 16 MB.');
           say('');store(f);toggle(true);
         }}/></label>
+        <div className="mesh-card">
+          <h3>Kaggle GPU</h3>
+          {count>0 ? <>
+            <p>{count===9?'Save views.jpg for exterior reconstruction and estimated parts.':'Finish all nine angles for an exterior scan, or use front.jpg for estimated parts only.'}</p>
+            {count===9 && <button disabled={busy} onClick={downloadViews}>Download all 9 views</button>}
+            {photos[0] && <a download="front.jpg" href={photos[0]}>Save front photo</a>}
+          </> : <p>To start a new scan, go back and capture the front view.</p>}
+          <p>Attach one file to your private notebook. Enable GPU and Internet, run all cells, then download Luminous.glb and open it here. With no input, the robot demo uses GPU time and exports Demo.glb.</p>
+          <div className="mesh-row">
+            <a href={notebookUrl} target="_blank" rel="noreferrer">Open Kaggle ↗</a>
+            <a href="/partcrafter.ipynb" download>Get notebook</a>
+          </div>
+        </div>
       </details>
       </>)}
     </>}

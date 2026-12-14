@@ -3900,4 +3900,5 @@
   padding:12px 18px;color:white;background:#10172ac9;border:1px solid #ffffff65;
   border-radius:30px;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:auto;
 }
+.osee-mobile-viewport .scan360-choice.scan360-open {bottom:calc(26% + 54px);min-height:44px}
 .osee-mobile-viewport .scan360-choice[aria-pressed=true] {background:#5140bdda}
