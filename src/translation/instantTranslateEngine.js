@@ -4,7 +4,6 @@ import { detectLanguage, scriptRequiresExternalOcr } from './languageEngine.js';
 import {
   detectTextRegions,
   disposeOcrEngine,
-  getOcrEngineStatus,
   hasNativeTextDetector,
   warmupOcrEngine,
 } from './ocrEngine.js';
@@ -18,6 +17,8 @@ import {
 import { translateItemsProgressive } from './translatorEngine.js';
 
 export function getAdaptiveTranslateConfig(profile = quality(), lastOcrMs = 0) {
+  // Avoid stretching the next interval by a one-off model load or cold compile.
+  lastOcrMs = Math.min(lastOcrMs, 1200);
   const name = profile?.name || 'Balanced';
   if (name === 'Battery Saver') {
     return {
@@ -93,7 +94,7 @@ export class InstantTranslateEngine {
     this.lastTranslateMs = 0;
     this.lastGrid = null;
     this.lastTrackStepAt = 0;
-    this.rafId = 0;
+    this.cancelFrame = null;
     this.activeAbort = null;
     this.unsubscribePerf = null;
     this.sampleCanvas = null;
@@ -113,10 +114,13 @@ export class InstantTranslateEngine {
     };
   }
 
-  async start() {
+  start() {
     if (this.running || this.disposed) return;
     this.running = true;
-    this.frozen = false;
+    const session = this.session = Symbol();
+    this.ready = false;
+    this.lastVideoTime = undefined;
+    this.sampleStart = 0;
 
     if (!this.unsubscribePerf) {
       this.unsubscribePerf = subscribeQuality((nextProfile) => {
@@ -128,21 +132,25 @@ export class InstantTranslateEngine {
     warmTranslationMemory(120).catch(() => {});
 
     // Warm up OCR lazily on Translation entry without blocking live preview
-    warmupOcrEngine()
+    const warmup = hasNativeTextDetector()
+      ? Promise.resolve({ready: true, backend: 'native'})
+      : warmupOcrEngine();
+    warmup
       .then((res) => {
-        if (this.disposed) return;
+        if (this.session !== session || this.disposed) return;
+        this.ready = Boolean(res?.ready);
         this.emitTelemetry({
           ready: Boolean(res?.ready),
           warming: false,
           backend: res?.backend || 'wasm',
         });
         this.emitStatus({ phase: 'ready', message: 'InstantTranslate ready' });
-        if (this.running && !this.frozen) {
+        if (this.running) {
           this.triggerOcr(true);
         }
       })
       .catch((error) => {
-        if (this.disposed) return;
+        if (this.session !== session || this.disposed) return;
         this.emitTelemetry({ ready: false, warming: false, backend: 'error' });
         this.emitStatus({
           phase: 'error',
@@ -153,27 +161,28 @@ export class InstantTranslateEngine {
     this.scheduleNextTick();
   }
 
+  cancelTick() {
+    this.cancelFrame?.();
+    this.cancelFrame = null;
+  }
+
   pause() {
     this.running = false;
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = 0;
-    }
-    if (this.activeAbort) {
-      this.activeAbort.abort();
-      this.activeAbort = null;
-    }
+    this.session = null;
+    this.pendingRescan = false;
+    this.cancelTick();
+    this.activeAbort?.abort();
   }
 
   setFrozen(frozen) {
     this.frozen = Boolean(frozen);
-    if (!this.frozen && this.running) {
-      this.lastGrid = null;
-      this.triggerOcr(true);
-    }
+    this.cancelTick();
+    this.scheduleNextTick();
   }
 
   resetTracks() {
+    this.activeAbort?.abort();
+    this.motionGrid = null;
     this.tracker.reset();
     this.lastGrid = null;
     this.onTracks?.([]);
@@ -181,19 +190,45 @@ export class InstantTranslateEngine {
   }
 
   scheduleNextTick() {
-    if (!this.running || this.disposed) return;
-    this.rafId = requestAnimationFrame((ts) => {
-      this.rafId = 0;
-      if (!this.running || this.disposed) return;
-
-      const cfg = getAdaptiveTranslateConfig(quality(), this.lastOcrMs);
-      const minStepMs = 1000 / cfg.trackingFps;
-      if (ts - this.lastTrackStepAt >= minStepMs) {
-        this.lastTrackStepAt = ts;
-        this.stepTracking(cfg);
-      }
+    if (!this.running || this.disposed || this.frozen || this.cancelFrame) return;
+    const video = this.getSourceElement?.();
+    const tick = (ts, metadata) => {
+      this.cancelFrame = null;
+      if (!this.running || this.disposed || this.frozen) return;
       this.scheduleNextTick();
-    });
+      const time = metadata?.mediaTime ?? video?.currentTime;
+      const fresh = time == null || time !== this.lastVideoTime;
+      this.lastVideoTime = time;
+      if (!this.sampleStart) {
+        this.sampleStart = ts;
+        this.frames = this.steps = 0;
+      }
+      if (fresh) this.frames++;
+      const elapsed = ts - this.sampleStart;
+      if (elapsed >= 1000) {
+        this.emitTelemetry({
+          cameraFps: Math.round(this.frames * 1000 / elapsed),
+          measuredFps: Math.round(this.steps * 1000 / elapsed),
+        });
+        this.sampleStart = 0;
+      }
+      if (!fresh || !this.ready) return;
+      const cfg = getAdaptiveTranslateConfig(quality(), this.lastOcrMs);
+      const interval = Math.max(1000 / cfg.trackingFps, (this.cost || 0) * 4);
+      if (ts - this.lastTrackStepAt < interval - 1) return;
+      this.lastTrackStepAt = ts;
+      this.steps++;
+      const start = performance.now();
+      this.stepTracking(cfg);
+      this.cost = (this.cost || 0) * 0.8 + (performance.now() - start) * 0.2;
+    };
+    if (video?.requestVideoFrameCallback) {
+      const id = video.requestVideoFrameCallback(tick);
+      this.cancelFrame = () => video.cancelVideoFrameCallback(id);
+    } else {
+      const id = requestAnimationFrame(tick);
+      this.cancelFrame = () => cancelAnimationFrame(id);
+    }
   }
 
   captureLumaGrid() {
@@ -227,36 +262,36 @@ export class InstantTranslateEngine {
   }
 
   stepTracking(cfg) {
-    if (this.frozen) {
-      // Still keep tracks rendered smoothly while frozen
-      this.onTracks?.(this.tracker.getTracks());
-      return;
-    }
-
     const grid = this.captureLumaGrid();
     if (!grid) return;
 
     const now = Date.now();
+    const elapsed = now - this.lastOcrAt;
+    // Compare to the last tracked image so slow movement accumulates.
+    if (this.motionGrid && computeSceneDifference(this.motionGrid, grid).changedRatio < 0.003) {
+      const moved = !this.lastGrid || computeSceneDifference(this.lastGrid, grid).changedRatio > 0.06;
+      const complete = this.tracker.hasTracks() && this.tracker.getTracks().every(t => t.translated);
+      const retry = moved ? 0 : complete ? 8000 : 2000;
+      if (!this.ocrInFlight && elapsed >= Math.max(retry, cfg.ocrIntervalMs)) this.triggerOcr(false, grid);
+      return;
+    }
+    this.motionGrid = grid;
     const { tracks, needsRedetect, sceneDiff } = this.tracker.updateFrame(grid, now);
     this.onTracks?.(tracks);
 
-    const status = getOcrEngineStatus();
-    if (!status.ready || this.ocrInFlight) return;
-
-    const elapsed = now - this.lastOcrAt;
+    if (this.ocrInFlight) return;
     const hasSignificantChange = !this.lastGrid ||
       computeSceneDifference(this.lastGrid, grid).changedRatio > 0.14 ||
       (sceneDiff && sceneDiff.changedRatio > 0.18);
 
-    if ((needsRedetect && elapsed >= Math.min(cfg.ocrIntervalMs, 320)) ||
-      (elapsed >= cfg.ocrIntervalMs && hasSignificantChange) ||
-      (elapsed >= Math.max(cfg.ocrIntervalMs * 2.2, 1600))) {
+    if ((elapsed >= cfg.ocrIntervalMs && (needsRedetect || hasSignificantChange)) ||
+      (elapsed >= Math.max(cfg.ocrIntervalMs * 3, 5000))) {
       this.triggerOcr(false, grid);
     }
   }
 
   async triggerOcr(force = false, preCapturedGrid = null) {
-    if (this.disposed) return;
+    if (this.disposed || !this.running || !this.ready) return;
     if (this.ocrInFlight) {
       if (force) this.pendingRescan = true;
       return;
@@ -288,6 +323,7 @@ export class InstantTranslateEngine {
     this.pendingRescan = false;
     this.lastOcrAt = Date.now();
     this.lastGrid = grid;
+    this.motionGrid = grid;
 
     const cfg = getAdaptiveTranslateConfig(quality(), this.lastOcrMs);
     const frameCrop = this.getFrameCrop?.(vw, vh) || { sx: 0, sy: 0, sw: vw, sh: vh };
@@ -307,7 +343,13 @@ export class InstantTranslateEngine {
       if (controller.signal.aborted || this.disposed) return;
 
       this.lastOcrMs = ocrRes.ocrMs || this.lastOcrMs;
-      const regions = ocrRes.regions || [];
+      // Discard a stale recognition when the user has already moved to a different sign.
+      if (!this.frozen && grid && this.motionGrid &&
+          computeSceneDifference(grid, this.motionGrid).changedRatio > 0.55) {
+        this.pendingRescan = true;
+        return;
+      }
+      const regions = (ocrRes.regions || []).filter(r => r.text.length <= 600).slice(0, 24);
 
       if (!regions.length && scriptRequiresExternalOcr(manualSource) && !hasNativeTextDetector()) {
         this.emitStatus({
@@ -326,16 +368,7 @@ export class InstantTranslateEngine {
         ? manualSource
         : detected?.language || 'en';
 
-      // Pre-fill synchronous memory cache hits before reconcile so cached regions render at 0ms
-      for (const region of regions) {
-        const hit = getCachedTranslationSync(region.text, sourceLang, targetLang);
-        if (hit) {
-          region.cachedTranslated = hit.translated;
-          region.cachedProvider = hit.provider;
-        }
-      }
-
-      const { tracks, newOrChanged } = this.tracker.reconcileDetections(regions, grid, {
+      const { tracks } = this.tracker.reconcileDetections(regions, grid, {
         sourceLang,
         targetLang,
       });
@@ -356,7 +389,7 @@ export class InstantTranslateEngine {
       this.onTracks?.(this.tracker.getTracks());
       this.onTracksCommitted?.([...this.tracker.getTracks()]);
 
-      const pendingTranslation = newOrChanged.filter((item) => !item.translated);
+      const pendingTranslation = tracks.filter((item) => !item.translated && !item.misses).slice(0, 24);
       let latestProvider = 'cache';
 
       if (pendingTranslation.length) {
@@ -379,6 +412,7 @@ export class InstantTranslateEngine {
             this.onTracks?.(this.tracker.getTracks());
           },
         });
+        if (controller.signal.aborted || this.disposed) return;
         this.lastTranslateMs = Math.round(performance.now() - tStart);
         this.onTracksCommitted?.([...this.tracker.getTracks()]);
       }
@@ -417,7 +451,7 @@ export class InstantTranslateEngine {
         this.activeAbort = null;
       }
       this.ocrInFlight = false;
-      if (this.pendingRescan && this.running && !this.frozen && !this.disposed) {
+      if (this.pendingRescan && this.running && !this.disposed) {
         this.pendingRescan = false;
         this.triggerOcr(true);
       }

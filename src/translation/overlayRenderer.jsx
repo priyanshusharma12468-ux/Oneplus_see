@@ -136,6 +136,16 @@ export const LiveTranslationOverlay = forwardRef(function LiveTranslationOverlay
   const canvasRef = useRef(null);
   const tracksRef = useRef([]);
   const paintRafRef = useRef(0);
+  const paint = useRef(null);
+  const layouts = useRef(new Map());
+
+  function queuePaint() {
+    if (paintRafRef.current) return;
+    paintRafRef.current = requestAnimationFrame(() => {
+      paintRafRef.current = 0;
+      paint.current?.();
+    });
+  }
   const dragStartRef = useRef(null);
 
   const [selectedTrack, setSelectedTrack] = useState(null);
@@ -226,13 +236,18 @@ export const LiveTranslationOverlay = forwardRef(function LiveTranslationOverlay
           ? 1
           : Math.min(1, Math.max(0.28, (now - bornAt) / 210));
       const trackFade = track.misses ? Math.max(0.45, 1 - track.misses * 0.2) : 1;
+      if (fadeAlpha < 1) queuePaint();
       ctx.globalAlpha = fadeAlpha * trackFade;
 
-      const layout = fitTextLayout(ctx, displayText, w, h, fontScale);
-      const contentW = Math.max(
-        w,
-        ...layout.lines.map((l) => ctx.measureText(l).width + layout.padX * 2),
-      );
+      const key = JSON.stringify([displayText, Math.round(w), Math.round(h), fontScale]);
+      let layout = layouts.current.get(key);
+      if (!layout) {
+        layout = fitTextLayout(ctx, displayText, w, h, fontScale);
+        layout.width = Math.max(...layout.lines.map(l => ctx.measureText(l).width + layout.padX * 2));
+        if (layouts.current.size >= 96) layouts.current.clear();
+        layouts.current.set(key, layout);
+      }
+      const contentW = Math.max(w, layout.width);
       const contentH = Math.max(h, layout.lines.length * layout.lineHeight + layout.padY * 1.6);
 
       // Background mask matching surface color with configurable opacity
@@ -275,12 +290,7 @@ export const LiveTranslationOverlay = forwardRef(function LiveTranslationOverlay
   useImperativeHandle(ref, () => ({
     updateTracks(nextTracks) {
       tracksRef.current = nextTracks || [];
-      if (!paintRafRef.current) {
-        paintRafRef.current = requestAnimationFrame(() => {
-          paintRafRef.current = 0;
-          renderFrame();
-        });
-      }
+      queuePaint();
       if (selectedTrack) {
         const refreshed = tracksRef.current.find((t) => t.id === selectedTrack.id);
         if (refreshed && refreshed.translated !== selectedTrack.translated) {
@@ -294,19 +304,21 @@ export const LiveTranslationOverlay = forwardRef(function LiveTranslationOverlay
   }));
 
   useEffect(() => {
-    renderFrame();
+    paint.current = renderFrame;
   });
+  useEffect(() => {
+    queuePaint();
+  }, [opacity, fontScale, animations, showOriginal, selectedTrack, draftRoi, manualRoi]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => renderFrame());
-    ro.observe(canvas);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(queuePaint);
+    if (canvasRef.current) ro?.observe(canvasRef.current);
     return () => {
-      ro.disconnect();
-      if (paintRafRef.current) cancelAnimationFrame(paintRafRef.current);
+      ro?.disconnect();
+      cancelAnimationFrame(paintRafRef.current);
+      paintRafRef.current = 0;
     };
-  });
+  }, []);
 
   function getNormalizedPoint(event) {
     const rect = canvasRef.current?.getBoundingClientRect();

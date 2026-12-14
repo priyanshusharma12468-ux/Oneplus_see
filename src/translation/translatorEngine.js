@@ -199,6 +199,7 @@ async function translateBatchViaCloud(texts, source, target, signal) {
   const data = await apiFetch('/api/camera-translate', {
     method: 'POST',
     signal,
+    background: true,
     body: JSON.stringify({
       task: 'batch',
       source: source || 'auto',
@@ -329,14 +330,15 @@ export async function translateItemsProgressive(
 
   if (pendingCloud.length && !offline && navigator.onLine) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const texts = pendingCloud.map((entry) => entry.text);
+    const texts = [...new Set(pendingCloud.map((entry) => entry.text))];
     const res = await translateBatchViaCloud(texts, source, target, signal);
     const translatedList = res?.translations || [];
     const detected = res?.language || source;
 
     for (let j = 0; j < pendingCloud.length; j += 1) {
       const entry = pendingCloud[j];
-      const translated = translatedList[j] || entry.text;
+      const translated = translatedList[texts.indexOf(entry.text)];
+      if (!translated) continue;
       const resolved = {
         ...entry.item,
         translated,

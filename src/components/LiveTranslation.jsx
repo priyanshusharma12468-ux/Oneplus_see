@@ -359,10 +359,8 @@ export default function LiveTranslation({
         );
       }
       setFrozen(true);
-      engineRef.current?.setFrozen(true);
     } else {
       setFrozen(false);
-      engineRef.current?.setFrozen(false);
     }
   };
 
@@ -405,12 +403,14 @@ export default function LiveTranslation({
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    if (live && active) {
-      engine.start();
-    } else {
-      engine.pause();
-    }
-  }, [live, active]);
+    const sync = () => {
+      if (live && active && !document.hidden) engine.start();
+      else engine.pause();
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, [live, active, videoRef]);
 
   // Re-trigger OCR cleanly when source/target/offline/ROI changes without tearing down worker
   useEffect(() => {
@@ -423,20 +423,21 @@ export default function LiveTranslation({
   }, [sourceLang, target, opacity, fontScale]);
 
   useEffect(() => {
-    if (live && active) {
-      engineRef.current?.triggerOcr(true);
-    }
-  }, [sourceLang, target, offline, manualRoi, live, active]);
+    const engine = engineRef.current;
+    engine?.setFrozen(frozen);
+    engine?.resetTracks();
+    if (!engine?.ready || !engine.running) return;
+    const timer = setTimeout(() => engine.triggerOcr(true), 100);
+    return () => clearTimeout(timer);
+  }, [sourceLang, target, offline, manualRoi, frozen, ratio, zoom]);
 
   const handleSourceChange = (nextSource) => {
     setSourceLang(nextSource);
-    engineRef.current?.resetTracks();
   };
 
   const handleTargetChange = (nextTarget) => {
     setTarget(nextTarget);
     recordRecentLanguage(nextTarget);
-    engineRef.current?.resetTracks();
   };
 
   const handleSwap = () => {
@@ -444,7 +445,6 @@ export default function LiveTranslation({
     if (!swapped) return;
     setSourceLang(swapped.sourceCode);
     setTarget(swapped.targetName);
-    engineRef.current?.resetTracks();
   };
 
   if (state === 'choose') {
@@ -648,7 +648,7 @@ export default function LiveTranslation({
           </label>
           {telemetry && (
             <small className="it-telemetry-note">
-              {telemetry.profileName} ({telemetry.resolutionLabel} · {telemetry.trackingFps} FPS track ·{' '}
+              {telemetry.profileName} ({frozen ? 'Frozen' : `Camera ${telemetry.cameraFps ?? '…'} fps · Tracking ${telemetry.measuredFps ?? '…'}/${telemetry.trackingFps} fps`} ·{' '}
               {telemetry.translatorProvider || 'local'})
               {offline ? ' · Offline only' : ''}
             </small>

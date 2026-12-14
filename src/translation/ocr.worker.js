@@ -1,6 +1,6 @@
 import * as Comlink from 'comlink';
 import Ocr, { FileUtilsBase, ImageRawBase, registerBackend } from '@gutenye/ocr-common';
-import * as ort from 'onnxruntime-web';
+import * as ort from 'onnxruntime-web/wasm';
 
 const MODEL_PATHS = {
   detectionPath: '/ocr/ch_PP-OCRv4_det_infer.onnx',
@@ -253,9 +253,9 @@ async function pureJsSplitIntoLineImages(probImage, sourceImage) {
         });
       }
 
-      if (results.length >= 48) break;
+      if (results.length >= 24) break;
     }
-    if (results.length >= 48) break;
+    if (results.length >= 24) break;
   }
 
   return results;
@@ -282,23 +282,13 @@ function configureOrtEnvironment() {
 
 async function createOcrSession() {
   configureOrtEnvironment();
-  const hasWebGpu = Boolean(typeof navigator !== 'undefined' && navigator.gpu);
-  const attempts = hasWebGpu ? ['webgpu', 'wasm'] : ['wasm'];
-
-  let lastError = null;
-  for (const provider of attempts) {
-    try {
-      const instance = await Ocr.create({
-        models: MODEL_PATHS,
-        onnxOptions: { executionProviders: [provider] },
-      });
-      activeBackend = provider;
-      return instance;
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError || new Error('Unable to initialize PP-OCRv4 runtime');
+  // Keep the GPU free for camera composition and avoid shader compilation on entry.
+  const instance = await Ocr.create({
+    models: MODEL_PATHS,
+    onnxOptions: { executionProviders: ['wasm'] },
+  });
+  activeBackend = 'wasm';
+  return instance;
 }
 
 async function getOcr() {
@@ -483,14 +473,7 @@ function sortPrioritizedRegions(regions) {
 const workerApi = {
   async warmup() {
     const start = performance.now();
-    const ocr = await getOcr();
-    // Run a tiny 64x32 warm-up pass so ONNX WebGPU/WASM shaders compile upfront
-    const warmCanvas = new OffscreenCanvas(64, 32);
-    const ctx = warmCanvas.getContext('2d', { willReadFrequently: true });
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 64, 32);
-    const warmData = ctx.getImageData(0, 0, 64, 32);
-    await ocr.detect({ data: warmData.data, width: 64, height: 32 }).catch(() => null);
+    await getOcr();
     return {
       ready: true,
       backend: activeBackend,

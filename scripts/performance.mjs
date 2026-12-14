@@ -4,6 +4,35 @@ import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import {gzipSync} from 'node:zlib';
+// Exercise the production worker with a synthetic image, no camera or translation API.
+async function probeOcr(workerPath){
+  const worker=new Worker(workerPath,{type:'module'});
+  const report=result=>{document.body.dataset.perf=JSON.stringify(result); worker.terminate();};
+  worker.onerror=e=>report({error:e.message});
+  const canvas=document.createElement('canvas');
+  canvas.width=640;canvas.height=320;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='white';ctx.fillRect(0,0,640,320);
+  ctx.fillStyle='black';ctx.font='bold 64px Arial';ctx.fillText('HELLO WORLD',72,178);
+  const frame=await createImageBitmap(canvas);
+  const second=await createImageBitmap(canvas);
+  let coldMs;
+  worker.onmessage=({data})=>{
+    const result=data.value;
+    const text=result?.regions?.map(r=>r.text).join(' ');
+    if(text && coldMs===undefined){
+      coldMs=result.ocrMs;
+      worker.postMessage({id:'warm',type:'APPLY',path:['recognizeBitmap'],
+        argumentList:[{type:'RAW',value:second},{type:'RAW',value:{maxDim:640}}]},[second]);
+      return;
+    }
+    report(text?.replace(/\s/g,'').toUpperCase().includes('HELLOWORLD')
+      ? {text,backend:result.backend,coldMs,warmMs:result.ocrMs}
+      : {error:result?.value?.message || text || 'No readable text'});
+  };
+  worker.postMessage({id:'ocr',type:'APPLY',path:['recognizeBitmap'],
+    argumentList:[{type:'RAW',value:frame},{type:'RAW',value:{maxDim:640}}]},[frame]);
+}
 function probe(profile,cycles){
   if(profile){
     const guest='0'.repeat(64);
@@ -62,6 +91,11 @@ const server=http.createServer((req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname;
   if(name==='/hold')return setTimeout(()=>res.end('ok'),hold);
   const file=path.resolve(root,'.'+name);
+  if(name==='/' && process.env.OCR){
+    const worker=fs.readdirSync('dist/assets').find(n=>n.startsWith('ocr.worker-'));
+    res.setHeader('Content-Type','text/html');
+    return res.end('<body><script>('+probeOcr+')("/assets/'+worker+'")</script><img hidden src="/hold"></body>');
+  }
   if(name==='/'){
     res.setHeader('Content-Type','text/html');
     return res.end(fs.readFileSync('dist/index.html','utf8').replace('<head>','<head><script>('+probe+')('+JSON.stringify(profileName)+','+cycles+')</script>').replace('</body>','<img hidden src="/hold"></body>'));
@@ -77,11 +111,13 @@ const server=http.createServer((req,res)=>{
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'lumio-perf-'));
  execFile(process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--no-first-run','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--window-size=390,844','--enable-precise-memory-info','--user-data-dir='+profile,'--dump-dom','http://127.0.0.1:'+server.address().port],{timeout:hold+18000,maxBuffer:5000000},(err,out)=>{
   const raw=out.match(/data-perf="([^"]+)"/)?.[1];
+  if(!raw)process.exitCode=1;
   if(!raw)console.log(err?.message||'No result');
   else{
    const data=JSON.parse(raw.replaceAll('&quot;','"'));
    let total=0,gz=0;
    for(const name of data.js||[]){const bytes=fs.readFileSync(root+name);total+=bytes.length;gz+=gzipSync(bytes).length}
+   if(data.error)process.exitCode=1;
    console.log({...data,js:data.js?.length,total,gz});
   }
   server.close();

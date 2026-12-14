@@ -184,3 +184,56 @@ test('TextTrackerEngine estimates global motion & preserves unchanged translatio
   assert.equal(sample.length, 16);
   assert.ok(sample[0] > 180);
 });
+import { InstantTranslateEngine, getAdaptiveTranslateConfig } from './src/translation/instantTranslateEngine.js';
+import { profiles } from './src/performance/engine.js';
+import { resolution } from './src/performance/camera.js';
+
+test('each profile requests its camera rate and sets a distinct live tracking budget', () => {
+  for (const [tier, fps] of [['saver',30],['balanced',60],['high',120]]) {
+    const profile = profiles[tier];
+    assert.equal(resolution(profile).frameRate.ideal, fps);
+    assert.equal(getAdaptiveTranslateConfig(profile).trackingFps, fps / 2);
+    assert.ok(getAdaptiveTranslateConfig(profile, 9000).ocrIntervalMs < 2000);
+  }
+});
+
+test('live tracking skips duplicate frames and stops on freeze or pause', () => {
+  let pending;
+  const video = {
+    requestVideoFrameCallback(cb) { pending = cb; return 1; },
+    cancelVideoFrameCallback() { pending = null; },
+  };
+  const engine = new InstantTranslateEngine({ getSourceElement: () => video });
+  engine.running = engine.ready = true;
+  let count = 0;
+  engine.stepTracking = () => count++;
+  engine.scheduleNextTick();
+  pending(100, {mediaTime:1});
+  pending(150, {mediaTime:1});
+  pending(200, {mediaTime:2});
+  assert.equal(count, 2);
+  engine.setFrozen(true);
+  assert.equal(pending, null);
+  engine.setFrozen(false);
+  assert.ok(pending);
+  const controller = engine.activeAbort = new AbortController();
+  engine.resetTracks();
+  assert.ok(controller.signal.aborted);
+  engine.pause();
+  assert.equal(pending, null);
+});
+
+test('stationary view avoids redundant inference but rescans a newly settled scene', () => {
+  const engine = new InstantTranslateEngine({});
+  const grid = new Uint8Array(TRACK_GRID_W * TRACK_GRID_H);
+  engine.captureLumaGrid = () => grid;
+  engine.motionGrid = engine.lastGrid = grid;
+  engine.lastOcrAt = Date.now() - 1100;
+  let scans = 0;
+  engine.triggerOcr = () => scans++;
+  engine.stepTracking(getAdaptiveTranslateConfig(profiles.balanced));
+  assert.equal(scans, 0);
+  engine.lastGrid = new Uint8Array(grid.length).fill(128);
+  engine.stepTracking(getAdaptiveTranslateConfig(profiles.balanced));
+  assert.equal(scans, 1);
+});

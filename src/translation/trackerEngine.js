@@ -384,7 +384,7 @@ export class TextTrackerEngine {
         usedPrev.add(bestMatchIdx);
         const prev = prevTracks[bestMatchIdx];
         const sameTextAndTarget =
-          prev.normalizedText === norm && prev.targetLang === targetLang && prev.translated;
+          prev.normalizedText === norm && prev.sourceLang === sourceLang && prev.targetLang === targetLang && prev.translated;
 
         // Exponential box smoothing to stabilize bounding box jitter across OCR ticks
         const blend = 0.55;
@@ -406,7 +406,7 @@ export class TextTrackerEngine {
           bgColor: region.bgColor || prev.bgColor,
           fgColor: region.fgColor || prev.fgColor,
           isDarkSurface: region.isDarkSurface ?? prev.isDarkSurface,
-          sourceLang: prev.sourceLang || sourceLang,
+          sourceLang,
           targetLang,
           translated: sameTextAndTarget ? prev.translated : '',
           provider: sameTextAndTarget ? prev.provider : '',

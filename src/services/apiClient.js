@@ -57,11 +57,11 @@ import {coalesce,schedule} from '../performance/scheduler.js';
 import {metrics} from '../performance/engine.js';
 import {cached} from '../performance/cache.js';
 
-export function apiFetch(path,options={}){
+export function apiFetch(path,{background=false,...options}={}){
   const get=!options.method||options.method==='GET';
   const ai=!get && /^\/api\/(product-id|camera-translate|simulation|seethrough|smart-buy|chat)(\/|$)/.test(path);
   const form=options.body instanceof FormData?options.body:null;
-  const live=path==='/api/product-id'||form?.get('task')==='live';
+  const live=background||path==='/api/product-id'||form?.get('task')==='live';
   const startedAs=currentOwner();
   const run=async signal=>{
     if(startedAs!==currentOwner()||signal?.aborted)throw new DOMException('Cancelled','AbortError');

@@ -27,5 +27,5 @@ export function openCamera(constraints,current){
   return open;
 }
 export function resolution({width,height,fps}){
-  return {width:{ideal:width},height:{ideal:height},frameRate:{ideal:Math.min(fps,60)}};
+  return {width:{ideal:width},height:{ideal:height},frameRate:{ideal:fps}};
 }

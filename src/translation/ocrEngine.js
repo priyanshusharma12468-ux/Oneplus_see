@@ -8,8 +8,6 @@ const OCR_STATIC_ASSETS = [
   '/ocr/ppocr_keys_v1.txt',
   '/ort/ort-wasm-simd-threaded.mjs',
   '/ort/ort-wasm-simd-threaded.wasm',
-  '/ort/ort-wasm-simd-threaded.jsep.mjs',
-  '/ort/ort-wasm-simd-threaded.jsep.wasm',
 ];
 
 let rawWorker = null;
@@ -140,6 +138,7 @@ export async function detectTextClusterHint(sourceEl, frameCrop) {
     const ox = frameCrop?.sx || 0;
     const oy = frameCrop?.sy || 0;
 
+    const regions = [];
     let minX = 1;
     let minY = 1;
     let maxX = 0;
@@ -152,6 +151,14 @@ export async function detectTextClusterHint(sourceEl, frameCrop) {
       const nx1 = (b.x + b.width - ox) / fw;
       const ny1 = (b.y + b.height - oy) / fh;
       if (nx1 <= 0 || ny1 <= 0 || nx0 >= 1 || ny0 >= 1) continue;
+      const text = item.rawValue?.trim();
+      if (text && nx0 >= 0 && nx1 <= 1 && ny0 >= 0 && ny1 <= 1) {
+        regions.push({
+          text, rect: { x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0 },
+          box: [[nx0,ny0],[nx1,ny0],[nx1,ny1],[nx0,ny1]], angleRad: 0,
+          centerDistance: Math.hypot((nx0 + nx1 - 1)/2, (ny0 + ny1 - 1)/2),
+        });
+      }
       minX = Math.min(minX, Math.max(0, nx0));
       minY = Math.min(minY, Math.max(0, ny0));
       maxX = Math.max(maxX, Math.min(1, nx1));
@@ -171,7 +178,7 @@ export async function detectTextClusterHint(sourceEl, frameCrop) {
         w: Math.min(1 - x, maxX - minX + padX * 2),
         h: Math.min(1 - y, maxY - minY + padY * 2),
       },
-      rawCount: boxes.length,
+      regions, rawCount: boxes.length,
     };
   } catch {
     return null;
@@ -200,7 +207,12 @@ export async function detectTextRegions(sourceEl, frameCrop, options = {}) {
 
   let roi = options.roi || null;
   if (!roi && options.useFastHint !== false) {
+    const started = performance.now();
     const hint = await detectTextClusterHint(sourceEl, { sx, sy, sw, sh });
+    if (hint?.regions.length) {
+      return { regions: hint.regions.sort((a,b) => a.centerDistance-b.centerDistance).slice(0, 24),
+        backend: 'native', ocrMs: Math.round(performance.now() - started) };
+    }
     // Crop tightly when native TextDetector confirms localized text (<65% frame area)
     if (hint?.roi && hint.roi.w * hint.roi.h < 0.68) {
       roi = hint.roi;

@@ -110,6 +110,23 @@ export default function SettingsPage(){
   const navigate=useNavigate();
   const {theme,setTheme}=useTheme();
   const [prefs,setPrefs]=useState(loadUserPreferences);
+  const [cadence,setCadence]=useState(null);
+  useEffect(()=>{
+    if(section!=='performance')return;
+    let raf, start, frames=0;
+    function measure(now){
+      if(!start || document.hidden){ start=now; frames=0; }
+      else frames++;
+      if(now-start>=1000){
+        setCadence(Math.round(frames*1000/(now-start)));
+        frames=0;
+        start=now;
+      }
+      raf=requestAnimationFrame(measure);
+    }
+    raf=requestAnimationFrame(measure);
+    return ()=>cancelAnimationFrame(raf);
+  },[section]);
   const profile=profiles[prefs.performance] || profiles.balanced;
   const category=categories.find(([id])=>id===section);
   if(section && !category) return <Navigate replace to="/settings"/>;
@@ -173,9 +190,9 @@ export default function SettingsPage(){
         </button>)}
       </div></section>
       <section className="account-glass">
-        {[['Preferred camera resolution',profile.height?profile.height+'p':'Adaptive'],['Analysis frequency',profile.frequency],['Visual effects',profile.effects],['Estimated battery use',profile.battery]].map(([label,value])=>
+        {[['Browser refresh',cadence?cadence+' fps':'Measuring…'],['Live text tracking',profile.fps?'Up to '+profile.fps/2+' fps':'Adaptive'],['Preferred camera resolution',profile.height?profile.height+'p':'Adaptive'],['Analysis frequency',profile.frequency],['Visual effects',profile.effects],['Estimated battery use',profile.battery]].map(([label,value])=>
           <div key={label} className="account-row"><span className="account-copy">{label}</span><strong>{value}</strong></div>)}
-        <p className="settings-note">Targets depend on device support. Auto adjusts gradually as workload changes.</p>
+        <p className="settings-note">Browser refresh measures animation frames here. Your phone controls display refresh and camera limits. Auto adjusts gradually as workload changes.</p>
       </section>
     </>}
     {section==='storage' && <StorageSettings prefs={prefs} toggle={toggle}/>}
