@@ -110,7 +110,7 @@ export default function Scan360({file,onClose}){
     if(file)return null;
     try{
       const saved=JSON.parse(sessionStorage.getItem(resumeKey));
-      if(saved && Date.now()-saved.time<6600000 && /^[a-f0-9]{32}$/.test(saved.id))return saved;
+      if(saved && Date.now()-saved.time<86400000 && /^[a-f0-9]{32}$/.test(saved.id))return saved;
     }catch{/* Storage may be disabled. */}
     return null;
   });
@@ -121,8 +121,8 @@ export default function Scan360({file,onClose}){
   const [blob,store]=useState(null);
   const [generated,toggle]=useState(false);
   const [job,watch]=useState(pending?.id||null);
-  const [stage,setStage]=useState(pending?'queued':'');
-  const stages={queued:'Waiting for a Kaggle GPU…',running:'Kaggle is reconstructing your model. This can take several minutes.',retry:'Reconnecting to the GPU…',exterior:'COLMAP is matching camera angles and reconstructing the surface…',parts:'PartCrafter is generating possible components…',assembly:'Refining meshes and exporting GLB…'};
+  const [stage,setStage]=useState(pending?'checking':'');
+  const stages={checking:'Checking your scan…',queued:'Kaggle accepted the scan. Waiting for a free GPU. You can leave and reopen it in this tab.',output:'Kaggle finished. Retrieving the model…',running:'Kaggle is reconstructing your model. This can take several minutes.',retry:'Reconnecting to the GPU…',exterior:'COLMAP is matching camera angles and reconstructing the surface…',parts:'PartCrafter is generating possible components…',assembly:'Refining meshes and exporting GLB…'};
   const [waiting,setWaiting]=useState(false);
   const [local,setLocal]=useState(false);
   const [sync,setSync]=useState(Boolean(pending?.sync));
@@ -143,14 +143,18 @@ export default function Scan360({file,onClose}){
   useEffect(()=>{
     if(!job)return;
     const controller=new AbortController();
-    let timer,attempts=0,errors=0;
+    let timer,attempts=0,errors=0,inFlight=false;
     const delay=provider==='kaggle'?20000:7000;
     function forget(){
       try{if(JSON.parse(sessionStorage.getItem(resumeKey))?.id===job)sessionStorage.removeItem(resumeKey);}catch{/* optional */}
     }
-    const resume=()=>{if(!document.hidden && !timer)timer=setTimeout(poll,50);};
+    const resume=()=>{
+      clearTimeout(timer);
+      if(!document.hidden && !inFlight)timer=setTimeout(poll,50);
+    };
     async function poll(){
-      if(document.hidden){timer=null;return;}
+      if(document.hidden || inFlight || controller.signal.aborted)return;
+      inFlight=true;
       try{
         const data=await apiFetch(path+'/'+job+(provider==='kaggle'?'?provider=kaggle':''),{signal:controller.signal});
         if(controller.signal.aborted)return;
@@ -162,16 +166,26 @@ export default function Scan360({file,onClose}){
         }
         errors=0;
         setStage(data.stage);
-        if(++attempts>(provider==='kaggle'?330:195))throw new Error();
-        timer=setTimeout(poll,delay);
+        if(provider!=='kaggle' && ++attempts>195)throw new Error();
+        timer=setTimeout(poll,data.stage==='queued'?30000:delay);
       }catch(error){
         if(!controller.signal.aborted){
-          if((error.status===0 || error.status===429 || error.status>=500) && ++errors<=8){
-            setStage('retry');timer=setTimeout(poll,Math.min(60000,delay*errors));return;
+          if(error.status===0 || error.status===429 || error.status>=500){
+            if(++errors<=8){
+              setStage(error.code==='GPU_OUTPUT'?'output':'retry');
+              timer=setTimeout(poll,Math.min(60000,delay*errors));return;
+            }
+            if(provider==='kaggle'){
+              watch(null);setReview(true);
+              say('Could not check this scan. Reopen 3D model in this tab to resume without uploading again.');
+              return;
+            }
           }
           if(sync)recordModel(owner,job,'failed').catch(()=>{});
-          forget();watch(null);setReview(true);say('GPU reconstruction stopped. You can use the estimate if available or retry the scan.');}
-      }
+          forget();watch(null);setReview(true);
+          say(error.code?.startsWith('GPU_')?error.message:'GPU reconstruction stopped. Retry the scan.');
+        }
+      }finally{inFlight=false;}
     }
     timer=setTimeout(poll,5000);
     document.addEventListener('visibilitychange',resume);
@@ -239,7 +253,7 @@ export default function Scan360({file,onClose}){
         if(controller.signal.aborted)return;
         say('');
       }
-      setProvider(data.provider||'');setStage(data.provider?'queued':'');watch(data.job);
+      setProvider(data.provider||'');setStage(data.provider?'checking':'');watch(data.job);
       if(data.provider==='kaggle'){
         remember(data.job);
       }else{
@@ -311,9 +325,9 @@ export default function Scan360({file,onClose}){
     </> : <>
       <div className="mesh-row"><h2 aria-live="polite">{initializing?'Preparing photo…':review?(count?'Review angles':'Open 3D model'):(photos[index]?'Retake ':'')+views[index]}</h2>{(count>0 || !review) && <strong>{count} / 9</strong>}</div>
       {(count>0 || !review) && <progress aria-label="Angles photographed" max="9" value={count}/>}
-      {!review && <small>Photo 9 starts AI processing automatically. GPU scans send all nine views to private Kaggle jobs via Supabase.</small>}
+      {!review && <small>Photo 9 starts AI processing automatically. GPU scans use a private Kaggle dataset for all nine views.</small>}
       {owner && available && count<9 && <label><input type="checkbox" checked={sync} onChange={e=>setSync(e.target.checked)}/> Save the GPU model online</label>}
-      {busy && count===9 ? <div className="mesh-card" role="status"><h2>Processing nine views…</h2><progress aria-label="Sending photos"/></div> : !initializing && (!review ? <AngleCamera photos={photos} index={index} busy={busy} message={message}
+      {busy && count===9 ? <div className="mesh-card" role="status"><h2>{kaggle?'Preparing private scan and submitting to Kaggle…':'Processing nine views…'}</h2><progress aria-label="Sending photos"/></div> : !initializing && (!review ? <AngleCamera photos={photos} index={index} busy={busy} message={message}
         save={save} upload={capture} review={()=>{say('');setReview(true);}}/> : <>
       {count>0 && <><p>Tap an angle to capture or replace it. Keep the object still, center it and overlap adjacent views. Finish overhead.</p>
       <div className="mesh-grid">{views.map((name,i)=><button key={name} disabled={busy} aria-pressed={index===i}

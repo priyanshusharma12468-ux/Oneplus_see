@@ -12,11 +12,11 @@ const {makeNotebook}=await import('../src/services/kaggle.js');
 const api='/api/seethrough/mesh';
 
 test('automatic notebook only consumes the supplied grid and delivers the assembled model',async()=>{
-  const notebook=JSON.parse(await makeNotebook('https://example.org/input','https://example.org/output'));
+  const notebook=JSON.parse(await makeNotebook());
   const code=notebook.cells.map(c=>Array.isArray(c.source)?c.source.join(''):c.source).join('\n');
-  assert.match(code,/requests.get\("https:\/\/example.org\/input"/);
-  assert.match(code,/requests.put\("https:\/\/example.org\/output"/);
-  assert.match(code,/assert multi and not demo/);
+  assert.match(code,/Missing private views.jpg/);
+  assert.match(code,/Luminous\.glb/);
+  assert.doesNotMatch(code,/Scan expired|requests\.put|supabase\.co/);
   assert.doesNotMatch(code,/private-test-token|private-storage-key/);
 });
 
@@ -25,10 +25,45 @@ test('ninth photo submission, queue, processing and binary return work independe
   const files=new Map();
   let state='QUEUED',kernel,overloaded=true;
   const json=data=>Response.json(data);
+  let datasetRef,output,removed=0,attached=false;
+  let datasetStatus='READY';
   t.mock.method(globalThis,'fetch',async(url,options)=>{
-    const path=new URL(url).pathname;
+    const {pathname:path,hostname}=new URL(url);
+    if(hostname==='www.googleapis.com'){
+      assert.equal(options.method,'PUT');
+      assert.equal(options.headers.Authorization,undefined);
+      assert.equal(options.body.length,grid.length);
+      return new Response();
+    }
+    if(hostname==='www.kaggleusercontent.com'){
+      assert.equal(options.headers?.Authorization,undefined);
+      return new Response(output);
+    }
     const data=typeof options.body==='string'?JSON.parse(options.body):null;
+    if(path.endsWith('/StartBlobUpload')){
+      assert.equal(data.name,'views.jpg');
+      return json({token:'fake-upload-token',createUrl:'https://www.googleapis.com/upload'});
+    }
+    if(path.endsWith('/CreateDataset')){
+      assert.equal(data.isPrivate,true);
+      assert.equal(data.files[0].token,'fake-upload-token');
+      datasetRef=data.ownerSlug+'/'+data.slug;
+      return json({status:'Ok'});
+    }
+    if(path.endsWith('/GetDatasetStatus'))return json({status:datasetStatus});
+    if(path.endsWith('/GetDataset'))return json({ref:datasetRef,isPrivate:true});
+    if(path.endsWith('/DeleteDataset')){
+      assert.equal(data.ownerSlug+'/'+data.datasetSlug,datasetRef);
+      removed++;
+      return json({});
+    }
+    if(path.endsWith('/DownloadKernelOutput')){
+      assert.equal(data.filePath,'Luminous.glb');
+      return new Response(null,{status:302,headers:{Location:'https://www.kaggleusercontent.com/model'}});
+    }
     if(path.endsWith('/SaveKernel')){
+      assert.deepEqual(data.datasetDataSources,[datasetRef]);
+      attached=true;
       if(overloaded)return Response.json({error:'Too many concurrent jobs'},{status:429});
       kernel=data;
       return json({ref:data.slug});
@@ -37,9 +72,8 @@ test('ninth photo submission, queue, processing and binary return work independe
       assert.equal(data.userName+'/'+data.kernelSlug,kernel.slug);
       return json(state==='QUEUED'?{}:{status:state});
     }
-    if(path.includes('/object/list/'))return json([...files.keys()].filter(n=>n.includes(data.search||'')).map(name=>({name,created_at:new Date().toISOString()})));
-    if(path.includes('/object/upload/sign/'))return json({url:'/upload?token=temporary'});
-    if(path.includes('/object/sign/'))return json({signedURL:'/input?token=temporary'});
+    if(path.includes('/object/list/'))return json([...files.keys()].filter(n=>n.includes(data.search||'')).map(name=>({name,created_at:new Date(Date.now()-2*60*60*1000).toISOString()})));
+
     if(options.method==='DELETE'){
       for(const name of data.prefixes)files.delete(name);
       return json([]);
@@ -47,7 +81,7 @@ test('ninth photo submission, queue, processing and binary return work independe
     const name=path.split('/').at(-1);
     if(options.method==='POST'){
       if(files.has(name))return Response.json({statusCode:'409',error:'Duplicate',message:'Already exists'},{status:409});
-      files.set(name,true);return json({Key:name});
+      files.set(name,name.endsWith('.glb')?output:true);return json({Key:name});
     }
     if(files.has(name))return new Response(files.get(name));
     throw new Error('Unexpected request');
@@ -77,20 +111,47 @@ test('ninth photo submission, queue, processing and binary return work independe
   assert.equal(kernel.enableGpu,true);
   assert.equal(kernel.enableInternet,true);
   assert.ok(!kernel.slug.includes(id));
-  const name=[...files.keys()].find(n=>n.endsWith('.jpg')).slice(0,-4);
+  assert.equal(attached,true);
+  assert.equal(removed,1);
+  const name=[...files.keys()].find(n=>/^[a-f0-9]{32}\.json$/.test(n)).slice(0,-5);
   const poll=(owner=guest)=>request(app).get(api+'/'+id+'?provider=kaggle').set('X-Luminous-Guest',owner);
   assert.equal((await poll()).body.stage,'queued');
   state='RUNNING';
   assert.equal((await poll()).body.stage,'running');
-  files.set(name+'.glb',Buffer.from('not a model'));
+  state='UNEXPECTED';
+  assert.equal((await poll()).status,503);
+  state='COMPLETE';
+  output=Buffer.from('not a model');
   assert.equal((await poll()).status,422);
   const glb=Buffer.alloc(24);
   glb.write('glTF');glb.writeUInt32LE(2,4);glb.writeUInt32LE(glb.length,8);
-  files.set(name+'.glb',glb);
+  output=glb;
   const result=await poll();
   assert.equal(result.status,200);
   assert.match(result.type,/model\/gltf-binary/);
-  assert.ok(!files.has(name+'.jpg'));
+  assert.equal(removed,2);
+  assert.ok(!files.has(name+'.json'));
+  assert.ok(files.has(name+'.glb'));
+  assert.equal((await poll()).status,200);
   assert.equal((await poll('b'.repeat(64))).status,422);
   assert.equal((await request(app).get(api+'/'+id+'?provider=kaggle')).status,401);
+
+  files.clear();
+  datasetStatus='FAILED';
+  attached=false;
+  const rejected=await submit();
+  assert.equal(rejected.body.gpuIssue,'GPU_STORAGE');
+  assert.equal(attached,false);
+  assert.equal(files.size,0);
+  datasetStatus='READY';
+  for(const [status,code] of [['ERROR','GPU_FAILED'],['CANCEL_ACKNOWLEDGED','GPU_CANCELLED']]){
+    files.clear();
+    const accepted=await submit();
+    state=status;
+    const before=removed;
+    const failure=await request(app).get(api+'/'+accepted.body.job+'?provider=kaggle').set('X-Luminous-Guest',guest);
+    assert.equal(failure.status,422);
+    assert.equal(failure.body.error.code,code);
+    assert.equal(removed,before+1);
+  }
 });
