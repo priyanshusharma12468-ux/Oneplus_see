@@ -167,9 +167,9 @@
   --inner: 76px;
   --outer: 151px;
   position:absolute;
-  z-index:12;
-  top:46%;
-  left:max(12px,env(safe-area-inset-left));
+  z-index:13;
+  top:clamp(28px,46%,100% - 164px);
+  right:max(-9px,env(safe-area-inset-right) - 12px);
   translate:0 -50%;
   width:50px;
   height:50px;
@@ -216,12 +216,12 @@
   width:44px;height:44px;
   visibility:hidden;
   opacity:0;
-  transform:rotate(calc(var(--angle) - 30deg)) translateX(0) scale(.35);
+  transform:rotate(calc(30deg - var(--angle))) translateX(0) scale(.35);
 }
 .tr-live .tr-planet:nth-child(n+4) {--radius:var(--outer)}
 .tr-live[data-open=true] .tr-planet {
   visibility:visible;opacity:1;pointer-events:auto;
-  transform:rotate(var(--angle)) translateX(var(--radius)) rotate(calc(-1 * var(--angle)));
+  transform:rotate(calc(-1 * var(--angle))) translateX(calc(-1 * var(--radius))) rotate(var(--angle));
 }
 .tr-live .tr-planet svg {width:20px;height:20px}
 .tr-live .tr-planet[data-red=true] {background:linear-gradient(145deg,#ff6269,#cd1538)}
@@ -243,9 +243,10 @@
   }
 }
 @media (max-height:560px) {
-  .tr-live {top:48%;--inner:68px;--outer:137px}
+  .tr-live {--inner:68px;--outer:137px}
   .tr-live[data-open=true] {z-index:35}
 }
+.tr-live[data-open=true] ~ .osee-zoom-stack {visibility:hidden}
 .it-popover-head button {display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--bg-muted);color:inherit}
 .it-display-popover {
   position: absolute;

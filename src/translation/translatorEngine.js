@@ -109,7 +109,7 @@ export async function checkPairAvailability(source, target) {
 
 export async function getPooledTranslator(source, target, { onProgress, allowDownload = true } = {}) {
   if (!hasChromeTranslatorApi()) return null;
-  if (!source || !target || source === target) return null;
+  if (!source || source === 'auto' || !target || source === target) return null;
 
   const pairKey = `${source}->${target}`;
   if (translatorPool.has(pairKey)) {
@@ -342,7 +342,7 @@ export async function translateItemsProgressive(
       const resolved = {
         ...entry.item,
         translated,
-        sourceLanguage: entry.source || detected,
+        sourceLanguage: entry.source === 'auto' ? detected : entry.source,
         provider: 'cloud-batch',
         cached: false,
       };
@@ -350,7 +350,8 @@ export async function translateItemsProgressive(
       onProgressItem?.(entry.index, resolved);
       void setCachedTranslation({
         text: entry.text,
-        source: entry.source || detected,
+        source: entry.source,
+        detectedLanguage: entry.source === 'auto' ? detected : entry.source,
         target,
         translated,
         provider: 'cloud-batch',

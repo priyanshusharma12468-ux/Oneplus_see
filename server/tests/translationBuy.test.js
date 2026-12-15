@@ -24,18 +24,34 @@ test('translation filters unprinted warnings, ambiguous currency and mismatched 
 });
 test('live OCR handles a blank photo, and reply requires source and intent',async t=>{
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
-  mock(t,async ({image,prompt})=>{
+  mock(t,async ({image,prompt,systemInstruction})=>{
     if(JSON.parse(prompt).task==='live'){
       assert.equal(image.mimeType,'image/png');
       return {parsedJson:{original:''}};
     }
-    return {parsedJson:{answer:'Gracias',meaning:'Thank you'}};
+    assert.match(systemInstruction,/selected output language is English/);
+    return {parsedJson:{answer:'Thank you',originalDraft:'Gracias'}};
   });
   const res=await request(app).post('/api/camera-translate').field('task','live').field('target','en').attach('image',png,'test.png');
   assert.equal(res.body.translation,null);
   const reply={task:'reply',target:'en',text:menu};
   assert.equal((await request(app).post('/api/camera-translate').send(reply)).status,400);
-  assert.equal((await request(app).post('/api/camera-translate').send({...reply,question:'Say thanks'})).body.answer,'Gracias');
+  const {body}=await request(app).post('/api/camera-translate').send({...reply,question:'Say thanks'});
+  assert.equal(body.answer,'Thank you');
+  assert.equal(body.originalDraft,'Gracias');
+});
+
+test('selected Hindi is primary for Ask and Reply even when the question is in English',async t=>{
+  mock(t,async ({prompt,systemInstruction})=>{
+    assert.match(systemInstruction,/selected output language is Hindi \(hi\)/);
+    return {parsedJson:JSON.parse(prompt).task==='ask'
+      ? {answer:'दोपहर में'} : {answer:'धन्यवाद',originalDraft:'Thank you'}};
+  });
+  for(const task of ['ask','reply']){
+    const res=await request(app).post('/api/camera-translate').send({task,target:'hi',text:'See you at noon.',question:'When?'});
+    assert.equal(res.status,200);
+    assert.equal(res.body.answer,task==='ask'?'दोपहर में':'धन्यवाद');
+  }
 });
 
 const guide={model:'Sample 128GB',exact:true,verdict:'Consider',reason:'Fits your needs',check:'Check the warranty',

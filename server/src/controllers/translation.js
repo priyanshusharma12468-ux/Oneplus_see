@@ -78,10 +78,13 @@ export async function translate(req,res,next) {
     const parsed=request.safeParse(req.body);
     if (!parsed.success) throw new ApiError(400,'INVALID_TRANSLATION','Check the language and text length.');
     const {task,target,source,style,text,texts,question}=parsed.data;
+    const languageName=new Intl.DisplayNames(['en'],{type:'language'}).of(target);
+    const instructions=rules+'\nThe selected output language is '+languageName+' ('+target+'). '+
+      'Use its native script in every translated passage, explanation, highlight meaning, learning note, and answer, even when the question uses another language. Preserve source quotes, JSON keys and enum values. Translate mixed-language text phrase by phrase.';
     if (task==='batch') {
       if (!texts?.length) throw new ApiError(400,'EMPTY_SOURCE','Provide text items to translate.');
       const {parsedJson:raw}=await getAIProvider().generate({
-        systemInstruction:rules+'\nTranslate each item in "texts" faithfully into the target language, preserving order, numbers, units and tone. Return {"language":"detected lowercase ISO 639-1 code","translations":["..."]}.',
+        systemInstruction:instructions+'\nTranslate each item in "texts" faithfully into the target language, preserving order, numbers, units and tone. Return {"language":"detected lowercase ISO 639-1 code","translations":["..."]}.',
         prompt:JSON.stringify({source:source||'auto',target,texts}), temperature:0,
       });
       const batchSchema=z.object({
@@ -97,14 +100,14 @@ export async function translate(req,res,next) {
       throw new ApiError(400,'EMPTY_SOURCE','Provide text or a photo and a question for follow-ups.');
     const image=req.file && {buffer:req.file.buffer,mimeType:validateUploadedImage(req.file,config.MAX_UPLOAD_BYTES).mimeType};
     const instruction=task==='reply'
-      ? 'Draft a polite response to the scanned text in its ORIGINAL language based on the user intent. Do not invent commitments or personal details. Return {"answer":"draft","meaning":"translation of draft into target language"}.'
+      ? 'Draft a polite response in the selected output language based on the user intent. Do not invent commitments or personal details. Return {"answer":"draft in the selected output language","originalDraft":"equivalent draft in the scanned source language, empty when identical"}.'
       : 'Answer the question about the source in the target language. State when the source does not say. Return {"answer":"short answer"}.';
     const {parsedJson:raw}=await getAIProvider().generate({
-      image, systemInstruction:rules+'\n'+(follow ? instruction : task==='live' ? liveReading : reading),
+      image, systemInstruction:instructions+'\n'+(follow ? instruction : task==='live' ? liveReading : reading),
       prompt:JSON.stringify({task,target,style,text,question}), temperature:0,
     });
     if (follow) {
-      const answer=z.object({answer:line,meaning:line.catch('')}).safeParse(raw);
+      const answer=z.object({answer:line,originalDraft:line.catch('')}).safeParse(raw);
       if (!answer.success) throw new ApiError(502,'NO_ANSWER','No answer returned. Try rephrasing.');
       return sendSuccess(res,answer.data);
     }

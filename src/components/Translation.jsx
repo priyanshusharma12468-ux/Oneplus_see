@@ -186,22 +186,22 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
             <small>Verify dates, warnings, ingredients and quantities against the original. Missing highlights do not imply safety.</small>
           </>}
           {tab==='Explain' && <>
-            <Passage label="In context" text={doc.explanation||'No additional context found.'}/>
-            <Passage label="Culture & expressions" text={doc.culture}/>
+            <Passage label="In context" lang={doc.target} text={doc.explanation||'No additional context found.'}/>
+            <Passage label="Culture & expressions" lang={doc.target} text={doc.culture}/>
             <button disabled={busy} onClick={()=>{clear();setText(doc.original);setUsePhoto(false);setLocal(offline);}}>Change explanation style</button>
           </>}
           {tab==='Learn' && <>
             <Passage label="Pronunciation" text={doc.pronunciation}/>
-            <Passage label="Vocabulary" text={doc.vocabulary}/>
-            <Passage label="Grammar" text={doc.grammar}/>
+            <Passage label="Vocabulary" lang={doc.target} text={doc.vocabulary}/>
+            <Passage label="Grammar" lang={doc.target} text={doc.grammar}/>
             <Passage label="Listen to the original" text={doc.original} lang={doc.language}/>
           </>}
           {follow && <form onSubmit={e=>{e.preventDefault();run(tab.toLowerCase());}}>
             <textarea disabled={busy} aria-label={tab} value={question} maxLength={500} onChange={e=>{setQuestion(e.target.value);setAnswer(null);}}
               placeholder={tab==='Ask'?'Ask about this text':'What would you like to say back?'}/>
-            <button className="tr-primary" disabled={busy||!question.trim()}>{tab==='Ask'?'Ask AI':'Draft reply in '+(languages[doc.language]||doc.language)}</button>
-            {answer && <><Passage label={tab==='Ask'?'Answer':'Draft reply'} text={answer.answer} lang={tab==='Ask'?doc.target:doc.language}/>
-              <Passage label="Meaning" text={answer.meaning}/></>}
+            <button className="tr-primary" disabled={busy||!question.trim()}>{tab==='Ask'?'Ask AI':'Draft reply in '+(languages[doc.target]||doc.target)}</button>
+            {answer && <><Passage label={tab==='Ask'?'Answer':'Draft reply'} text={answer.answer} lang={doc.target}/>
+              {tab==='Reply' && doc.language!==doc.target && <Passage label="In the original language" text={answer.originalDraft} lang={doc.language}/>}</>}
           </form>}
         </>}
       </>}

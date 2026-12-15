@@ -451,6 +451,7 @@ export default function LiveTranslation({
   };
 
   const handleTargetChange = (nextTarget) => {
+    setShowOriginal(false);
     setTarget(nextTarget);
     recordRecentLanguage(nextTarget);
     setState('live');
@@ -460,6 +461,7 @@ export default function LiveTranslation({
     const swapped = swapTranslateLanguages(sourceLang, target);
     if (!swapped) return;
     setSourceLang(swapped.sourceCode);
+    setShowOriginal(false);
     setTarget(swapped.targetName);
   };
 

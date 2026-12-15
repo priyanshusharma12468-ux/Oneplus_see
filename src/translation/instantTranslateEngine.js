@@ -364,9 +364,10 @@ export class InstantTranslateEngine {
 
       if (controller.signal.aborted || this.disposed) return;
 
-      const sourceLang = manualSource !== 'auto'
-        ? manualSource
-        : detected?.language || 'en';
+      // A guessed match must not bypass translation of foreign or mixed-language regions.
+      const uncertainMatch = manualSource === 'auto' && !offline && detected?.language === targetLang
+        && (detected.confidence < 0.9 || regions.length > 1);
+      const sourceLang = uncertainMatch ? 'auto' : detected?.language || manualSource;
 
       const { tracks } = this.tracker.reconcileDetections(regions, grid, {
         sourceLang,
