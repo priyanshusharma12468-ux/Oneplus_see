@@ -1,3 +1,5 @@
+import {Link} from 'react-router-dom';
+import {currentOwner} from '../utils/identity.js';
 import { LuminousMark } from './LuminousMark.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ShoppingBag, ExternalLink } from 'lucide-react';
@@ -60,7 +62,7 @@ export default function SmartBuy({product,links,storesOnly,imageUrl}){
   const name=model.trim();
   const valid=name.length>=2 && limit!==null;
   const matches=guide?.prices.filter(item=>limit===undefined || item.price<=limit) ?? [];
-  const visualMatches=guide?.visualMatches ?? [];
+  const visualMatches=(guide?.visualMatches ?? []).filter(item=>limit===undefined || (item.isInr && item.price<=limit));
   const customSearch=limit!==undefined || name!==product;
   const stores=customSearch || !links?.length ? storeSearches(name,limit) : links;
   useEffect(()=>()=>controller.current?.abort(),[]);
@@ -108,6 +110,9 @@ export default function SmartBuy({product,links,storesOnly,imageUrl}){
   return <>
   <div className="smart-buy">
     <h3><ShoppingBag size={18}/>Smart Buy</h3>
+    <Link to="/shopping" state={{owner:currentOwner(),filters:{category:name,max:limit||null,purpose:priority}}}>
+      Find alternatives with Smart Buying →
+    </Link>
     <form noValidate onSubmit={research} onChange={()=>{setGuide(null);setError('');}}>
       <input aria-label="Product and model" maxLength={160} value={model} required disabled={busy}
         onChange={e=>setModel(e.target.value)} placeholder="Product and exact model"/>

@@ -2178,42 +2178,14 @@
   --glance-sheen-opacity: 0.18;
 }
 
-:root[data-glance='on'] .osee-app-frame::before {
-  content: '';
-  position: absolute;
-  inset: -12%;
-  pointer-events: none;
-  z-index: 0;
-  opacity: var(--glance-aurora-alpha);
-  background:
-    radial-gradient(310px 310px at 12% 10%, rgba(59, 130, 246, 0.28), transparent 70%),
-    radial-gradient(320px 320px at 90% 22%, rgba(168, 85, 247, 0.24), transparent 72%),
-    radial-gradient(280px 280px at 48% 84%, rgba(20, 184, 166, 0.2), transparent 70%);
-  animation: osee-glance-float 10s ease-in-out infinite alternate;
+:root[data-theme][data-glance='on'] {
+  --glance-card-bg:var(--glass);
+  --glance-card-border:var(--glass-edge);
+  --glance-result-card-bg:var(--glass);
+  --glance-nav-bg:var(--glass);
+  --glance-modal-bg:var(--bg-surface);
 }
-
-:root[data-glance='on'][data-glance-level='ultra'] .osee-app-frame::before {
-  background:
-    radial-gradient(340px 340px at 10% 10%, rgba(56, 189, 248, 0.42), transparent 68%),
-    radial-gradient(350px 350px at 92% 20%, rgba(168, 85, 247, 0.36), transparent 70%),
-    radial-gradient(300px 300px at 78% 68%, rgba(244, 114, 182, 0.24), transparent 70%),
-    radial-gradient(310px 310px at 26% 86%, rgba(45, 212, 191, 0.3), transparent 70%);
-}
-
-:root[data-theme='dark'][data-glance='on'] .osee-app-frame::before {
-  background:
-    radial-gradient(310px 310px at 14% 10%, rgba(56, 189, 248, 0.24), transparent 72%),
-    radial-gradient(330px 330px at 88% 22%, rgba(168, 85, 247, 0.23), transparent 74%),
-    radial-gradient(270px 270px at 48% 88%, rgba(34, 211, 238, 0.16), transparent 72%);
-}
-
-:root[data-theme='dark'][data-glance='on'][data-glance-level='ultra'] .osee-app-frame::before {
-  background:
-    radial-gradient(350px 350px at 12% 10%, rgba(56, 189, 248, 0.36), transparent 70%),
-    radial-gradient(360px 360px at 90% 22%, rgba(168, 85, 247, 0.34), transparent 72%),
-    radial-gradient(290px 290px at 75% 70%, rgba(244, 114, 182, 0.22), transparent 72%),
-    radial-gradient(300px 300px at 30% 88%, rgba(20, 184, 166, 0.26), transparent 72%);
-}
+:root[data-theme] :is(.osee-app-stage,.osee-desktop-stage) {background:var(--bg-page)}
 
 :root[data-glance='on'] .osee-app-scroll {
   position: relative;
@@ -3741,9 +3713,9 @@
   backdrop-filter:none;
 }
 .camera-shortcuts [data-tool=history] { --ink:#6962de; }
-.camera-shortcuts [data-tool=product] { --ink:#ad447c; }
-.camera-shortcuts [data-tool=crop] { --ink:#087f80; }
-.camera-shortcuts [data-tool=settings] { --ink:#4063bd; margin-top:9px; }
+.camera-shortcuts [data-tool=shop] { --ink:#ad447c; }
+.camera-shortcuts [data-tool=profile] { --ink:#087f80; }
+.camera-shortcuts [data-tool=settings] { --ink:#4063bd; }
 .camera-shortcuts button[data-tool] {
   min-height:50px;
   flex-shrink:0;
@@ -3827,8 +3799,8 @@
   .camera-shortcuts button[data-tool] {
     animation:tool-in .14s cubic-bezier(.18,.8,.3,1) backwards;transform-origin:90% 50%;
   }
-  .camera-shortcuts [data-tool=product] {animation-delay:18ms}
-  .camera-shortcuts [data-tool=crop] {animation-delay:36ms}
+  .camera-shortcuts [data-tool=shop] {animation-delay:18ms}
+  .camera-shortcuts [data-tool=profile] {animation-delay:36ms}
   .camera-shortcuts [data-tool=settings] {animation-delay:54ms}
   .osee-answer {animation:answer-in .2s ease-out}
   .osee-mobile-viewport .osee-review button:enabled:active {scale:.92 .96}

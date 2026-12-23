@@ -3,10 +3,14 @@ import { loadUserPreferences } from '../utils/preferences.js';
 
 const day = 86400000;
 const key = () => scoped('lumio.intelligence.v1');
-const nextSurvey = () => 5 + Math.floor(Math.random()*6);
+const questions = [
+  'Did Luminous identify the right subject?',
+  'Was the explanation easy to follow?',
+  'Did this scan give you the details you needed?',
+];
 const blank = () => ({
-  semantic:false, enabled:false, learn:false, surveys:false, vision:true, reasoning:'auto', days:30,
-  items:[], answers:[], modes:{}, interactions:0, due:nextSurvey(), after:0,
+  semantic:false, enabled:false, learn:false, surveys:true, vision:true, reasoning:'auto', days:30,
+  items:[], answers:[], modes:{}, scanProgress:0,
   stats:{success:0,failed:0,ms:0,tokens:0,hits:0},
 });
 
@@ -31,14 +35,35 @@ export function readMind() {
 
 export function updateMind(change) {
   const state = readMind();
+  const wasEnabled=state.enabled;
+  const surveys = state.surveys;
   change(state);
+  if (surveys !== state.surveys) {
+    state.scanProgress = 0;
+    delete state.pending;
+    delete state.lastSurveyScan;
+  }
+  if(wasEnabled&&!state.enabled){
+    state.items=state.items.filter(i=>i.kind!=='shopping');
+    clearShoppingHistory();
+  }
   personalStorage().setItem(key(),JSON.stringify(state));
   return readMind();
 }
 
 export function resetMind() {
   personalStorage().removeItem(key());
+  clearShoppingHistory();
   return blank();
+}
+
+function clearShoppingHistory(){
+  const shopping=scoped('luminous.shopping.v1');
+  const saved=personalStorage().getItem(shopping);
+  if(saved){
+    try{const {watch,alerts}=JSON.parse(saved);personalStorage().setItem(shopping,JSON.stringify({watch,alerts}))}
+    catch{personalStorage().removeItem(shopping)}
+  }
 }
 
 const norm = str => str.normalize('NFKC').toLowerCase().trim();
@@ -92,8 +117,6 @@ export function feedback(state, answer, detail = '', rating = 0, issues = []) {
   if (!state.pending) return;
   if (answer!=='skip') state.answers = [{...state.pending,answer,rating,issues,detail:detail.trim().slice(0,240),time:Date.now()}, ...state.answers].slice(0,30);
   delete state.pending;
-  state.after = Date.now()+day;
-  state.due = state.interactions+nextSurvey();
 }
 
 export async function semanticRequest(payload, signal) {
@@ -130,7 +153,7 @@ export async function intelligentRequest(kind, query, send) {
     finally { clearTimeout(timeout); }
     if (currentOwner()!==owner) throw new Error('Account changed.');
   }
-  const survey = state.surveys && !state.pending && state.interactions+1 >= state.due && Date.now() >= state.after;
+  const survey = kind === 'scan' && state.surveys && state.scanProgress === 1;
   const options = {memories,survey,reasoning:state.reasoning,style:loadUserPreferences().explanationStyle};
   let result;
   try {
@@ -142,7 +165,8 @@ export async function intelligentRequest(kind, query, send) {
     if (owner === currentOwner() && (state.enabled || state.learn || state.surveys)) {
       try {
         const current = readMind();
-        if (current.enabled || current.learn || current.surveys) updateMind(s=>{
+        if ((state.enabled && current.enabled) || (state.learn && current.learn) ||
+            (kind === 'scan' && result && state.surveys && current.surveys)) updateMind(s=>{
           if (state.learn && s.learn) {
             if (!result) { s.stats.failed++; return; }
             s.stats.success++;
@@ -155,14 +179,16 @@ export async function intelligentRequest(kind, query, send) {
             if (kind === 'scan') remember(s,kind,result.title,result.summary);
             else remember(s,kind,query,result.assistantMessage?.content);
           }
-          if (state.surveys && s.surveys) {
-            s.interactions++;
-            if (!s.pending && survey && s.after <= Date.now()) {
-              const question = result.intelligence?.survey;
-              if (question && !s.answers.some(a=>norm(a.question)===norm(question))) {
-                s.pending = {question,kind,time:Date.now()};
-              }
-              s.due = s.interactions+nextSurvey();
+          if (kind === 'scan' && state.surveys && s.surveys) {
+            const scanId = result.scanId || result.id;
+            if (scanId && s.lastSurveyScan === scanId) return;
+            s.lastSurveyScan = scanId;
+            s.scanProgress = (s.scanProgress + 1) % 2;
+            if (!s.scanProgress) {
+              const suggested = result.intelligence?.survey;
+              const question = typeof suggested === 'string' && suggested.trim() && suggested !== s.answers[0]?.question
+                ? suggested : questions.find(q => !s.answers.slice(0,2).some(a => a.question === q));
+              s.pending = {question, kind, scanId, time:Date.now()};
             }
           }
         });

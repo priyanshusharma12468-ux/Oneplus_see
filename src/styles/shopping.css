@@ -1,0 +1,81 @@
+.shopping.osee-app-frame {
+  --line:var(--glass-edge);--muted:var(--text-secondary);--blue:var(--aqua);--mint:var(--accent-success);
+  color:var(--text-primary);background:var(--bg-page);
+  padding:calc(var(--safe-top) + 14px) 0 0;isolation:isolate;font-size:14px;
+}
+.shopping::before {display:none}
+.shopping :is(h1,h2,p,small,summary,strong,b,label,button) {color:inherit;overflow-wrap:anywhere;line-height:1.4}
+.shopping :is(h1,h2,p){margin:0}
+.shopping h1,.shopping button,.shopping a,.shopping summary,.shop-row,.shopping .shop-check,.shop-chat form,.shop-actions,.shopping nav {
+  display:flex;align-items:center;gap:8px
+}
+.shopping h1 {font-size:18px;letter-spacing:-.03em}
+.shopping h1 svg,.shopping a,.shopping summary svg {color:var(--blue)}
+.shopping h2 {font-size:17px;letter-spacing:-.015em}
+.shopping small {display:block;color:var(--muted);font-size:12px}
+.shopping p {font-size:14px;color:var(--text-secondary);line-height:1.55}
+.shopping [role=alert] {color:var(--accent-danger)}
+.shopping button,.shopping summary,.shopping a {min-height:40px;cursor:pointer;font-size:13px;font-weight:600}
+.shopping button {border:1px solid var(--line);border-radius:22px;background:#dceaff0a;padding:8px 12px;justify-content:center}
+.shopping button:active {scale:.97}
+.shopping button:disabled {opacity:.52;cursor:default}
+.shopping button[aria-pressed=true],.shopping .shop-ai {background:#26bce51c;box-shadow:inset 0 1px 4px #80dfff21;color:var(--blue);border-color:#52cde2a1}
+.shopping button.shop-primary {background:linear-gradient(115deg,#94f4ec,#8fe1ff 52%,#c2b4ff);color:#081e33;min-height:46px;font-size:14px;font-weight:700}
+.shop-row {justify-content:space-between}
+.shopping header,.shopping nav {padding:0 14px 10px}
+.shopping nav button {flex:1;min-height:36px}
+.shopping-scroll {min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px calc(26px + var(--safe-bottom));scrollbar-width:none}
+.shopping-scroll,.shop-form fieldset,.shop-form,.shop-results,.shop-chat {display:flex;flex-direction:column;gap:13px}
+.shopping-scroll>* {flex:none}
+.shop-glass {border:1px solid var(--line);border-radius:24px;background:var(--glass);
+ box-shadow:var(--glass-shadow);padding:16px}
+.shopping fieldset {min-width:0;margin:0;padding:0;border:none}
+.shopping fieldset>.shop-row strong {font-size:19px;letter-spacing:-.025em}
+.shopping :is(input,textarea,select) {
+  background:var(--bg-subtle);color:var(--text-primary);min-width:0;width:100%;padding:11px;border:1px solid var(--line);
+  border-radius:13px;font:inherit;font-size:16px;line-height:1.3;accent-color:var(--blue)
+}
+.shopping option {background:var(--bg-surface)}
+.shopping input[type=range] {padding:0;cursor:pointer}
+.shopping input[type=checkbox] {width:18px;height:18px;flex:none}
+.shopping :is(input,textarea)::placeholder {color:var(--text-secondary);font-size:14px}
+.shopping textarea {resize:vertical}
+.shopping label,.shop-divider {display:grid;gap:6px;font-size:12px;color:var(--text-secondary);min-width:0;font-weight:550}
+.shopping label input {font-weight:400}
+.shop-divider {color:var(--mint);text-transform:uppercase;letter-spacing:.12em;border-top:1px solid var(--line);padding-top:14px}
+.shopping .shop-row select {width:auto;font-size:12px;padding:7px;border-radius:20px;flex:none}
+.shop-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shop-chips button {display:inline-flex;min-height:30px;font-size:12px;background:#a387fa1c;color:var(--blue);margin:6px 4px 0 0}
+.shopping details {border-top:1px solid var(--line)}
+.shopping summary::after {content:'+';margin-left:auto;font-size:18px;color:var(--blue)}
+.shopping summary::-webkit-details-marker {display:none}
+.shopping details[open]>summary::after {content:'−'}
+.shopping details[open]>*+* {margin:5px 0 12px}
+.shop-actions {flex:none;justify-content:center;padding:9px 14px calc(10px + var(--safe-bottom));border-top:1px solid var(--line)}
+.shop-actions .shop-primary {flex:1}
+.shopping .shop-chat {position:absolute;z-index:3;bottom:calc(74px + var(--safe-bottom));left:10px;right:10px;max-height:65%;background:var(--bg-surface);box-shadow:0 15px 65px #0009}
+.shop-chat>div+div {min-height:0;overflow:auto}
+.shop-chat p {padding:9px 12px;border-radius:14px;margin:6px 0;background:#fff1}
+.shop-chat p:nth-child(even){color:var(--blue);background:#229cbe1c}
+.shopping .shop-chat input {flex:1}
+.shop-results {scroll-margin-top:12px}
+.shop-results iframe {width:100%;border:none;height:78px}
+.shop-rail,.shop-images {display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start;scrollbar-width:thin;scrollbar-color:#64adbd55 transparent}
+.shop-product {flex:0 0 95%;min-width:0;scroll-snap-align:center;padding:14px}
+.shop-product:only-child {flex-basis:100%}
+.shop-product>.shop-row:first-child small {color:var(--mint);font-weight:600}
+.shop-product>p,.shop-summary>p {margin:10px 0}
+.shop-price {display:inline-block;font-size:21px;color:var(--blue)}
+.shop-images img {flex:none;object-fit:contain;width:100%;height:155px;border-radius:14px;background:white;scroll-snap-align:center;margin:6px auto}
+.shop-score {display:grid;grid-template-rows:1fr 1fr;justify-items:center;flex:none;width:65px;height:65px;border-radius:50%;
+ background:radial-gradient(circle,var(--bg-surface) 61%,transparent 63%),conic-gradient(var(--mint) var(--score),#ffffff1a 0)}
+.shop-score b {align-self:end;line-height:1;font-size:20px;padding-top:10px}
+.shop-score small {font-size:10px}
+.shop-source {justify-content:space-between;align-items:flex-start}
+.shop-source span {text-align:right;color:var(--text-secondary);font-weight:400}
+.shop-factor,.shop-offer {padding:10px;background:#ffffff08;border-radius:13px}
+.shop-offer small {margin-top:5px}
+.shop-extra summary,.shopping .shop-extra h2 {color:var(--blue)}
+.shop-progress {font-size:13px}
+.shop-skeleton {height:82px;margin-top:12px;border-radius:14px;background:linear-gradient(#48617a66 0 0) left top/85% 16px,linear-gradient(#48617a66 0 0) left center/60% 12px,linear-gradient(#48617a66 0 0) left bottom/95% 12px;background-repeat:no-repeat}
+@media(max-width:355px){.shop-glass{padding:12px}.shopping-scroll{padding-inline:9px}.shopping button{font-size:12px;padding:7px 10px}.shopping h1{font-size:16px}}

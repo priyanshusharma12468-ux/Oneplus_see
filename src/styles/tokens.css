@@ -1,6 +1,12 @@
 :root {
+  color-scheme:light;
+  --aqua:#006e85;
+  --glass:linear-gradient(120deg,#ffffffcd,transparent 58%),#f5f6f7dc;
+  --glass-edge:#15263724;
+  --glass-shadow:inset 0 1px 1px #fff,0 4px 16px #1526370d;
+
   /* Color Palette — Apple / Google Lens inspired crisp white & soft neutral surfaces */
-  --bg-page: #f8f9fa;
+  --bg-page: #fff;
   --bg-surface: #ffffff;
   --bg-subtle: #f3f4f6;
   --bg-muted: #eef0f3;
@@ -52,18 +58,25 @@
 }
 
 [data-theme='dark'] {
-  --bg-page: #0f1115;
-  --bg-surface: #161920;
-  --bg-subtle: #1e222b;
-  --bg-muted: #262b36;
+  color-scheme:dark;
+  --aqua:#58f5ff;
+  --accent-danger:#ff9999;
+  --glass:linear-gradient(120deg,#ffffff0e,transparent 58%),#141414df;
+  --glass-edge:#ffffff29;
+  --glass-shadow:inset 0 1px 1px #ffffff12,0 4px 16px #0003;
+
+  --bg-page: #000;
+  --bg-surface: #141414;
+  --bg-subtle: #1c1c1c;
+  --bg-muted: #292929;
 
   --text-primary: #f3f4f6;
   --text-secondary: #b4bcc8;
   --text-tertiary: #8a94a6;
   --text-inverse: #111827;
 
-  --border-subtle: #262b36;
-  --border-strong: #373f4e;
+  --border-subtle: #292929;
+  --border-strong: #424242;
 
   --accent-primary: #f3f4f6;
   --accent-primary-hover: #ffffff;

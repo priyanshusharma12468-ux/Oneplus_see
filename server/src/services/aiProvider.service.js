@@ -116,12 +116,12 @@ function isTemporaryUnavailableError(error) {
   );
 }
 
-async function generateWithTimeout(client, params, timeoutMs = 10000) {
+async function generateWithTimeout(client, params, timeoutMs = 10000, signal) {
   let timer;
   const controller = new AbortController();
   try {
     return await Promise.race([
-      client.models.generateContent({...params,config:{...params.config,abortSignal:controller.signal}}),
+      client.models.generateContent({...params,config:{...params.config,abortSignal:signal ? AbortSignal.any([signal,controller.signal]) : controller.signal}}),
       new Promise((_, reject) => {
         timer = setTimeout(() => {
           const err = new Error('Gemini model call timed out.');
@@ -177,6 +177,15 @@ export class GeminiAIProvider {
     }
   }
 
+  async *shoppingStream({model,systemInstruction,prompt,signal}) {
+    if (!this.client) throw new ApiError(503,'AI_PROVIDER_NOT_CONFIGURED','Gemini is not configured.');
+    const stream=await this.client.models.generateContentStream({
+      model,contents:prompt,config:{systemInstruction,temperature:0,maxOutputTokens:9000,
+        abortSignal:AbortSignal.any([signal,AbortSignal.timeout(50000)])}
+    });
+    for await (const part of stream) if(part.text) yield part.text;
+  }
+
   async generate({
     model = config.GEMINI_MODEL_FAST,
     systemInstruction,
@@ -188,7 +197,7 @@ export class GeminiAIProvider {
     temperature = 0.2,
     useSearchGrounding = false,
     includeEvidence = false,
-    reasoning,
+    reasoning, signal, shopping = false,
   }) {
     if (!this.client) {
       throw new ApiError(
@@ -245,16 +254,17 @@ export class GeminiAIProvider {
 
     for (let i = 0; i < candidateModels.length; i += 1) {
       responseModel = candidateModels[i];
-      const attemptTimeoutMs = i === 0 ? 7500 : 10000;
+      signal?.throwIfAborted();
+      const attemptTimeoutMs = shopping ? 28000 : i === 0 ? 7500 : 10000;
       try {
         response = await generateWithTimeout(
           this.client,
           {
             model: responseModel,
             contents,
-            config: {...generationConfig,...generationLimits(responseModel, reasoning)},
+            config: {...generationConfig,...generationLimits(responseModel, reasoning),...(shopping && {maxOutputTokens:5500})},
           },
-          attemptTimeoutMs
+          attemptTimeoutMs, signal
         );
         lastError = null;
         break;
@@ -263,7 +273,7 @@ export class GeminiAIProvider {
         if (isAuthError(error)) {
           throw toAuthApiError(error);
         }
-        const hasNext = i < candidateModels.length - 1;
+        const hasNext = i < candidateModels.length - 1 && (!shopping || i===0);
         if (!isTemporaryUnavailableError(error) || !hasNext) {
           break;
         }
@@ -316,6 +326,7 @@ export class GeminiAIProvider {
         outputTokens,
         estimatedCostUsd: estimateCostUsd(responseModel, inputTokens, outputTokens),
       },
+      ...(shopping && {searchEntry:response.candidates?.[0]?.groundingMetadata?.searchEntryPoint?.renderedContent}),
       groundingSources: extractGroundingSources(response,includeEvidence),
     };
   }

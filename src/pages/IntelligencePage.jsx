@@ -12,7 +12,7 @@ const switches = [
   ['enabled','Personal memory','Save short scan summaries and chat answers here. Relevant excerpts may be sent to Gemini. Avoid sensitive details.'],
   ['learn','Learn from usage','Rank suggestions by modes used and measure chat and scan requests on this device.'],
   ['vision','Camera suggestions','Offer relevant actions on a detected object. You choose when to switch.'],
-  ['surveys','Luminous Learn','Occasionally ask for feedback on Profile. Answers stay in this browser.'],
+  ['surveys','Luminous Learn','Ask one question after every two completed scans. Answers stay in this browser.'],
 ];
 
 export default function IntelligencePage(){
@@ -64,9 +64,9 @@ function Center({owner,guest,cloud}){
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  return <Motion effect="settings" className="account-page mind">
+  return <Motion effect="settings" className="account-page prism-settings mind">
     <header className="account-header">
-      <Link to="/profile" className="account-icon" aria-label="Profile"><ArrowLeft/></Link>
+      <Link to="/settings" className="account-icon" aria-label="Settings"><ArrowLeft/></Link>
       <h1>Intelligence Center</h1>
     </header>
     <section className="account-glass">
@@ -83,10 +83,9 @@ function Center({owner,guest,cloud}){
     <section className="account-glass">
       <h2>Personalization</h2>
       {switches.map(([key,title,help])=><label className="mind-switch" key={key}>
-        <span>{title}<small>{help}</small></span>
+        <span>{title}<small>{help}</small>{key==='surveys' && state.surveys && <small>{state.scanProgress} of 2 scans toward your next question</small>}</span>
         <input type="checkbox" role="switch" checked={state[key]} onChange={e=>change(s=>{
           s[key]=e.target.checked;
-          if (!s.surveys) delete s.pending;
         })}/>
       </label>)}
       <small>{guest?'Guest data lasts for this tab.':'Saved on this browser under your ID.'} Disabling stops future use. Reset removes stored data.</small>

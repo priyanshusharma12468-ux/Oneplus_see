@@ -10,6 +10,7 @@ import { ThemeProvider } from './context/ThemeContext.jsx';
 import { triggerFeedback } from './utils/feedback.js';
 
 
+const ShoppingPage = lazy(()=>import('./pages/ShoppingPage.jsx'));
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
 const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
@@ -61,6 +62,7 @@ export default function App() {
           <BrowserRouter>
             <Suspense fallback={<PageFallback />}>
               <Routes>
+                <Route path="/shopping" element={<ShoppingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
                 <Route path="/" element={<ScannerPage />} />

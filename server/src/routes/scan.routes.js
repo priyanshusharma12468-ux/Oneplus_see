@@ -1,3 +1,4 @@
+import { shopping } from '../shopping/controller.js';
 import { smartBuy } from '../controllers/smartBuy.js';
 import { translate } from '../controllers/translation.js';
 import { detectRegions, simulate, editorInfo } from '../controllers/simulation.js';
@@ -14,6 +15,7 @@ import { listScansQuerySchema, scanIdParamSchema, scanRequestBodySchema } from '
 
 const router = Router();
 
+router.post('/smart-buy/research', publicAiRateLimiter, authMiddleware, shopping);
 router.post('/smart-buy', publicAiRateLimiter, optionalUploadImageMiddleware, smartBuy);
 router.post('/camera-translate', publicAiRateLimiter, optionalUploadImageMiddleware, translate);
 router.get('/simulation/provider', editorInfo);

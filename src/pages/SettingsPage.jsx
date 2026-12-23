@@ -3,7 +3,7 @@ import {StorageSettings} from '../components/StorageSettings.jsx';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  Sparkles, BatteryCharging, HardDrive, ArrowLeft, Camera, Check, ChevronRight, Download, Languages, Monitor, Moon,
+  BrainCircuit, Sparkles, BatteryCharging, HardDrive, ArrowLeft, Camera, Check, ChevronRight, Download, Languages, Monitor, Moon,
   Palette, RotateCcw, ShieldCheck, Sun, Trash2, Vibrate,
 } from 'lucide-react';
 import { useTheme } from '../context/themeContextValue.js';
@@ -19,7 +19,7 @@ import '../styles/account.css';
 
 const topics=['Technology','Education','Shopping','Travel','Food','Science','Fashion','Nature','Engineering'];
 const categories=[
-  ['personal','Personal Intelligence',Sparkles,'violet','Your interests and explanation style'],
+  ['personal','Personalization',Sparkles,'violet','Your interests and explanation style'],
   ['performance','Performance & battery',BatteryCharging,'green','Camera quality, analysis and motion'],
   ['storage','Storage & offline',HardDrive,'blue','Downloads, saved images and cache'],
   ['camera','Camera',Camera,'blue','Startup mode, capture and cropping'],
@@ -147,7 +147,7 @@ export default function SettingsPage(){
       <span className={'osee-switch'+(enabled?' on':'')}><span className="osee-switch-thumb"/></span>
     </button>;
   }
-  return <div ref={panel} data-reveal="settings" className="account-page">
+  return <div ref={panel} data-reveal="settings" className="account-page prism-settings">
     <header className="account-header">
       <button className="account-icon" aria-label="Back" onClick={()=>key==='default'?navigate(section?'/settings':'/'):navigate(-1)}><ArrowLeft/></button>
       <h1>{category?.[1]||'Settings'}</h1>
@@ -156,16 +156,29 @@ export default function SettingsPage(){
       <section><h2>Theme</h2>
         <Choices label="Theme" value={theme} options={[['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]]} onChange={setTheme}/>
       </section>
-      <section><h2>Preferences</h2>
-        <div className="account-glass">
-          {categories.map(([id,title,Icon,tone,hint])=>
-            <Link key={id} className="account-row" data-tone={tone} to={'/settings/'+id}>
-              <span className="account-badge"><Icon/></span>
-              <span className="account-copy">{title}<small>{hint}</small></span>
+      {[
+        ['Camera and AI',['camera','intelligence','personal']],
+        ['Look and feel',['appearance','feedback']],
+        ['Device and privacy',['performance','storage','data']],
+      ].map(([heading,ids])=>
+        <section key={heading}>
+          <h2>{heading}</h2>
+          <div className="account-glass">
+            {ids.map(id=>{
+              const [,title,Icon,tone,hint]=categories.find(row=>row[0]===id);
+              return <Link key={id} className="account-row" data-tone={tone} to={'/settings/'+id}>
+                <span className="account-badge"><Icon/></span>
+                <span className="account-copy"><strong>{title}</strong><small>{hint}</small></span>
+                <ChevronRight/>
+              </Link>;
+            })}
+            {ids.includes('personal')&&<Link className="account-row" to="/profile/intelligence">
+              <span className="account-badge"><BrainCircuit/></span>
+              <span className="account-copy"><strong>Intelligence Center</strong><small>Memory, reasoning and feedback</small></span>
               <ChevronRight/>
-            </Link>)}
-        </div>
-      </section>
+            </Link>}
+          </div>
+        </section>)}
     </>}
     {section==='personal' && <>
       <section><h2>What interests you?</h2>
@@ -226,8 +239,8 @@ export default function SettingsPage(){
           </select>
         </label>
       </section>
-      <section><h2>Explore</h2><div className="account-glass">
-        {toggle('liveProductNames','Product ID','Send occasional camera frames to Gemini to read product labels while Auto detect is open.')}
+      <section><h2>Auto detect</h2><div className="account-glass">
+        {toggle('liveProductNames','Recognize product names','Send occasional camera frames to Gemini to read product labels in Auto detect.')}
       </div></section>
     </>}
     {section==='appearance' && <div className="account-glass">

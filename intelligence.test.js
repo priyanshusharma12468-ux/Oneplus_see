@@ -82,17 +82,17 @@ test('late replies cannot cross accounts or restore deleted memories',async()=>{
   assert.equal(rows.size,0);
 });
 
-test('surveys, measured usage, cooldown and opt-in camera ranking',async()=>{
-  updateMind(s=>{s.learn=true;s.surveys=true;s.due=5;});
+test('surveys, measured usage, two-scan interval and opt-in camera ranking',async()=>{
+  updateMind(s=>{s.learn=true;s.surveys=true;});
   let questions=0;
   for(let i=0;i<6;i++)await intelligentRequest('scan','',async options=>{
     if (options.survey) questions++;
     return {intelligence:{tokens:21,survey:'Was this accurate?'}};
   });
-  assert.equal(questions,1);
+  assert.equal(questions,3);
   assert.equal(readMind().stats.tokens,126);
   updateMind(s=>feedback(s,'yes'));
-  assert.ok(readMind().after>Date.now());
+  assert.equal(readMind().pending,undefined);
   assert.equal(readMind().answers.length,1);
   assert.equal(suggestion('laptop',true,readMind()),'compare');
   modeUsed('inside');
@@ -115,4 +115,27 @@ test('feedback proposals require repeated explicit issues and skip records no fe
   assert.deepEqual(improvementProposals([report]),[]);
   assert.equal(improvementProposals([report,report])[0].value,'fast');
   assert.equal(state.reasoning,'auto');
+});
+
+test('survey counts successful scans only and respects opt-out', async()=>{
+  resetMind();
+  const scan = id => intelligentRequest('scan','',async()=>({scanId:id}));
+  await scan('one');
+  await scan('one');
+  await intelligentRequest('chat','',async()=>({}));
+  await assert.rejects(intelligentRequest('scan','',async()=>{throw Error('failed');}));
+  assert.equal(readMind().pending,undefined);
+  await scan('two');
+  assert.equal(readMind().pending.scanId,'two');
+  assert.ok(readMind().pending.question);
+  updateMind(s=>feedback(s,'skip'));
+  await scan('three');
+  assert.equal(readMind().pending,undefined);
+  await scan('four');
+  assert.equal(readMind().pending.scanId,'four');
+  updateMind(s=>{s.surveys=false;});
+  await scan('five');
+  await scan('six');
+  assert.equal(readMind().pending,undefined);
+  resetMind();
 });

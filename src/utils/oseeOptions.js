@@ -3,7 +3,7 @@ import { Copy, Box, Languages, Scan, Apple, WandSparkles } from 'lucide-react';
 export const LENS_MODE_OPTIONS = [
   {
     id: 'auto',
-    label: 'Explore',
+    label: 'Auto detect',
     backendMode: 'auto',
     defaultPrompt: '',
     icon: Scan,

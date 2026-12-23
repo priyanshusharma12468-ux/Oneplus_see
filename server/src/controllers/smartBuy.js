@@ -146,6 +146,8 @@ export async function smartBuy(req, res, next) {
     if (matched && visualMatches.length) {
       for (const match of visualMatches) {
         if (!match.isInr || match.inStock === false || !match.price) continue;
+        // Similar-looking variants belong only in the visual matches section.
+        if (match.title.trim().toLowerCase() !== guide.model.trim().toLowerCase()) continue;
         const index = prices.findIndex((p) => p.store.toLowerCase() === match.store.toLowerCase());
         const listing = {
           store: match.store,

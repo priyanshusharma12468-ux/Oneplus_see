@@ -1,46 +1,38 @@
 /* Shared glass surfaces. Keep the camera controls readable over bright video. */
 .prism,.prism-camera {
-  --aqua:#58f5ff;
-  --rim:1px solid #dfedff65;
-  --pane:linear-gradient(118deg,#c7e3ff24,transparent 39%,#bedcff1a),#15293d96;
-  --glint:inset 0 1px 1px #ffffff25,inset 0 -1px 3px #b4e2ff17,0 4px 12px #00101d30;
-  --selected:linear-gradient(140deg,#137098b8,#0b4668cc);
+  --rim:1px solid var(--glass-edge);
+  --pane:var(--glass);
+  --glint:var(--glass-shadow);
+  --selected:linear-gradient(140deg,#087591,#084961);
   --shine:inset 0 1px 8px #27e6ff73,0 0 10px #00d9ff44;
 }
 .prism.osee-app-frame,.prism-camera.osee-mobile-viewport {
-  background:
-    radial-gradient(ellipse at 96% 8%,#4f643c88,transparent 30%),
-    radial-gradient(ellipse at 63% 34%,#527997aa,transparent 43%),
-    radial-gradient(ellipse at 0 53%,#90654666,transparent 32%),
-    linear-gradient(115deg,#070f17 15%,#192832 52%,#0b1c2c);
+  background:var(--bg-page);
 }
 .prism.osee-app-frame::before,.prism-camera .osee-home-indicator {display:none}
 .prism .luminous-ask-bar,.prism-camera .osee-cam-cluster:has(.luminous-name),
 .prism-camera .osee-capture-modes,.prism-camera .osee-shutter-row :is(.osee-gallery-thumb,.osee-cam-sidebtn),
 .prism .prism-profile .account-glass,.prism .archive .card,.prism-tools {
-  color:white;background:var(--pane);border:var(--rim);box-shadow:var(--glint);
+  color:var(--text-primary);background:var(--pane);border:var(--rim);box-shadow:var(--glint);
   backdrop-filter:blur(16px) saturate(132%);-webkit-backdrop-filter:blur(16px) saturate(132%);
 }
 .prism .luminous-ask-bar,.prism-camera .osee-cam-cluster:has(.luminous-name) {
   gap:6px;padding:5px 10px;border-radius:36px;
 }
-.prism .luminous-ask-bar {width:calc(100% - 24px)}
-.prism .luminous-ask-bar nav {display:flex;gap:9px;align-items:center}
 .prism .luminous-ask-bar > a,.prism-camera .osee-cam-cluster .osee-cam-chip--ai {
-  color:white;font-weight:600;font-size:clamp(13px,4vw,16px);letter-spacing:.015em;
+  color:var(--text-primary);font-weight:600;font-size:clamp(13px,4vw,16px);letter-spacing:.015em;
   border-radius:0;border-right:1px solid #ffffff38;margin-right:4px;
 }
 .prism-camera .osee-camera-topbar--look {padding-inline:12px}
 .prism-camera .osee-cam-cluster:has(.luminous-name) {width:100%}
-.prism .luminous-ask-bar nav a,.prism-camera .osee-cam-cluster button.osee-cam-iconbtn {
+.prism-camera .osee-cam-cluster button.osee-cam-iconbtn {
   display:grid;place-items:center;width:36px;min-width:36px;height:36px;border-radius:50%;
-  color:white;border:1px solid #ffffff45;background:#deefff12;box-shadow:inset 0 1px 4px #ffffff21;
+  color:var(--text-primary);border:1px solid var(--glass-edge);background:#deefff12;box-shadow:inset 0 1px 4px #ffffff21;
 }
 .prism-camera .osee-cam-cluster button.osee-cam-iconbtn.is-on {color:#ffdd67;background:#ffcc3336}
-.prism .luminous-ask-bar nav svg {width:19px}
 .prism-tools {display:flex;align-items:center;padding:6px;gap:6px;border-radius:25px}
 .prism-tools .osee-hdr-row {position:static;margin:0;padding:0;flex:1}
-.prism-tools button {color:white;background:#1824348f;border-radius:22px;min-height:36px;padding-inline:10px}
+.prism-tools button {color:var(--text-primary);background:var(--bg-subtle);border-radius:22px;min-height:36px;padding-inline:10px}
 .prism-camera .osee-camera-bottom--look {
   padding:8px 8px calc(20px + var(--safe-bottom));gap:clamp(10px,2dvh,18px);
   background:linear-gradient(transparent,#0c1c2e77);
@@ -54,7 +46,7 @@
 .prism-camera .mode-window button.osee-capture-mode {
   flex:0 0 20%;min-width:0;height:52px;padding:0;flex-direction:column;
   gap:4px;scroll-snap-align:start;font-size:clamp(9px,2.68vw,12px);font-weight:550;
-  border:0;border-radius:24px;color:white;background:transparent;box-shadow:none;
+  border:0;border-radius:24px;color:var(--text-primary);background:transparent;box-shadow:none;
 }
 .prism-camera .osee-capture-mode .osee-mode-thumb {
   display:grid;place-items:center;background:none;box-shadow:none;width:20px;height:20px;border:0;
@@ -84,22 +76,12 @@
 }
 .prism-camera .osee-shutter-row :is(.osee-gallery-thumb,.osee-cam-sidebtn) {width:48px;height:48px}
 .prism-camera .osee-reticle-corner {border-color:var(--aqua);filter:drop-shadow(0 0 4px #00ccff)}
-.prism-camera .osee-focus-frame:not([style]) {inset:50% auto auto 50%;translate:-50% -50%;width:min(38%,19dvh);aspect-ratio:1.05;height:auto;max-height:65%}
-.prism-camera .osee-focus-frame::after {
-  content:"";position:absolute;inset:0;margin:auto;width:17px;height:17px;
-  background:linear-gradient(var(--aqua) 0 0) center/2px 100% no-repeat,linear-gradient(var(--aqua) 0 0) center/100% 2px no-repeat;
-  filter:drop-shadow(0 0 3px #00baff);
-}
-.prism-camera .osee-focus-frame:not([style])::before {
-  content:"";position:absolute;inset:-13% -9%;border-radius:50%;border:2px dotted #95eaffaa;
-}
 .prism-camera[data-active=false] .osee-focus-frame {display:none}
-.prism-camera[data-active=false] .osee-reticle-stage {--text-secondary:#deebf7;color:white}
+.prism-camera[data-active=false] .osee-reticle-stage {color:var(--text-primary)}
 .prism-camera .osee-zoom-stack {opacity:.85}
 .prism .osee-app-scroll {padding:14px 12px calc(20px + var(--safe-bottom));touch-action:pan-x pan-y;scrollbar-width:none}
 .prism .archive,.prism .prism-profile {
-  --bg-subtle:#ffffff1c;--bg-surface:#1b3549;--text-primary:white;--text-secondary:#dce7f0;--text-tertiary:#d1deea;--ink:#6fefff;
-  --border-subtle:#e1f4ff36;display:grid;grid-template-columns:minmax(0,1fr);gap:13px;color:white;
+  --ink:var(--aqua);display:grid;grid-template-columns:minmax(0,1fr);gap:13px;color:var(--text-primary);
 }
 .archive-heading,.archive-heading h1,.archive-heading label,.archive-filters,.archive-filters button,
 .archive-group h2,.archive-actions,.archive-actions button,.archive-flags,.explorer,.explorer-stats {display:flex;align-items:center}
@@ -107,33 +89,44 @@
 .archive-heading h1 {font-size:22px;gap:9px;letter-spacing:-.02em}
 .archive-heading svg,.explorer svg,.explorer-stats svg,.prism .account-badge svg {color:var(--aqua)}
 .archive-heading label,.archive-filters button,.prism .explorer button {
-  color:white;background:linear-gradient(145deg,#b6e6ff26,#13223170);border:var(--rim);border-radius:26px;
+  color:var(--text-primary);background:var(--pane);border:var(--rim);border-radius:26px;
 }
 .archive-heading label {width:55%;gap:7px;padding:8px 10px}
-.archive-heading input {width:0;flex:1;background:none;color:white;border:none;font-size:13px}
-.archive-heading input::placeholder {color:#dae7f2}
+.archive-heading input {width:0;flex:1;background:none;color:var(--text-primary);border:none;font-size:13px}
+.archive-heading input::placeholder {color:var(--text-secondary)}
 .archive-filters {gap:6px;overflow:auto;scrollbar-width:none;padding-block:4px}
 .archive-filters button {gap:4px;justify-content:center;font-size:11px;padding:8px;flex:none;min-width:13%}
 .archive-group {display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
 .archive-group h2 {font-size:17px;margin-bottom:2px}
-.archive-group small,.archive-open time {font-size:11px;font-weight:400;color:#d4e3ed}
-.prism .history-card {position:relative;display:flex;align-items:center;gap:4px;border-radius:17px;padding:4px 6px 4px 5px;overflow:hidden}
-.archive-open {display:flex;flex:1;min-width:0;align-items:center;text-align:left;gap:9px;color:white}
-.archive-open :is(img,svg) {width:34%;flex:none;height:78px;object-fit:cover;border-radius:12px}
-.archive-open span {display:grid;gap:3px;min-width:0;padding-bottom:19px}
-.archive-open :is(strong,small,time) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.archive-open strong {font-size:14px}
-.archive-open small {text-transform:capitalize;max-width:100%;width:fit-content}
-.archive-actions {width:96px;justify-content:center;flex-wrap:wrap;gap:2px}
-.archive-actions button,.archive-flags button {width:30px;height:32px;justify-content:center;color:white}
+.archive-group small,.archive-open time {font-size:11px;font-weight:400;color:var(--text-secondary)}
+.prism .history-card {
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:0;
+  border-radius:20px;padding:12px;overflow:hidden;
+}
+.archive-open {
+  grid-column:1/-1;display:grid;grid-template-columns:68px minmax(0,1fr);
+  align-items:center;text-align:left;gap:12px;color:inherit;padding:0 0 10px;
+}
+.archive-open :is(img,svg) {width:68px;height:68px;object-fit:cover;border-radius:13px}
+.archive-open span {display:grid;gap:3px;min-width:0}
+.archive-open strong {font-size:15px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.archive-open small {text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archive-actions,.archive-flags {grid-row:2;border-top:1px solid var(--border-subtle);padding-top:8px}
+.archive-actions {grid-column:2}
+.archive-flags {grid-column:1}
+.archive-actions button,.archive-flags button {
+  display:grid;place-content:center;width:clamp(32px,10vw,44px);height:40px;color:var(--text-secondary);
+}
 .archive-group button[aria-pressed=true] {color:var(--aqua)}
 .archive-group button[aria-pressed=true] svg {fill:currentColor}
-.archive-group :is(.archive-actions,.archive-flags) button svg {width:16px;height:16px}
-.archive-actions button.reopen {width:85px;height:26px;font-size:11px;gap:6px}
-.archive-flags {position:absolute;bottom:0;left:calc(34% - 23px)}
-.archive-flags button {height:25px}
-.archive-flags button svg {width:13px}
-.archive-clear {font-size:13px;color:#ffcdcb;padding:10px}
+.archive-group :is(.archive-actions,.archive-flags) button svg {width:18px;height:18px}
+.archive-actions button.reopen {display:flex;margin-left:auto;justify-content:center;width:94px;height:36px;font-size:13px;gap:5px}
+@media(max-width:350px) {
+  .prism .history-card {padding:9px}
+  .archive-actions button.reopen {width:76px;font-size:12px}
+  .archive-actions button.reopen svg {display:none}
+}
+.archive-clear {font-size:13px;color:var(--accent-danger);padding:10px}
 .prism .account-glass {border-radius:21px;overflow:hidden}
 .explorer {gap:18px;justify-content:center;padding:4px}
 .portrait {width:30%;max-width:112px;flex:none;aspect-ratio:1;display:grid;place-items:center;font-size:32px;
@@ -141,7 +134,7 @@
 .portrait img {width:100%;height:100%;object-fit:cover}
 .explorer>div+div {display:grid;gap:8px;justify-items:start;min-width:0}
 .explorer h1 {font-size:24px;letter-spacing:-.025em;overflow-wrap:anywhere;max-width:100%}
-.explorer small {color:#cbdfec;overflow-wrap:anywhere}
+.explorer small {color:var(--text-secondary);overflow-wrap:anywhere}
 .prism .explorer :is(span,button) {font-size:12px;padding:5px 13px}
 .explorer-stats {padding:13px 0}
 .explorer-stats div {flex:1;text-align:center;display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:1px 7px}
@@ -149,16 +142,15 @@
 .explorer-stats strong {font-size:19px}
 .explorer-stats svg {width:19px}
 .explorer-stats small {grid-column:1/-1;font-size:11px}
-.prism .account-row {color:white;padding:10px 15px;gap:10px}
-.prism .account-row .account-copy strong {font-size:14px;color:white}
-.prism .account-copy small {font-size:12px;color:#dbe9f2}
+.prism .account-row {color:var(--text-primary);padding:10px 15px;gap:10px}
+.prism .account-row .account-copy strong {font-size:14px;color:var(--text-primary)}
+.prism .account-copy small {font-size:12px;color:var(--text-secondary)}
 .prism .account-row .account-badge {background:#2cc8e32b;border:1px solid #8ef4ff44;border-radius:50%}
-.prism .profile-options .account-row+.account-row {border-top:var(--rim)}
 .discoveries-stack {position:relative;width:32%;height:60px;flex:none;border-right:var(--rim);display:grid;place-items:center;color:var(--aqua)}
 .discoveries-stack img {position:absolute;width:62%;height:90%;border:1px solid white;object-fit:cover;border-radius:9px;transform:rotate(10deg);right:15%}
 .discoveries-stack img:first-of-type {z-index:1;left:0;transform:rotate(-9deg)}
 @media(max-width:350px) {
-  .prism .luminous-ask-bar nav,.prism .luminous-ask-bar,.prism-camera .osee-cam-cluster:has(.luminous-name) {gap:2px}
+  .prism .luminous-ask-bar,.prism-camera .osee-cam-cluster:has(.luminous-name) {gap:2px}
   .prism .luminous-ask-bar > a,.prism-camera .osee-cam-cluster .osee-cam-chip--ai {font-size:12px}
   .archive-heading h1 {font-size:19px}
 }
@@ -169,18 +161,18 @@
 }
 
 .prism-camera.osee-mobile-viewport .osee-camera-idle {background:transparent}
-.prism-camera .osee-cam-cluster,.prism-camera .osee-capture-modes {--text-primary:#fff}
+.prism-camera .osee-cam-cluster,.prism-camera .osee-capture-modes {color:var(--text-primary)}
 .prism-camera .osee-camera-topbar .camera-shortcuts button[data-tool] {
-  background:var(--pane);border:var(--rim);color:white;box-shadow:var(--glint);
+  background:var(--pane);border:var(--rim);color:var(--text-primary);box-shadow:var(--glint);
 }
 .prism-camera .camera-shortcuts [data-tool=profile] {--ink:#0888a6}
 .prism-camera .prism-tools .osee-hdr-pill svg {color:#ffc967}
 .prism-camera .osee-reticle-stage .osee-reticle-corner {border-color:var(--aqua);filter:drop-shadow(0 0 4px #00ccff)}
 .prism-camera .osee-camera-bottom .osee-capture-mode {position:relative}
-.prism-camera .osee-zoom-stack {--text-primary:#fff;background:var(--pane)}
-.prism .prism-profile .identity-invite a:not(.identity-primary) {color:white;background:#ffffff1f}
-.prism .prism-profile .profile-grid a {color:white}
-.prism .archive .card .btn-primary {color:white}
+.prism-camera .osee-zoom-stack {color:var(--text-primary);background:var(--pane)}
+.prism .prism-profile .identity-invite a:not(.identity-primary) {color:var(--text-primary);background:#ffffff1f}
+.prism .prism-profile .profile-grid a {color:var(--text-primary)}
+.prism .archive .card .btn-primary {color:var(--text-primary)}
 .prism .prism-profile .account-glass {border:var(--rim);box-shadow:var(--glint)}
 .prism .prism-profile .account-row .account-badge {color:var(--aqua)}
 .prism .archive-filters button {font-size:clamp(10px,2.8vw,12px);padding-inline:clamp(6px,2vw,10px)}
@@ -188,6 +180,76 @@
  .prism .archive-filters button {padding-inline:clamp(9px,2.6vw,12px)}
 }
 
-.prism-camera[data-active=false] .osee-reticle-stage .osee-glass-pill {color:white;background:#10273dd6}
-.prism-camera .camera-shortcuts button[data-tool=profile] svg {color:white}
+.prism-camera[data-active=false] .osee-reticle-stage .osee-glass-pill {color:var(--text-primary);background:var(--pane)}
+.prism-camera .camera-shortcuts button[data-tool=profile] svg {color:var(--text-primary)}
 .prism .archive-open > svg {min-height:70px;padding:22px;background:#ffffff12;color:var(--aqua)}
+
+/* Shared navigation and preferences */
+.prism .osee-app-scroll {
+  margin-bottom:calc(86px + var(--safe-bottom));
+  padding-bottom:12px;
+  scroll-padding-bottom:12px;
+}
+.prism .osee-app-scroll:first-child {padding-top:calc(16px + var(--safe-top))}
+.prism .luminous-ask-bar {width:auto;padding:4px 18px 4px 8px}
+.prism .luminous-ask-bar > a {border:none;margin:0;font-size:15px}
+:root .osee-app-frame.prism nav.osee-minimal-nav {
+  width:min(390px,calc(100% - 24px));height:66px;bottom:calc(12px + var(--safe-bottom));
+  background:var(--pane);
+  border:var(--rim);box-shadow:var(--glint),0 8px 22px #0004;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+.prism .osee-minimal-nav-item {color:var(--text-secondary)}
+:root .prism .osee-minimal-nav .osee-minimal-nav-item.active {
+  color:white;background:var(--selected);box-shadow:var(--shine);border:1px solid var(--aqua);
+}
+.prism .osee-nav-icon-circle.active {background:none;box-shadow:none;color:var(--aqua)}
+.prism .profile-grid.profile-pair {grid-template-columns:1fr 1fr}
+.prism .profile-pair .account-glass {display:flex;justify-content:center;align-items:center;gap:8px}
+.prism .profile-pair strong {font-size:16px;margin:0}
+.prism .profile-pair .account-badge {background:none;width:22px}
+.prism .profile-pair .account-badge svg {color:var(--aqua)}
+.prism .prism-settings {
+  --ink:var(--aqua);gap:18px;color:var(--text-primary);
+}
+.prism-settings .account-header h1 {font-size:23px;letter-spacing:-.035em}
+.prism .prism-settings h2 {font-size:15px;letter-spacing:.01em;margin:0 4px 8px;color:var(--text-primary)}
+.prism .prism-settings :is(.account-glass,.account-icon,.settings-choices) {
+  border:var(--rim);box-shadow:var(--glint);background:var(--pane);color:var(--text-primary);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.prism .prism-settings .account-icon {border-radius:50%;color:var(--aqua)}
+.prism .prism-settings .account-row {min-height:58px;padding:12px;gap:12px}
+.prism .prism-settings .account-row > svg:last-child {color:var(--text-secondary);width:17px}
+.prism .prism-settings .account-row.danger {color:var(--accent-danger)}
+.prism .prism-settings .account-copy strong {font-size:15px;font-weight:650}
+.prism .prism-settings .account-copy small {color:var(--text-secondary);margin-top:2px}
+.prism .prism-settings .account-badge {background:linear-gradient(140deg,#65faff33,#2eaed60c);box-shadow:inset 0 1px 2px #fff4}
+.prism .prism-settings .account-badge svg {color:var(--aqua)}
+.prism .prism-settings .account-row[aria-pressed=true],.prism .prism-settings .settings-choices button[aria-pressed=true],
+.prism .prism-settings .interest-grid button[aria-pressed=true] {background:var(--selected);box-shadow:var(--shine);color:white}
+.prism .prism-settings :is(input,select,progress) {color-scheme:inherit;accent-color:var(--aqua)}
+.prism .prism-settings .account-row select {color:var(--text-primary)}
+.prism .prism-settings .osee-switch.on {background:#0688a9}
+.prism-camera .osee-cam-cluster .osee-cam-chip.prism-ratio:not(.osee-cam-chip--ai) {
+  min-width:45px;width:45px;padding:0;font-size:13px;letter-spacing:-.025em;color:var(--text-primary);
+  background:#deefff12;border:1px solid var(--glass-edge);box-shadow:inset 0 1px 4px #ffffff21;
+}
+.prism-camera .prism-tools {padding:0}
+.prism-camera .prism-tools .osee-hdr-row {display:flex;width:100%}
+.prism-camera .prism-tools .osee-hdr-pill {width:100%;min-height:44px;color:var(--text-primary);background:transparent;box-shadow:none;border:none}
+.prism-camera .camera-shortcuts [data-tool=shop] {--ink:#17847d}
+.prism-camera .mode-window .osee-capture-mode:first-child {letter-spacing:-.04em}
+.osee-card-kicker svg,.osee-card h3 svg {display:inline-block;vertical-align:middle;margin-right:3px}
+@media(max-width:360px) {
+  .prism-camera .osee-cam-cluster:has(.luminous-name) {padding-inline:5px;gap:3px}
+  .prism-camera .osee-cam-cluster .osee-cam-chip--ai {font-size:12px}
+}
+:root[data-glance=off] .prism :is(.osee-minimal-nav,.account-glass,.settings-choices) {
+  backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg-surface);
+}
+
+.prism .osee-nav-icon-circle.active,.prism .explorer span svg,.prism .portrait,
+.prism-camera .mode-window button.active,.prism-camera .prism-suggestion svg,
+.prism-camera .camera-shortcuts button[data-tool] .account-badge svg {color:white}
+[data-theme=light] .prism-camera :is(.osee-cam-cluster button.osee-cam-iconbtn.is-on,.prism-tools .osee-hdr-pill svg) {color:#895600}

@@ -1,3 +1,4 @@
+import { ScanSurvey } from '../components/ScanSurvey.jsx';
 import { AskLuminous } from '../components/LuminousMark.jsx';
 import { Motion } from '../components/Motion.jsx';
 import { currentOwner } from '../utils/identity.js';
@@ -37,7 +38,7 @@ import {
   Sparkles,
   Star,
   Trophy,
-  Utensils,
+  Utensils, Wheat, Beef, Droplet, Scale, Wrench, ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -64,30 +65,29 @@ import {
   toggleScanCollectionFlag,
 } from '../utils/scanCollections.js';
 
-const MACRO_ICONS = {
-  carb: '🌾',
-  protein: '🥩',
-  fat: '🧈',
-  fiber: '🥬',
-};
+const MACRO_ICONS = {carb:Wheat,protein:Beef,fat:Droplet,fiber:Leaf};
+function MacroIcon({kind}) {
+  const Icon=MACRO_ICONS[kind] || Utensils;
+  return <Icon size={16} aria-hidden="true"/>;
+}
 
 const TILE_PALETTES = ['sky', 'mint', 'amber', 'lavender', 'rose', 'teal'];
 
-const OVERVIEW_EMOJIS = {
-  electronics: '💻 Product overview',
-  product: '🛍️ Product overview',
-  food: '🥗 Food overview',
-  medicine: '💊 Medicine overview',
-  plant: '🌿 Botanical overview',
-  animal: '🐾 Species overview',
-  book: '📚 Book & media overview',
-  fashion: '👕 Style overview',
-  vehicle: '🚗 Vehicle overview',
-  landmark: '🏛️ Landmark overview',
-  document: '📄 Document overview',
-  code: '📱 Code & link overview',
-  object: '📦 Object overview',
-  general: '✨ Visual overview',
+const OVERVIEW_TITLES = {
+  electronics: 'Product overview',
+  product: 'Product overview',
+  food: 'Food overview',
+  medicine: 'Medicine overview',
+  plant: 'Botanical overview',
+  animal: 'Species overview',
+  book: 'Book & media overview',
+  fashion: 'Style overview',
+  vehicle: 'Vehicle overview',
+  landmark: 'Landmark overview',
+  document: 'Document overview',
+  code: 'Code & link overview',
+  object: 'Object overview',
+  general: 'Visual overview',
 };
 
 function resolveQuickBuyInfo(scan) {
@@ -537,7 +537,7 @@ export default function ResultsPage() {
   const isCode = !isCompare && categoryLower === 'code';
   const meta = getCategoryMeta(categoryLower);
   const CategoryIcon = isCompare ? ArrowLeftRight : meta.icon;
-  const overviewHeading = OVERVIEW_EMOJIS[categoryLower] || OVERVIEW_EMOJIS.general;
+  const overviewHeading = OVERVIEW_TITLES[categoryLower] || OVERVIEW_TITLES.general;
   const quickBuyInfo = isCompare ? null : resolveQuickBuyInfo(scan);
 
   const details = Array.isArray(scan.details) ? scan.details : [];
@@ -677,7 +677,7 @@ export default function ResultsPage() {
                     </div>
 
                     <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>
-                      ⚖️ Verdict &amp; takeaway
+                      <Scale size={16}/> Verdict &amp; takeaway
                     </h2>
                     <p style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text-primary)', fontWeight: 550 }}>
                       {comparison.verdict}
@@ -787,7 +787,7 @@ export default function ResultsPage() {
                   {practicalTips.length > 0 && (
                     <section className="osee-card">
                       <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
-                        💡 Choosing tips
+                        <Lightbulb size={16}/> Choosing tips
                       </h2>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {practicalTips.map((tip, idx) => (
@@ -911,7 +911,7 @@ export default function ResultsPage() {
                           <div key={macro.name} className="osee-macro-row">
                             <div className="osee-macro-header">
                               <span className="osee-macro-name">
-                                <span aria-hidden="true">{MACRO_ICONS[macro.iconKey] || '🍽️'}</span>
+                                <MacroIcon kind={macro.iconKey}/>
                                 <span>{macro.name}</span>
                               </span>
                               <span className="osee-macro-level">
@@ -943,7 +943,7 @@ export default function ResultsPage() {
                           <div key={hl.title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                             <div>
                               <span className="osee-tag-chip osee-tag-chip--1" style={{ fontSize: 12.5 }}>
-                                🥬 {hl.badge}
+                                <Leaf size={15}/> {hl.badge}
                               </span>
                             </div>
                             <h2 style={{ fontSize: 16, fontWeight: 700 }}>{hl.title}</h2>
@@ -994,7 +994,7 @@ export default function ResultsPage() {
                     </div>
 
                     <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
-                      {overviewHeading}
+                      <CategoryIcon size={16}/> {overviewHeading}
                     </h2>
 
                     <div style={{ color: 'var(--text-primary)' }}>
@@ -1035,7 +1035,7 @@ export default function ResultsPage() {
                   {practicalTips.length > 0 && (
                     <section className="osee-card">
                       <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
-                        🛠️ Usage &amp; practical insights
+                        <Wrench size={16}/> Usage &amp; practical insights
                       </h2>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {practicalTips.map((tip, idx) => (
@@ -1054,7 +1054,7 @@ export default function ResultsPage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                         <AlertTriangle size={17} color="#d97706" fill="#fef08a" />
                         <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {isMedicine ? '🛡️ Medical & safety notice' : '🛡️ Safety & maintenance advice'}
+                          <ShieldCheck size={16}/> {isMedicine ? 'Medical & safety notice' : 'Safety & maintenance advice'}
                         </h2>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1339,6 +1339,8 @@ export default function ResultsPage() {
             </button>
           </div>
         </footer>
+
+        <ScanSurvey key={currentScanKey} scanId={currentScanKey} owner={currentOwner()} />
 
         {/* Compact All Languages Translation Modal */}
         <Modal

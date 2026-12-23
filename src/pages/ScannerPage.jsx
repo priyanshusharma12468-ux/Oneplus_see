@@ -6,7 +6,6 @@ import { useAnimationPerformance } from '../hooks/useAnimation.js';
 import { currentOwner } from '../utils/identity.js';
 import { LENS_MODE_OPTIONS as OSEE_MODES } from '../utils/oseeOptions.js';
 import { brightScene, cameraFrame, toneCurve } from '../utils/cameraFrame.js';
-import { Modal } from '../components/Modal.jsx';
 import { LiveObjectCard, FocusCorners } from '../components/LiveObjectCard.jsx';
 import {
   ArrowLeft,
@@ -16,10 +15,9 @@ import {
   User, ChevronRight, ChevronDown,
   ChevronUp,
   Clock,
-  Crop,
   Image as ImageIcon,
   RefreshCw,
-  Search,
+  ShoppingBag, Search,
   Settings,
   Sparkles,
   Sun,
@@ -39,7 +37,7 @@ import { scanService } from '../services/scanService.js';
 import { triggerFeedback } from '../utils/feedback.js';
 import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 import { upsertLocalScan } from '../utils/localScans.js';
-import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
+import { loadUserPreferences } from '../utils/preferences.js';
 import {activateMode,quality} from '../performance/engine.js';
 
 
@@ -102,13 +100,7 @@ export default function ScannerPage() {
   const [isPinching, setIsPinching] = useState(false);
   const [pipExpanded, setPipExpanded] = useState(true);
 
-  const [productNames, setProductNames] = useState(initialPrefs.liveProductNames === true);
-  const [productConsent, setProductConsent] = useState(false);
-  function enableNames(enabled) {
-    setProductNames(enabled);
-    saveUserPreferences({ liveProductNames: enabled });
-    setProductConsent(false);
-  }
+  const productNames = initialPrefs.liveProductNames === true;
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
   const [mode, setMode] = useState(OSEE_MODES.some(item => item.id === requestedMode) ? requestedMode : 'auto');
   const [offlineTranslation,setOfflineTranslation] = useState(!navigator.onLine);
@@ -139,7 +131,7 @@ export default function ScannerPage() {
   const [bright, setBright] = useState(false);
   const hdrOn = hdrMode === 'auto' ? cameraActive && bright : hdrMode === 'on';
   const [frameRatio, setFrameRatio] = useState('16:9');
-  const [cropBeforeScan, setCropBeforeScan] = useState(Boolean(initialPrefs.defaultCropBeforeScan));
+
   const [cropperOpen, setCropperOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [stageLabel, setStageLabel] = useState('Understanding image...');
@@ -177,13 +169,11 @@ export default function ScannerPage() {
   const modeRef = useRef(mode);
   const compareLayoutRef = useRef(compareLayout);
   const promptRef = useRef(prompt);
-  const cropBeforeScanRef = useRef(cropBeforeScan);
   useEffect(() => {
     modeRef.current = mode;
     compareLayoutRef.current = compareLayout;
     promptRef.current = prompt;
-    cropBeforeScanRef.current = cropBeforeScan;
-  }, [mode, compareLayout, prompt, cropBeforeScan]);
+  }, [mode, compareLayout, prompt]);
 
   const compareSlotsRef = useRef(compareSlots);
   useEffect(() => {
@@ -338,7 +328,7 @@ export default function ScannerPage() {
         setExploring(true);
         return;
       }
-      if (cropBeforeScanRef.current) {
+      if (initialPrefs.defaultCropBeforeScan) {
         setCropperOpen(true);
         return;
       }
@@ -429,8 +419,8 @@ export default function ScannerPage() {
             await runAnalysisOnFile(optimized);
             return;
           }
-          if (cropBeforeScanRef.current || !initialPrefs.autoScanUpload) {
-            if (cropBeforeScanRef.current) {
+          if (initialPrefs.defaultCropBeforeScan || !initialPrefs.autoScanUpload) {
+            if (initialPrefs.defaultCropBeforeScan) {
               setCropperOpen(true);
             }
             return;
@@ -693,8 +683,14 @@ export default function ScannerPage() {
               <span className="luminous-name">Ask Luminous</span>
             </button>
 
-            <button className="osee-cam-iconbtn" aria-label="Open gallery" disabled={analyzing} onClick={()=>handleTriggerGalleryUpload()}>
-              <ImageIcon size={19}/>
+            <button
+              type="button"
+              className="osee-cam-chip prism-ratio"
+              disabled={Boolean(previewUrl) || analyzing}
+              onClick={() => setFrameRatio((ratio) => (ratio === '4:3' ? '16:9' : '4:3'))}
+              aria-label={`Frame ratio ${frameRatio}`}
+            >
+              {frameRatio}
             </button>
             <button
               type="button"
@@ -715,16 +711,6 @@ export default function ScannerPage() {
           >
             {() => <>
               <div className="prism-tools">
-            <button
-              type="button"
-              className="osee-cam-chip"
-              disabled={Boolean(previewUrl) || analyzing}
-              onClick={() => setFrameRatio((ratio) => (ratio === '4:3' ? '16:9' : '4:3'))}
-              aria-label={`Frame ratio ${frameRatio}`}
-            >
-              {frameRatio}
-            </button>
-
         <div className="osee-hdr-row">
           <button
             type="button"
@@ -740,6 +726,7 @@ export default function ScannerPage() {
 
         </div>
               </div>
+              <button className="osee-cam-popover-item" data-tool="shop" onClick={()=>navigate('/shopping')}><ShoppingBag size={16}/> Smart Buying</button>
               <button className="osee-cam-popover-item" data-tool="profile" onClick={()=>navigate('/profile')}><User size={16}/> Profile</button>
               <button
                 type="button"
@@ -752,31 +739,6 @@ export default function ScannerPage() {
                 <Clock size={15} />
                 <span>History</span>
               </button>
-              <button type="button" className="osee-cam-popover-item" data-tool="product" aria-pressed={productNames}
-                onClick={() => {
-                  setToolsOpen(false);
-                  if (productNames) enableNames(false);
-                  else setProductConsent(true);
-                }}>
-                <Sparkles size={15}/><span>Product ID · {productNames ? 'On' : 'Off'}</span>
-              </button>
-              {!isTwoFrameCompare && (
-                <button
-                  type="button"
-                  className="osee-cam-popover-item" data-tool="crop"
-                  onClick={() => {
-                    setToolsOpen(false);
-                    if (previewUrl) {
-                      setCropperOpen(true);
-                    } else {
-                      setCropBeforeScan((v) => !v);
-                    }
-                  }}
-                >
-                  <Crop size={15} />
-                  <span>{previewUrl ? 'Select part' : cropBeforeScan ? 'Crop on' : 'Crop'}</span>
-                </button>
-              )}
               <button
                 type="button"
                 className="osee-cam-popover-item" data-tool="settings"
@@ -792,14 +754,6 @@ export default function ScannerPage() {
           </Presence>
         </div>
 
-        <Modal open={productConsent} onClose={() => setProductConsent(false)} title="Show product names?"
-          footer={<>
-            <button className="btn btn-ghost" onClick={() => setProductConsent(false)}>Cancel</button>
-            <button className="btn btn-primary" onClick={() => enableNames(true)}>Enable Product ID</button>
-          </>}>
-          <p>While Explore is open, Luminous sends occasional stills of the object or centre of the frame to Gemini to read product labels. They won’t appear in scan history.</p>
-          <p>Turn this off in the camera settings menu.</p>
-        </Modal>
 
         </>}
         {/* Mobile-First Ask Bar */}
@@ -979,14 +933,14 @@ export default function ScannerPage() {
           {mode==='translate' && !previewUrl && !analyzing && (
             <Suspense fallback={null}>
               <LiveTranslation capture={handleShutterPress} notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}
-                active={cameraActive && !isPinching && !toolsOpen && !showPromptBar && !productConsent}
+                active={cameraActive && !isPinching && !toolsOpen && !showPromptBar}
                 target={translationTarget} setTarget={setTranslationTarget}
                 openReader={(region)=>{setTranslationPrefill(region||null);stopCamera();setExploring(true);}} />
             </Suspense>
           )}
           {cameraActive && initialPrefs.localRecognition && mode === 'auto' && !previewUrl && !analyzing ? (
             <LiveObjectCard subject={subject} onSelect={id=>selectMode(OSEE_MODES.findIndex(item=>item.id===id))} videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
-              paused={productConsent || isPinching || toolsOpen || showPromptBar || cropperOpen} />
+              paused={isPinching || toolsOpen || showPromptBar || cropperOpen} />
           ) : <FocusCorners />}
 
           {cameraActive && mode === 'compare' && compareLayout === 'single' && !previewUrl && !analyzing && (
