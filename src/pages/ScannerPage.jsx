@@ -1,9 +1,10 @@
+import { ModeTrack, Motion, Presence } from '../components/Motion.jsx';
+import { useAnimationPerformance } from '../hooks/useAnimation.js';
 import { currentOwner } from '../utils/identity.js';
 import { LENS_MODE_OPTIONS as OSEE_MODES } from '../utils/oseeOptions.js';
 import { brightScene, cameraFrame, toneCurve } from '../utils/cameraFrame.js';
 import { Modal } from '../components/Modal.jsx';
 import { LiveObjectCard, FocusCorners } from '../components/LiveObjectCard.jsx';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -36,14 +37,14 @@ import { scanService } from '../services/scanService.js';
 import { triggerFeedback } from '../utils/feedback.js';
 import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 import { upsertLocalScan } from '../utils/localScans.js';
-import { MOTION_EASE } from '../utils/motion.js';
 import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
 import {activateMode,quality} from '../performance/engine.js';
 
-const glassSpring = { type: 'spring', stiffness: 620, damping: 39, mass:.72 };
 
 function trackLight(event) {
-  if (event.pointerType==='touch' && event.type==='pointermove') return;
+  const level = document.documentElement.dataset.motion;
+  if (level === 'performance' || level === 'reduced') return;
+  if (event.type === 'pointermove' && (event.pointerType === 'touch' || level !== 'high')) return;
   const button = event.target.closest('button:enabled');
   if (!button || !event.isPrimary) return;
   const bounds = button.getBoundingClientRect();
@@ -61,11 +62,10 @@ export default function ScannerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [initialPrefs] = useState(() => loadUserPreferences());
-  const prefersReducedMotion = useReducedMotion() || initialPrefs.performance==='saver';
+  const motionLevel = useAnimationPerformance();
+  const prefersReducedMotion = motionLevel === 'reduced' || motionLevel === 'performance';
   const modeHighlight = (
-    <motion.span aria-hidden="true" className="osee-selection"
-      layoutId={prefersReducedMotion ? undefined : 'capture-selection'}
-      transition={glassSpring} />
+    <Motion as="span" effect="select" aria-hidden="true" className="osee-selection" />
   );
   const { notify } = useNotifications();
   const fileInputRef = useRef(null);
@@ -614,10 +614,7 @@ export default function ScannerPage() {
         )}
 
         {previewUrl && (
-          <motion.img
-            initial={prefersReducedMotion ? false : {scale:1.035, rotateX:3,transformPerspective:900}}
-            animate={{scale:1,rotateX:0}}
-            transition={{duration:.2,ease:MOTION_EASE}}
+          <Motion as="img" effect="photo"
             src={previewUrl}
             alt="Selected scan target"
             className="osee-camera-feed"
@@ -630,8 +627,7 @@ export default function ScannerPage() {
         )}
 
         {!frozen && !(mode==='translate' && translationState==='choose') && notice}
-        {frozen ? <motion.div className="osee-review" initial={prefersReducedMotion?false:{y:-8,opacity:0}}
-          animate={{y:0,opacity:1}} transition={{duration:.16,ease:MOTION_EASE}}>
+        {frozen ? <Motion className="osee-review" effect="menu">
           <button type="button" className="osee-glass-pill osee-retake" onClick={retake}>
             <RefreshCw size={16}/>Retake
           </button>
@@ -640,7 +636,7 @@ export default function ScannerPage() {
             onClick={()=>setShowPromptBar(open=>!open)}>
             {analyzing ? <Loader2 size={17} className="spin-icon"/> : <Sparkles size={17}/>} AI
           </button>
-        </motion.div> : <>
+        </Motion> : <>
         <div className="osee-camera-topbar osee-camera-topbar--look">
           {isTwoFrameCompare && anyCompareSlotsFilled && (
             <button type="button" className="osee-cam-chip osee-cam-chip--edge" onClick={retake}>Reset</button>
@@ -699,65 +695,59 @@ export default function ScannerPage() {
             </button>
           </div>
 
-          <AnimatePresence>
-            {toolsOpen && (
-              <motion.div
-                className="osee-cam-popover osee-cam-popover--right camera-shortcuts"
-                initial={prefersReducedMotion ? false : { opacity:0,y:-7,scale:.94,rotateX:-15,rotateY:7,transformPerspective:700 }}
-                animate={{opacity:1,y:0,scale:1,rotateX:0,rotateY:0}}
-                exit={prefersReducedMotion ? undefined : {opacity:0,y:-5,scale:.96,rotateX:-9,transition:{duration:.1}}}
-                transition={{duration:prefersReducedMotion?0:.17,ease:MOTION_EASE}}
+          <Presence show={toolsOpen}
+            className="osee-cam-popover osee-cam-popover--right camera-shortcuts"
+          >
+            {() => <>
+              <button
+                type="button"
+                className="osee-cam-popover-item" data-tool="history"
+                onClick={() => {
+                  setToolsOpen(false);
+                  navigate('/history');
+                }}
               >
+                <Clock size={15} />
+                <span>History</span>
+              </button>
+              <button type="button" className="osee-cam-popover-item" data-tool="product" aria-pressed={productNames}
+                onClick={() => {
+                  setToolsOpen(false);
+                  if (productNames) enableNames(false);
+                  else setProductConsent(true);
+                }}>
+                <Sparkles size={15}/><span>Product ID · {productNames ? 'On' : 'Off'}</span>
+              </button>
+              {!isTwoFrameCompare && (
                 <button
                   type="button"
-                  className="osee-cam-popover-item" data-tool="history"
+                  className="osee-cam-popover-item" data-tool="crop"
                   onClick={() => {
                     setToolsOpen(false);
-                    navigate('/history');
+                    if (previewUrl) {
+                      setCropperOpen(true);
+                    } else {
+                      setCropBeforeScan((v) => !v);
+                    }
                   }}
                 >
-                  <Clock size={15} />
-                  <span>History</span>
+                  <Crop size={15} />
+                  <span>{previewUrl ? 'Select part' : cropBeforeScan ? 'Crop on' : 'Crop'}</span>
                 </button>
-                <button type="button" className="osee-cam-popover-item" data-tool="product" aria-pressed={productNames}
-                  onClick={() => {
-                    setToolsOpen(false);
-                    if (productNames) enableNames(false);
-                    else setProductConsent(true);
-                  }}>
-                  <Sparkles size={15}/><span>Product ID · {productNames ? 'On' : 'Off'}</span>
-                </button>
-                {!isTwoFrameCompare && (
-                  <button
-                    type="button"
-                    className="osee-cam-popover-item" data-tool="crop"
-                    onClick={() => {
-                      setToolsOpen(false);
-                      if (previewUrl) {
-                        setCropperOpen(true);
-                      } else {
-                        setCropBeforeScan((v) => !v);
-                      }
-                    }}
-                  >
-                    <Crop size={15} />
-                    <span>{previewUrl ? 'Select part' : cropBeforeScan ? 'Crop on' : 'Crop'}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="osee-cam-popover-item" data-tool="settings"
-                  onClick={() => {
-                    setToolsOpen(false);
-                    navigate('/settings');
-                  }}
-                >
-                  <Settings size={15} />
-                  <span>Settings</span><ChevronRight className="shortcut-arrow" size={15} />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              )}
+              <button
+                type="button"
+                className="osee-cam-popover-item" data-tool="settings"
+                onClick={() => {
+                  setToolsOpen(false);
+                  navigate('/settings');
+                }}
+              >
+                <Settings size={15} />
+                <span>Settings</span><ChevronRight className="shortcut-arrow" size={15} />
+              </button>
+            </>}
+          </Presence>
         </div>
 
         <div className="osee-hdr-row" inert={toolsOpen}>
@@ -785,114 +775,108 @@ export default function ScannerPage() {
 
         </>}
         {/* Mobile-First Ask Bar */}
-        <AnimatePresence>
-          {showPromptBar && !analyzing && (
-            <motion.div
-              initial={prefersReducedMotion ? false : {opacity:0,y:-6,scale:.97,rotateX:-8,transformPerspective:620}}
-              animate={{opacity:1,y:0,scale:1,rotateX:0}}
-              exit={prefersReducedMotion ? undefined : {opacity:0,scale:.97,y:-4}}
-              transition={{duration:prefersReducedMotion?0:.15,ease:MOTION_EASE}}
-              style={{ position: 'relative', zIndex: 14, padding: '0 16px', display: 'flow-root' }}
+        <Presence show={showPromptBar && !analyzing}
+          style={{ position: 'relative', zIndex: 14, padding: '0 16px', display: 'flow-root' }}
+        >
+          {() => <>
+            <form
+              className="osee-camera-ask"
+              onSubmit={handleAskSubmit}
+              style={{
+                marginTop: 10,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '5px 6px',
+                borderRadius: 9999,
+              }}
             >
-              <form
-                className="osee-camera-ask"
-                onSubmit={handleAskSubmit}
+              <button
+                type="button"
+                onClick={() => setShowPromptBar(false)}
+                aria-label="Close Ask bar"
                 style={{
-                  marginTop: 10,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '5px 6px',
+                  width: 32,
+                  height: 32,
                   borderRadius: 9999,
+                  background: 'var(--camera-tint)',
+                  color: 'var(--text-primary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
                 }}
               >
+                <ArrowLeft size={15} />
+              </button>
+
+              <input
+                type="text"
+                enterKeyHint="send"
+                autoFocus
+                maxLength={1000}
+                aria-label="Ask about the photo"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={
+                  reviewing ? 'Ask a question or tap ↑ to scan' : cameraActive
+                    ? 'Ask about what you are scanning...'
+                    : 'Ask Luminous AI anything...'
+                }
+                disabled={analyzing}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: 'var(--text-primary)',
+                  fontSize: 16,
+                  paddingInline: 4,
+                }}
+              />
+
+              {prompt && (
                 <button
                   type="button"
-                  onClick={() => setShowPromptBar(false)}
-                  aria-label="Close Ask bar"
+                  onClick={() => setPrompt('')}
+                  aria-label="Clear prompt"
                   style={{
-                    width: 32,
-                    height: 32,
+                    width: 28,
+                    height: 28,
                     borderRadius: 9999,
-                    background: 'var(--camera-tint)',
-                    color: 'var(--text-primary)',
+                    color: 'var(--text-secondary)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
                   }}
                 >
-                  <ArrowLeft size={15} />
+                  <X size={14} />
                 </button>
+              )}
 
-                <input
-                  type="text"
-                  enterKeyHint="send"
-                  autoFocus
-                  maxLength={1000}
-                  aria-label="Ask about the photo"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  placeholder={
-                    reviewing ? 'Ask a question or tap ↑ to scan' : cameraActive
-                      ? 'Ask about what you are scanning...'
-                      : 'Ask Luminous AI anything...'
-                  }
-                  disabled={analyzing}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    background: 'transparent',
-                    border: 'none',
-                    outline: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: 16,
-                    paddingInline: 4,
-                  }}
-                />
-
-                {prompt && (
-                  <button
-                    type="button"
-                    onClick={() => setPrompt('')}
-                    aria-label="Clear prompt"
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 9999,
-                      color: 'var(--text-secondary)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={analyzing || (!reviewing && !prompt.trim())}
-                  aria-label={reviewing && !prompt.trim() ? 'Analyze photo' : cameraActive || previewUrl ? 'Scan with question' : 'Send question'}
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 9999,
-                    background: reviewing || prompt.trim() ? 'var(--text-primary)' : 'var(--camera-tint)',
-                    color: reviewing || prompt.trim() ? 'var(--text-inverse)' : 'var(--text-tertiary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <ArrowUp size={16} strokeWidth={2.4} />
-                </button>
-              </form>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              <button
+                type="submit"
+                disabled={analyzing || (!reviewing && !prompt.trim())}
+                aria-label={reviewing && !prompt.trim() ? 'Analyze photo' : cameraActive || previewUrl ? 'Scan with question' : 'Send question'}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 9999,
+                  background: reviewing || prompt.trim() ? 'var(--text-primary)' : 'var(--camera-tint)',
+                  color: reviewing || prompt.trim() ? 'var(--text-inverse)' : 'var(--text-tertiary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <ArrowUp size={16} strokeWidth={2.4} />
+              </button>
+            </form>
+          </>}
+        </Presence>
 
         {frozen && analyzing && <div className="osee-review-progress">
           <AnimatedOseeSparkle size={42} label={prompt.trim()?'Answering your question…':stageLabel}/>
@@ -1003,9 +987,7 @@ export default function ScannerPage() {
                       aria-pressed={isSelected}
                     >
                       {isSelected && (
-                        <motion.span aria-hidden="true" className="osee-selection"
-                          layoutId={prefersReducedMotion ? undefined : 'zoom-selection'}
-                          transition={glassSpring} />
+                        <Motion as="span" effect="select" aria-hidden="true" className="osee-selection" />
                       )}
                       {preset}x
                     </button>
@@ -1105,61 +1087,55 @@ export default function ScannerPage() {
         {/* Bottom Action Controls */}
         <div className="osee-camera-bottom osee-camera-bottom--look">
           {/* >2x Live Telephoto PIP Mini-Viewfinder Capsule */}
-          <AnimatePresence>
-            {showTelephotoPip && (
-              <motion.div
-                className="osee-zoom-pip-pill"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 10, scale: 0.94 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.94 }}
-                transition={{ duration: 0.18, ease: MOTION_EASE }}
-                aria-label={`Live telephoto preview at ${zoom.toFixed(1)}x`}
+          <Presence show={showTelephotoPip}
+            className="osee-zoom-pip-pill"
+            aria-label={`Live telephoto preview at ${zoom.toFixed(1)}x`}
+          >
+            {() => <>
+              <div className="osee-zoom-pip-frame">
+                <video
+                  ref={pipVideoRef}
+                  className="osee-zoom-pip-video"
+                  autoPlay
+                  playsInline
+                  muted
+                />
+                <span
+                  className="osee-zoom-pip-reticle"
+                  style={{
+                    width: `${Math.max(20, Math.min(92, (1 / zoom) * 100))}%`,
+                    height: `${Math.max(20, Math.min(92, (1 / zoom) * 100))}%`,
+                  }}
+                  aria-hidden="true"
+                />
+              </div>
+
+              <button
+                type="button"
+                data-feedback="custom"
+                className="osee-zoom-pip-readout"
+                onClick={() => handleZoomChange(1)}
+                title="Tap to reset zoom to 1×"
               >
-                <div className="osee-zoom-pip-frame">
-                  <video
-                    ref={pipVideoRef}
-                    className="osee-zoom-pip-video"
-                    autoPlay
-                    playsInline
-                    muted
-                  />
-                  <span
-                    className="osee-zoom-pip-reticle"
-                    style={{
-                      width: `${Math.max(20, Math.min(92, (1 / zoom) * 100))}%`,
-                      height: `${Math.max(20, Math.min(92, (1 / zoom) * 100))}%`,
-                    }}
-                    aria-hidden="true"
-                  />
-                </div>
+                {zoom.toFixed(1)}×
+              </button>
 
-                <button
-                  type="button"
-                  data-feedback="custom"
-                  className="osee-zoom-pip-readout"
-                  onClick={() => handleZoomChange(1)}
-                  title="Tap to reset zoom to 1×"
-                >
-                  {zoom.toFixed(1)}×
-                </button>
-
-                <button
-                  type="button"
-                  className="osee-zoom-pip-chevron"
-                  onClick={() => setPipExpanded((v) => !v)}
-                  aria-label={pipExpanded ? 'Hide zoom presets' : 'Show zoom presets'}
-                  aria-expanded={pipExpanded}
-                >
-                  {pipExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              <button
+                type="button"
+                className="osee-zoom-pip-chevron"
+                onClick={() => setPipExpanded((v) => !v)}
+                aria-label={pipExpanded ? 'Hide zoom presets' : 'Show zoom presets'}
+                aria-expanded={pipExpanded}
+              >
+                {pipExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+            </>}
+          </Presence>
 
           {/* Two-Frame Compare Dual Slot Bar (Capture or Upload A + B) */}
           {isTwoFrameCompare && !analyzing && (
             <div className="osee-compare-slots-wrap">
-              <div className="osee-compare-slots">
+              <Motion className="osee-compare-slots">
                 {(['A', 'B']).map((slotKey) => {
                   const slotData = compareSlots[slotKey];
                   const isActive = activeCompareSlot === slotKey;
@@ -1219,7 +1195,7 @@ export default function ScannerPage() {
                     </div>
                   );
                 })}
-              </div>
+              </Motion>
 
               {bothCompareSlotsReady && (
                 <button
@@ -1276,8 +1252,7 @@ export default function ScannerPage() {
             <button className="mode-step" aria-label="Previous mode" disabled={analyzing || modeIndex===0}
               onClick={()=>selectMode(modeIndex-1)}><ChevronLeft size={16}/></button>
             <div className="mode-window">
-            <motion.div className="mode-track" initial={false} animate={{ x: (-50 * firstVisible) + '%' }}
-              transition={prefersReducedMotion ? {duration:0} : glassSpring}>
+            <ModeTrack start={firstVisible}>
             {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }, index) => {
               const active = mode === id;
               return (
@@ -1300,7 +1275,7 @@ export default function ScannerPage() {
                 </button>
               );
             })}
-            </motion.div>
+            </ModeTrack>
             </div>
             <button className="mode-step" aria-label="Next mode" disabled={analyzing || modeIndex===OSEE_MODES.length-1}
               onClick={()=>selectMode(modeIndex+1)}><ChevronRight size={16}/></button>
@@ -1381,7 +1356,6 @@ export default function ScannerPage() {
         </>}
 
         {/* Interactive Image Region Selector */}
-        <AnimatePresence>
           {cropperOpen && previewUrl && (
             <ImageRegionSelector
               imageSrc={previewUrl}
@@ -1395,7 +1369,6 @@ export default function ScannerPage() {
               }}
             />
           )}
-        </AnimatePresence>
 
         {/* Live Bluish-Purple Device Boundary Glow While Analyzing */}
         <GeminiEdgeGlow active={analyzing && initialPrefs.edgeGlowEnabled !== false} />

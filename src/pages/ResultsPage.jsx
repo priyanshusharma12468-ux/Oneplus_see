@@ -1,3 +1,4 @@
+import { Motion } from '../components/Motion.jsx';
 import { currentOwner } from '../utils/identity.js';
 import SmartBuy from '../components/SmartBuy.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -717,7 +718,7 @@ export default function ResultsPage() {
                       { key: 'A', item: comparison.itemA, isWin: comparison.winnerSide === 'A' },
                       { key: 'B', item: comparison.itemB, isWin: comparison.winnerSide === 'B' },
                     ].map(({ key, item, isWin }) => (
-                      <section key={key} className={`osee-card osee-compare-item-card ${isWin ? 'winner' : ''}`}>
+                      <Motion as="section" key={key} className={`osee-card osee-compare-item-card ${isWin ? 'winner' : ''}`}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                             <span className={`osee-compare-letter osee-compare-letter--${key}`}>
@@ -774,7 +775,7 @@ export default function ResultsPage() {
                             <strong>Best for:</strong> {item.bestFor}
                           </div>
                         )}
-                      </section>
+                      </Motion>
                     ))}
                   </div>
 

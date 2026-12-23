@@ -1,3 +1,4 @@
+import { Motion } from './Motion.jsx';
 import {canDownload,installed} from '../utils/offline.js';
 import {trackWorker,quality} from '../performance/engine.js';
 import { apiFetch } from '../services/apiClient.js';
@@ -51,10 +52,12 @@ function sampleProduct(reader, grid, canvas, video, zoom, target, detections) {
 function ObjectInfo({ object }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <button type="button" className="live-object-card" aria-expanded={expanded}
+    <Motion as="button" type="button" className="live-object-card" aria-expanded={expanded}
       onDoubleClick={event => event.stopPropagation()}
       onClick={() => setExpanded(!expanded)}
-      style={{ left: object.left, top: object.top }}>
+      style={globalThis.CSS?.supports('translate', '1px')
+        ? { left: 0, top: 0, translate: object.left + 'px ' + object.top + 'px' }
+        : { left: object.left, top: object.top }}>
       <span className="live-object-title">
         <ScanLine size={15} aria-hidden="true" />
         <strong>{object.name}</strong>
@@ -66,7 +69,7 @@ function ObjectInfo({ object }) {
           {object.detail || <>{object.confidence}% confidence · {object.x < 0.35 ? 'Left' : object.x > 0.65 ? 'Right' : 'Centre'} of frame</>}
         </span>
       )}
-    </button>
+    </Motion>
   );
 }
 

@@ -1709,7 +1709,7 @@
 .osee-minimal-nav {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   bottom: calc(14px + var(--safe-bottom));
   z-index: 25;
   width: min(334px, calc(100% - 32px));
@@ -3527,7 +3527,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :is(.osee-mobile-viewport, .history-card) button {
-    transition: scale 380ms cubic-bezier(.19, 1.8, .38, 1), background-color 180ms ease, box-shadow 180ms ease;
+    transition: scale 380ms cubic-bezier(.19, 1.8, .38, 1), background-color 180ms ease;
   }
 
   :is(.osee-mobile-viewport, .history-card) button:enabled:active {
@@ -3632,7 +3632,7 @@
 .live-object-extra { border-top: 1px solid var(--border-strong); padding-top: 5px; }
 .osee-compare-row > span { min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
-  .osee-mobile-viewport .live-object-card { transition: left 240ms ease, top 240ms ease, scale 180ms ease; }
+  .osee-mobile-viewport .live-object-card { transition: translate 220ms cubic-bezier(.22,1,.36,1); }
 }
 
 .osee-compare-hint { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
@@ -3902,3 +3902,36 @@
 }
 .osee-mobile-viewport .scan360-choice.scan360-open {bottom:calc(26% + 54px);min-height:44px}
 .osee-mobile-viewport .scan360-choice[aria-pressed=true] {background:#5140bdda}
+
+/* Glass highlights stay painted. Motion changes only their composited surface. */
+:root[data-motion]:not([data-motion=css]) .account-page[data-reveal] { animation: none; }
+:root[data-motion-paused] *, :root[data-motion-paused] *::before, :root[data-motion-paused] *::after {
+  animation-play-state: paused !important;
+}
+:root:is([data-motion=performance],[data-motion=reduced]) :is(.osee-live-sparkle-svg,.osee-edge-glow-halo,.account-page[data-reveal]),
+:root:is([data-motion=performance],[data-motion=reduced]) .osee-edge-glow-ring::before {
+  animation: none;
+}
+:root[data-motion=performance] :is(.mode-track,.live-object-card,.osee-shutter-inner,button,.osee-minimal-nav-item) { transition-duration: 0s !important; }
+:root[data-motion=high][data-glance=on] .osee-selection {
+  background-image: linear-gradient(155deg, #ffffff35, transparent 45%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-motion=css] [data-reveal] { animation: lumio-fade 150ms ease-out; }
+  :root[data-motion=css] .mode-track { transition:transform 155ms ease-out; }
+}
+@keyframes lumio-fade { from { opacity:0 } }
+
+@supports (scale: 1) {
+  :root:is([data-motion=balanced],[data-motion=high]) :is(button:enabled,.osee-minimal-nav-item,.osee-compare-slot,[role=switch]):active {
+    scale: none;
+  }
+  :root:is([data-motion=balanced],[data-motion=high]) .osee-minimal-nav-item:active { transform:none; }
+  :root:is([data-motion=balanced],[data-motion=high]) .osee-shutter-ring:active .osee-shutter-inner { scale:1; }
+}
+:root[data-motion=performance] :is(.osee-zoom-bar,.osee-zoom-pip-pill,.osee-minimal-nav)::after {
+  animation: none !important;
+}
+@supports not (translate: 1px) {
+  .osee-minimal-nav { transform: translateX(-50%); }
+}

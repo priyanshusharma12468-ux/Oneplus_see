@@ -1,7 +1,7 @@
-import { useId } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useId, useLayoutEffect, useRef } from 'react';
+import { play } from '../performance/animation.js';
+import { useAnimationPerformance } from '../hooks/useAnimation.js';
 
-// Both outlines use the same 16 rounded segments so every point can morph in place.
 function outline(radii) {
   const points = Array.from({ length: 16 }, (_, i) => {
     const angle = i * Math.PI / 8;
@@ -18,15 +18,24 @@ function outline(radii) {
 
 const sparkle = outline([14, 18, 33, 18]);
 const bloom = outline([34, 10]);
-const morph = { d: [sparkle, bloom, sparkle] };
 
 export function AnimatedOseeSparkle({ size = 46, label = '', subtleText = false }) {
-  const reduced = useReducedMotion();
+
+  const level = useAnimationPerformance();
+  const icon = useRef(null);
+  useLayoutEffect(() => {
+    if (level !== 'high') return;
+    const [star, flower] = icon.current.querySelectorAll('path');
+    const timing = { duration:2400, iterations:Infinity, easing:'ease-in-out' };
+    const a = play(star, [{opacity:1},{opacity:0},{opacity:1}], timing);
+    const b = play(flower, [{opacity:0},{opacity:1},{opacity:0}], timing);
+    return () => { a?.cancel(); b?.cancel(); };
+  }, [level]);
   const gradient = useId();
 
   return (
     <div className="osee-live-sparkle-wrap" role="status" aria-live="polite">
-      <svg width={size} height={size} viewBox="0 0 64 64" fill="none"
+      <svg ref={icon} width={size} height={size} viewBox="0 0 64 64" fill="none"
         className="osee-live-sparkle-svg" aria-hidden="true">
         <defs>
           <linearGradient id={gradient} x1="5%" y1="20%" x2="95%" y2="80%">
@@ -39,12 +48,10 @@ export function AnimatedOseeSparkle({ size = 46, label = '', subtleText = false 
             <stop offset="1" stopColor="#20baff" />
           </linearGradient>
         </defs>
-        <motion.path d={sparkle} stroke={'url(#' + gradient + ')'} strokeWidth="4.2"
-          strokeLinejoin="round" animate={reduced ? { d: sparkle } : morph}
-          transition={reduced ? { duration: 0 } : {
-            duration: 2.4, ease: [0.42, 0, 0.25, 1], repeat: Infinity,
-          }}
-        />
+        <g stroke={'url(#' + gradient + ')'} strokeWidth="4.2" strokeLinejoin="round">
+          <path d={sparkle} />
+          <path d={bloom} opacity="0" />
+        </g>
       </svg>
       {label && <span className="osee-live-sparkle-label"
         style={subtleText ? { color: '#b8bbc3' } : undefined}>{label}</span>}

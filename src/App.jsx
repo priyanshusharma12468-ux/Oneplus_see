@@ -1,4 +1,4 @@
-import { AnimatePresence } from 'framer-motion';
+import { installMotion } from './performance/animation.js';
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell.jsx';
@@ -29,6 +29,7 @@ function PageFallback() {
 }
 
 export default function App() {
+  useEffect(installMotion, []);
   useEffect(() => {
 
 
@@ -58,28 +59,26 @@ export default function App() {
         <AuthProvider>
           <BrowserRouter>
             <Suspense fallback={<PageFallback />}>
-              <AnimatePresence mode="wait">
-                <Routes>
-                  <Route path="/auth" element={<AuthPage />} />
-                  {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
-                  <Route path="/" element={<ScannerPage />} />
-                  <Route path="/scan" element={<ScannerPage />} />
-                  <Route path="/results" element={<ResultsPage />} />
-                  <Route path="/results/:id" element={<ResultsPage />} />
+              <Routes>
+                <Route path="/auth" element={<AuthPage />} />
+                {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
+                <Route path="/" element={<ScannerPage />} />
+                <Route path="/scan" element={<ScannerPage />} />
+                <Route path="/results" element={<ResultsPage />} />
+                <Route path="/results/:id" element={<ResultsPage />} />
 
-                  {/* 2. History, 3. Profile, & Follow-up Chat */}
-                  <Route element={<AppShell />}>
-                    <Route path="/history" element={<LibraryPage />} />
-                    <Route path="/library" element={<LibraryPage />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/settings/:section?" element={<SettingsPage />} />
-                    <Route path="/chat" element={<ChatPage />} />
-                    <Route path="/chat/:conversationId" element={<ChatPage />} />
-                  </Route>
+                {/* 2. History, 3. Profile, & Follow-up Chat */}
+                <Route element={<AppShell />}>
+                  <Route path="/history" element={<LibraryPage />} />
+                  <Route path="/library" element={<LibraryPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/settings/:section?" element={<SettingsPage />} />
+                  <Route path="/chat" element={<ChatPage />} />
+                  <Route path="/chat/:conversationId" element={<ChatPage />} />
+                </Route>
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </AnimatePresence>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
             </Suspense>
             <ToastContainer />
           </BrowserRouter>

@@ -1,7 +1,6 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { Motion } from './Motion.jsx';
 import { Crop, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MOTION_EASE } from '../utils/motion.js';
 
 const DEFAULT_SELECTION = { x: 0.14, y: 0.18, w: 0.72, h: 0.64 };
 const MIN_FRACTION = 0.08;
@@ -53,7 +52,6 @@ export function ImageRegionSelector({
   busy = false,
   stageLabel = 'Analyzing selection...',
 }) {
-  const prefersReducedMotion = useReducedMotion();
   const stageRef = useRef(null);
   const imgRef = useRef(null);
   const dragStateRef = useRef(null);
@@ -176,12 +174,8 @@ export function ImageRegionSelector({
   const working = busy || cropping;
 
   return (
-    <motion.div
+    <Motion
       className="osee-crop-overlay"
-      initial={prefersReducedMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-      transition={{ duration: 0.18, ease: MOTION_EASE }}
       aria-label="Select image region"
     >
       {/* Top Bar */}
@@ -298,6 +292,6 @@ export function ImageRegionSelector({
           <span>{working ? stageLabel : confirmLabel}</span>
         </button>
       </div>
-    </motion.div>
+    </Motion>
   );
 }

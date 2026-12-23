@@ -1,3 +1,4 @@
+import { useAnimation } from '../hooks/useAnimation.js';
 import {StorageSettings} from '../components/StorageSettings.jsx';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -106,6 +107,7 @@ function DataSettings({name,onReset}){
 
 export default function SettingsPage(){
   const {section}=useParams();
+  const panel = useAnimation('settings', section);
   const {key}=useLocation();
   const navigate=useNavigate();
   const {theme,setTheme}=useTheme();
@@ -145,7 +147,7 @@ export default function SettingsPage(){
       <span className={'osee-switch'+(enabled?' on':'')}><span className="osee-switch-thumb"/></span>
     </button>;
   }
-  return <div className="account-page">
+  return <div ref={panel} data-reveal="settings" className="account-page">
     <header className="account-header">
       <button className="account-icon" aria-label="Back" onClick={()=>key==='default'?navigate(section?'/settings':'/'):navigate(-1)}><ArrowLeft/></button>
       <h1>{category?.[1]||'Settings'}</h1>

@@ -43,6 +43,7 @@ export function adapt({ms,busy,max}){
     slow=fast=0;
   }
 }
+export const monitoringFrames = () => metrics.debug || (automatic && metrics.mode !== "idle");
 function monitor(){
   cancelAnimationFrame(raf);
   if(document.hidden || (!automatic && !metrics.debug) || metrics.mode==='idle'&&!metrics.debug)return;
