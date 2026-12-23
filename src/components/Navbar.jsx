@@ -20,7 +20,7 @@ export function Navbar({ showContextPanel, onToggleContextPanel }) {
           style={{ minHeight: 38, padding: '0 14px', fontSize: 13 }}
         >
           <MessageSquare size={15} />
-          <span>Ask AI</span>
+          <span>Ask Luminous</span>
         </Link>
 
         {typeof onToggleContextPanel === 'function' && (

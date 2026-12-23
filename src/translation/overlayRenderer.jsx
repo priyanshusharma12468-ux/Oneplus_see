@@ -440,7 +440,7 @@ export const LiveTranslationOverlay = forwardRef(function LiveTranslationOverlay
       : selectedTrack.text;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'LUMIO Translation', text });
+        await navigator.share({ title: 'Luminous Translation', text });
         return;
       } catch {
         // fallback to clipboard

@@ -1,3 +1,4 @@
+import { LuminousMark } from './LuminousMark.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Box, ChevronLeft, ChevronRight, Download, Eye, Layers, Lightbulb, Link2, Minus, Plus, RotateCcw, Settings2, TriangleAlert, Volume2, VolumeX, Waypoints } from 'lucide-react';
 import { models } from '../utils/seeModels.js';
@@ -409,6 +410,7 @@ export default function SeeThrough({ file, photo, onClose, trackLight, advanced 
               <rect className="st-progress-line" pathLength="100" rx="18"/>
             </svg>}
           </div>
+          <LuminousMark size={38} state={message?'error':'recognizing'}/>
           <small>SEETHROUGH</small>
           <h2>{message ? 'No diagram yet' : 'Examining your photo…'}</h2>
           {message && <p role="status">{message}</p>}

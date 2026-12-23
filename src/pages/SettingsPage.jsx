@@ -62,7 +62,7 @@ function DataSettings({name,onReset}){
     const link=document.createElement('a');
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
     link.href=url;
-    link.download='lumio-history-'+data.exportedAt.slice(0,10)+'.json';
+    link.download='luminous-history-'+data.exportedAt.slice(0,10)+'.json';
     document.body.appendChild(link);
     link.click();
     link.remove();

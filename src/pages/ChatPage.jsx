@@ -1,3 +1,4 @@
+import { StatusMark } from '../components/LuminousMark.jsx';
 import {currentOwner} from '../utils/identity.js';
 import SmartBuy from '../components/SmartBuy.jsx';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -192,7 +193,7 @@ export default function ChatPage() {
         <button type="button" aria-label="Go back" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate('/')}>
           <ArrowLeft size={20}/>
         </button>
-        <h1>Ask Luminous</h1>
+        <h1><StatusMark state={error?'error':sending?'thinking':'idle'} detail={error||undefined}/>Ask Luminous</h1>
         <button type="button" onClick={()=>setHistorySheetOpen(true)}><History size={17}/> Chats</button>
       </header>
       <div className="chat-layout">

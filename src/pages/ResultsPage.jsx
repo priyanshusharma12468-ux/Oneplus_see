@@ -1,3 +1,4 @@
+import { AskLuminous } from '../components/LuminousMark.jsx';
 import { Motion } from '../components/Motion.jsx';
 import { currentOwner } from '../utils/identity.js';
 import SmartBuy from '../components/SmartBuy.jsx';
@@ -501,7 +502,7 @@ export default function ResultsPage() {
             justifyContent: 'center',
           }}
         >
-          <AnimatedOseeSparkle size={54} label="Loading..." subtleText />
+          <AnimatedOseeSparkle size={72} label="Searching…" subtleText />
         </div>
       </div>
     );
@@ -1260,8 +1261,7 @@ export default function ResultsPage() {
               className="result-ask"
               onClick={() => navigate(`/chat?scanId=${encodeURIComponent(scan.scanId || scan.id)}`)}
             >
-              <Sparkles size={18} aria-hidden="true" />
-              Ask AI
+              <AskLuminous state={location.state?.completed?'completed':'idle'}/>
             </button>
 
             {quickBuyInfo && (

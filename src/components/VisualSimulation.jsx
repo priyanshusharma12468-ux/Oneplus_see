@@ -1,5 +1,6 @@
+import { StatusMark, LuminousMark } from './LuminousMark.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Download, ImagePlus, Lasso, Loader2, Mic, Move, SlidersHorizontal, SquareDashed, Undo2, WandSparkles, X } from 'lucide-react';
+import { ArrowLeft, Check, Download, ImagePlus, Lasso, Mic, Move, SlidersHorizontal, SquareDashed, Undo2, WandSparkles, X } from 'lucide-react';
 import { apiFetch } from '../services/apiClient.js';
 import { editSource, applyEdit, localPreview, requestedColour, bounds, clamp, encode, hasArea, loadCanvas, selectionMask, transformSelection } from '../utils/simulation.js';
 import { validateImageFile } from '../utils/imageOptimizer.js';
@@ -247,7 +248,7 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
       const url=URL.createObjectURL(await encode(current,'image/png'));
       const a=document.createElement('a');
       a.href=url;
-      a.download='LUMIO-simulation-'+Date.now()+'.png';
+      a.download='Luminous-simulation-'+Date.now()+'.png';
       a.click();
       setTimeout(()=>URL.revokeObjectURL(url),30000);
     } catch(err) { setError(err.message); }
@@ -270,7 +271,8 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
     <main className="osee-mobile-viewport simulation" onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight}>
       <header>
         <button aria-label="Back to scanner" onClick={onClose}><ArrowLeft/></button>
-        <div><small>LUMIO{provider==='openai'?' · OpenAI edits':''}</small><h2>Visual Simulation</h2></div>
+        <StatusMark state={error?'error':listening?'listening':busy?'processing':'idle'} detail={error||undefined}/>
+        <div><small>Luminous{provider==='openai'?' · OpenAI edits':''}</small><h2>Visual Simulation</h2></div>
         {history.length>1 && !busy && <button aria-label="Undo last change" onClick={()=>editAgain(true)}><Undo2/></button>}
       </header>
       {current && <PhotoStage source={view==='original'?history[0]:current} points={points}
@@ -278,7 +280,7 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
       {error && <div role="alert">{error}</div>}
       <div className="vs-body" ref={body}>
         {busy ? <div className="vs-busy" role="status">
-          <Loader2 className="spin-icon"/> Creating your simulation…
+          <LuminousMark size={42} state="processing" lightweight/> Creating your simulation…
           <button onClick={()=>request.current?.abort()}>Cancel</button>
         </div> : editing ? <>
           <div className="vs-row">

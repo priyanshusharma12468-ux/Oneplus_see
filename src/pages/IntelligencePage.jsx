@@ -12,7 +12,7 @@ const switches = [
   ['enabled','Personal memory','Save short scan summaries and chat answers here. Relevant excerpts may be sent to Gemini. Avoid sensitive details.'],
   ['learn','Learn from usage','Rank suggestions by modes used and measure chat and scan requests on this device.'],
   ['vision','Camera suggestions','Offer relevant actions on a detected object. You choose when to switch.'],
-  ['surveys','LUMIO Learn','Occasionally ask for feedback on Profile. Answers stay in this browser.'],
+  ['surveys','Luminous Learn','Occasionally ask for feedback on Profile. Answers stay in this browser.'],
 ];
 
 export default function IntelligencePage(){
@@ -60,7 +60,7 @@ function Center({owner,guest,cloud}){
     const url = URL.createObjectURL(new Blob([JSON.stringify(readMind(),null,2)],{type:'application/json'}));
     const link = document.createElement('a');
     link.href=url;
-    link.download='lumio-intelligence.json';
+    link.download='luminous-intelligence.json';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -106,7 +106,7 @@ function Center({owner,guest,cloud}){
         setDraft({title:'',text:''});
       }}>
         <input className="input-field" aria-label="Subject" placeholder="Object or topic" required maxLength={100} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
-        <textarea className="input-field" aria-label="Correction" placeholder="What should LUMIO remember?" required maxLength={210} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/>
+        <textarea className="input-field" aria-label="Correction" placeholder="What should Luminous remember?" required maxLength={210} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/>
         <button className="btn btn-primary" disabled={!draft.title.trim()||!draft.text.trim()}>Save correction</button>
       </form>}
       {cloud && <>

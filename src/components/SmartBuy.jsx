@@ -1,3 +1,4 @@
+import { LuminousMark } from './LuminousMark.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ShoppingBag, ExternalLink } from 'lucide-react';
 import { apiFetch } from '../services/apiClient.js';
@@ -117,7 +118,7 @@ export default function SmartBuy({product,links,storesOnly,imageUrl}){
         <input aria-label="What matters most" maxLength={150} value={priority} placeholder="e.g. battery life" disabled={busy}
           onChange={e=>setPriority(e.target.value)}/>
       </div>
-      <button type="submit" disabled={busy}>{busy?'Checking sources…':limit?'Search up to '+money.format(limit):'Search prices & advice'}</button>
+      <button type="submit" disabled={busy}>{busy?<span className="luminous-thinking"><LuminousMark size={24} state="processing"/>Checking sources…</span>:limit?'Search up to '+money.format(limit):'Search prices & advice'}</button>
     </form>
     {error && <p role="alert">{error}</p>}
     {guide && <div className="buy-report">

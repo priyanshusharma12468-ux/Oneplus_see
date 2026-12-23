@@ -11,7 +11,7 @@ export function downloadModel(id, model) {
   canvas{width:100%;height:48vh;touch-action:none;background:radial-gradient(#16415c,#091722);border-radius:24px}
   button,select{background:#163247;color:inherit;border:1px solid #447689;border-radius:15px;padding:10px;margin:3px}
   label{display:block}input{accent-color:#67e8f9;vertical-align:middle}small{color:#85d9ed}</style>
-  <small>LUMIO · SEETHROUGH · OFFLINE</small><h2>${title} · Conceptual model</h2>
+  <small>Luminous · SEETHROUGH · OFFLINE</small><h2>${title} · Conceptual model</h2>
   <canvas aria-label="Rotate by dragging. Pinch to zoom."></canvas>
   <select aria-label="Component"></select><button id="reset">Reset</button>
   <button id="play">Play / pause</button><button id="flow">Flow</button>

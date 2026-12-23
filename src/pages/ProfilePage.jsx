@@ -25,7 +25,7 @@ function Learn({owner}) {
     if (owner===currentOwner()) setMind(updateMind(s=>feedback(s,answer,detail,rating,issues)));
   }
   return <section className="account-glass mind-survey">
-    <h2>LUMIO Learn</h2>
+    <h2>Luminous Learn</h2>
     <p>{mind.pending.question}</p>
     <div role="group" aria-label="Rate the experience">{[1,2,3,4,5].map(n=>
       <button key={n} className="btn" aria-label={n+' stars'} aria-pressed={n===rating} onClick={()=>setRating(n===rating?0:n)}>

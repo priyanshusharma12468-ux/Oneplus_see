@@ -1,3 +1,4 @@
+import { LuminousMark } from './LuminousMark.jsx';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {currentOwner} from '../utils/identity.js';
 import {cached} from '../performance/cache.js';
@@ -306,7 +307,7 @@ export default function Scan360({file,onClose}){
       {message && (review || model || blob) && <p role="status">{message}</p>}
     {waiting&&!model ? <div className="mesh-card"><h2>Waiting for a free GPU</h2><progress aria-label="Waiting for GPU"/></div> : job&&!model&&!blob ? <div className="mesh-card" role="status">
       <small>{provider==='kaggle'?'KAGGLE GPU':'GPU'}</small>
-      <h2>Building your 3D model</h2><progress aria-label="Reconstructing"/>
+      <LuminousMark size={58} state="generating"/><h2>Building your 3D model</h2><progress aria-label="Reconstructing"/>
       <p>{stages[stage] || 'Preparing reconstruction…'}</p>
       {provider==='kaggle' && <p>The model opens automatically. To resume in this tab, return to Open 3D model.</p>}
     </div> : model||blob ? <>

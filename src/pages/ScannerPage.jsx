@@ -1,3 +1,5 @@
+import { cameraState } from '../logo/AIStateController.js';
+import { LuminousMark, StatusMark } from '../components/LuminousMark.jsx';
 import { modeUsed } from '../services/intelligence.js';
 import { ModeTrack, Motion, Presence } from '../components/Motion.jsx';
 import { useAnimationPerformance } from '../hooks/useAnimation.js';
@@ -16,7 +18,6 @@ import {
   Clock,
   Crop,
   Image as ImageIcon,
-  Loader2,
   RefreshCw,
   Search,
   Settings,
@@ -302,7 +303,7 @@ export default function ScannerPage() {
         };
         upsertLocalScan(enrichedResult);
         triggerFeedback('success');
-        navigate(`/results/${result.scanId}`, { state: { owner:currentOwner(), scan: enrichedResult } });
+        navigate(`/results/${result.scanId}`, { state: { owner:currentOwner(), scan: enrichedResult, completed:true } });
       } catch (err) {
         if (!controller.signal.aborted && err.code !== 'ABORTED') {
           const message = err.message || 'Image analysis failed.';
@@ -539,6 +540,7 @@ export default function ScannerPage() {
   const notice=modeNotice && <div className="camera-mode-notice" key={modeNotice.label} role="status">{modeNotice.label}</div>;
   const reviewing=Boolean(previewUrl && !isTwoFrameCompare);
   const frozen=reviewing || analyzing;
+  const activity=cameraState({analyzing,mode,cameraActive,translationState,analysisError,stageLabel});
 
   if (exploring) {
     const Editor = mode === 'translate' ? Translation : mode === 'simulate' ? VisualSimulation : SeeThrough;
@@ -640,17 +642,21 @@ export default function ScannerPage() {
           <button type="button" className="osee-glass-pill osee-retake" onClick={retake}>
             <RefreshCw size={16}/>Retake
           </button>
-          <button type="button" className="osee-glass-pill osee-review-ai" aria-label="Ask AI"
+          <div className="osee-glass-pill osee-review-ai">
+          <StatusMark lightweight state={activity} detail={analyzing?stageLabel:analysisError}/>
+          <button type="button" aria-label="Ask Luminous"
             aria-expanded={showPromptBar} disabled={analyzing}
             onClick={()=>setShowPromptBar(open=>!open)}>
-            {analyzing ? <Loader2 size={17} className="spin-icon"/> : <Sparkles size={17}/>} AI
+            Ask Luminous
           </button>
+          </div>
         </Motion> : <>
         <div className="osee-camera-topbar osee-camera-topbar--look">
           {isTwoFrameCompare && anyCompareSlotsFilled && (
             <button type="button" className="osee-cam-chip osee-cam-chip--edge" onClick={retake}>Reset</button>
           )}
           <div className="osee-cam-cluster">
+            <StatusMark state={activity} lightweight={cameraActive} detail={analyzing?stageLabel:analysisError}/>
             <button
               type="button"
               className={`osee-cam-iconbtn ${torchOn || screenLightOn ? 'is-on' : ''}`}
@@ -675,9 +681,9 @@ export default function ScannerPage() {
                 setToolsOpen(false);
               }}
               aria-expanded={showPromptBar}
-              aria-label="Ask AI"
+              aria-label="Ask Luminous"
             >
-              AI
+              <span className="luminous-name">Ask Luminous</span>
             </button>
 
             <button
@@ -778,7 +784,7 @@ export default function ScannerPage() {
             <button className="btn btn-ghost" onClick={() => setProductConsent(false)}>Cancel</button>
             <button className="btn btn-primary" onClick={() => enableNames(true)}>Enable Product ID</button>
           </>}>
-          <p>While Auto detect is open, LUMIO sends occasional stills of the object or centre of the frame to Gemini to read product labels. They won’t appear in scan history.</p>
+          <p>While Auto detect is open, Luminous sends occasional stills of the object or centre of the frame to Gemini to read product labels. They won’t appear in scan history.</p>
           <p>Turn this off in the camera settings menu.</p>
         </Modal>
 
@@ -830,7 +836,7 @@ export default function ScannerPage() {
                 placeholder={
                   reviewing ? 'Ask a question or tap ↑ to scan' : cameraActive
                     ? 'Ask about what you are scanning...'
-                    : 'Ask Luminous AI anything...'
+                    : 'Ask Luminous…'
                 }
                 disabled={analyzing}
                 style={{
@@ -888,7 +894,7 @@ export default function ScannerPage() {
         </Presence>
 
         {frozen && analyzing && <div className="osee-review-progress">
-          <AnimatedOseeSparkle size={42} label={prompt.trim()?'Answering your question…':stageLabel}/>
+          <AnimatedOseeSparkle state={activity} size={68} label={prompt.trim()?'Answering your question…':stageLabel}/>
         </div>}
         {reviewing && !analyzing && !cropperOpen && (
           <div className="osee-review-actions">
@@ -1335,7 +1341,7 @@ export default function ScannerPage() {
               <span className="osee-shutter-glow" aria-hidden="true" />
               <span className="osee-shutter-inner">
                 {analyzing ? (
-                  <Loader2 size={24} className="spin-icon" />
+                  <LuminousMark size={34} state={activity} lightweight/>
                 ) : (isTwoFrameCompare && bothCompareSlotsReady) || previewUrl ? (
                   mode === 'compare' ? <ArrowLeftRight size={22} /> : <Sparkles size={24} />
                 ) : isTwoFrameCompare ? (

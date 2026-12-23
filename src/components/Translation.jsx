@@ -1,3 +1,4 @@
+import { StatusMark } from './LuminousMark.jsx';
 import { scoped, personalStorage } from '../utils/identity.js';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, BookOpen, Languages, Loader2, Trash2, Volume2 } from 'lucide-react';
@@ -130,7 +131,7 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
     <main className="osee-mobile-viewport translator" onPointerDownCapture={trackLight} onPointerMoveCapture={trackLight}>
       <header className="tr-line">
         <button aria-label="Back to scanner" onClick={onClose}><ArrowLeft/></button>
-        <strong>Translate</strong>
+        <strong className="luminous-thinking"><StatusMark state={busy?'translating':'idle'}/> Translate</strong>
         <button disabled={busy} aria-pressed={history} onClick={()=>{setHistory(!history);setNotice('');}}><BookOpen/>Saved</button>
       </header>
       <div className="tr-scroll">
@@ -199,7 +200,7 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
           {follow && <form onSubmit={e=>{e.preventDefault();run(tab.toLowerCase());}}>
             <textarea disabled={busy} aria-label={tab} value={question} maxLength={500} onChange={e=>{setQuestion(e.target.value);setAnswer(null);}}
               placeholder={tab==='Ask'?'Ask about this text':'What would you like to say back?'}/>
-            <button className="tr-primary" disabled={busy||!question.trim()}>{tab==='Ask'?'Ask AI':'Draft reply in '+(languages[doc.target]||doc.target)}</button>
+            <button className="tr-primary" disabled={busy||!question.trim()}>{tab==='Ask'?'Ask Luminous':'Draft reply in '+(languages[doc.target]||doc.target)}</button>
             {answer && <><Passage label={tab==='Ask'?'Answer':'Draft reply'} text={answer.answer} lang={doc.target}/>
               {tab==='Reply' && doc.language!==doc.target && <Passage label="In the original language" text={answer.originalDraft} lang={doc.language}/>}</>}
           </form>}
