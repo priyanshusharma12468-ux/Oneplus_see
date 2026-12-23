@@ -48,15 +48,15 @@ export default function ProfilePage(){
         </div>
       </section>
       <section className="account-glass explorer-stats">
-        {[[ScanLine,scans.length,'Total scans'],[Sparkles,saved.length,'Saved'],[ChartNoAxesColumnIncreasing,days,'Days scanned']].map(([Icon,value,label])=>
-          <div key={label}><Icon/><strong>{loading||error?'—':value}</strong><small>{label}</small></div>)}
+        {[[ScanLine,scans.length,'Total scans','blue'],[Sparkles,saved.length,'Saved','violet'],[ChartNoAxesColumnIncreasing,days,'Days scanned','green']].map(([Icon,value,label,tone])=>
+          <div key={label}><Icon className="feature-icon" data-tone={tone}/><strong>{loading||error?'—':value}</strong><small>{label}</small></div>)}
       </section>
       <Link className="account-glass account-row discoveries" to="/history?tab=saved">
         <span className="discoveries-stack"><Bookmark/>{saved.filter(s=>s.imageUrl).slice(0,2).map(s=><img alt="" key={s.id||s.scanId} src={s.imageUrl}/>)}</span>
         <span className="account-copy"><strong>Saved Discoveries</strong><small>Your bookmarked objects, places and more.</small></span><ChevronRight/>
       </Link>
       <Link className="account-glass account-row" to="/shopping">
-        <span className="account-badge"><ShoppingBag/></span>
+        <span className="account-badge" data-tone="green"><ShoppingBag/></span>
         <span className="account-copy"><strong>Smart Buying</strong><small>Research products and track prices</small></span><ChevronRight/>
       </Link>
       {!user && <section className="account-glass identity-invite">

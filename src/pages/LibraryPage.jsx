@@ -44,6 +44,7 @@ function HistoryCard({ children, style, onClick, ...props }) {
   );
 }
 
+const filterTones = {saved:'blue', translate:'green', compare:'purple', inside:'blue', liked:'pink', important:'gold'};
 const HISTORY_BOXES = [
   {id:'compare', label:'Compare', icon:Copy, emptyTitle:'No comparisons yet', emptyDescription:'Use Compare to see two items side by side.'},
   {
@@ -178,7 +179,7 @@ export default function LibraryPage() {
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
       <header className="archive-heading">
-        <h1><Clock/>History</h1>
+        <h1><Clock className="feature-icon"/>History</h1>
         <label><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} type="search"
           placeholder="Search your scans…" aria-label="Search scan history"/></label>
       </header>
@@ -188,7 +189,7 @@ export default function LibraryPage() {
           const Icon=box?.icon || (id==='translate'?Languages:Box);
           return <button key={id} aria-pressed={activeBox===id}
             onClick={()=>box?handleSelectBox(id):navigate('/?mode='+id+'&saved=1')}>
-            {id!=='all' && <Icon size={15}/>}{box?.label || (id==='translate'?'Translate':'3D')}
+            {id!=='all' && <Icon className="feature-icon" data-tone={filterTones[id]}/>}{box?.label || (id==='translate'?'Translate':'3D')}
           </button>;
         })}
       </div>

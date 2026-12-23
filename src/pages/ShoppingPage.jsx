@@ -166,7 +166,7 @@ function Session({owner}){
   return <div className="osee-app-stage"><main className="osee-app-frame shopping">
     <header className="shop-row">
       <button aria-label="Back" onClick={()=>location.key==='default'?navigate('/'):navigate(-1)}><ArrowLeft size={19}/></button>
-      <h1><ShoppingBag size={21}/>Smart Buying</h1>
+      <h1><ShoppingBag className="feature-icon" data-tone="green"/>Smart Buying</h1>
       <button aria-label="Watchlist" onClick={()=>setPanel('Watchlist')} disabled={!!status}><Bookmark size={17}/>{shelf.watch.length}</button>
     </header>
     <nav>{['Search','Watchlist','History'].map(v=><button key={v} aria-pressed={panel===v} disabled={!!status} onClick={()=>setPanel(v)}>{v}</button>)}</nav>

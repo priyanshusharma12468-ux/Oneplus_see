@@ -692,7 +692,7 @@ export default function ResultsPage() {
                   {/* Side-by-Side Comparison Metrics */}
                   {Array.isArray(comparison.metrics) && comparison.metrics.length > 0 && (
                     <section className="osee-card">
-                      <div className="osee-card-kicker">{comparison.comparisonType || 'Side by side'} · {comparison.metrics.length} criteria</div>
+                      <div className="osee-card-kicker"><ArrowLeftRight className="feature-icon" data-tone="pink"/> {comparison.comparisonType || 'Side by side'} · {comparison.metrics.length} criteria</div>
                       {comparison.metrics.some(row => row.itemA === 'Unknown' || row.itemB === 'Unknown') && (
                         <p className="osee-compare-hint">For missing details, try Two Frame with a clear photo of each label or spec sheet.</p>
                       )}
@@ -905,7 +905,7 @@ export default function ResultsPage() {
                   {/* Card 2: Nutrition Level (5-Segment Bars) */}
                   {nutrition.levels?.length > 0 && (
                     <section className="osee-card">
-                      <div className="osee-card-kicker">Nutrition level</div>
+                      <div className="osee-card-kicker"><Flame className="feature-icon" data-tone="gold"/> Nutrition level</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                         {nutrition.levels.map((macro) => (
                           <div key={macro.name} className="osee-macro-row">
@@ -937,7 +937,7 @@ export default function ResultsPage() {
                   {/* Card 3: Nutritional Highlights */}
                   {nutrition.highlights?.length > 0 && (
                     <section className="osee-card osee-card--food-hl">
-                      <div className="osee-card-kicker">Nutritional highlights</div>
+                      <div className="osee-card-kicker"><Leaf className="feature-icon" data-tone="green"/> Nutritional highlights</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         {nutrition.highlights.map((hl) => (
                           <div key={hl.title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -959,7 +959,7 @@ export default function ResultsPage() {
                   {/* Card 4: Health Tips */}
                   {nutrition.healthTips?.length > 0 && (
                     <section className="osee-card">
-                      <div className="osee-card-kicker">Health tips</div>
+                      <div className="osee-card-kicker"><Lightbulb className="feature-icon" data-tone="violet"/> Health tips</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {nutrition.healthTips.map((tip, idx) => (
                           <div key={idx} className="osee-tip-box osee-tip-box--amber">
@@ -1194,7 +1194,7 @@ export default function ResultsPage() {
               {/* Grounding Sources (if any) */}
               {Array.isArray(scan.sources) && scan.sources.length > 0 && (
                 <section className="osee-card">
-                  <div className="osee-card-kicker">Sources & verification</div>
+                  <div className="osee-card-kicker"><BookOpen className="feature-icon" data-tone="blue"/> Sources & verification</div>
                   <ul style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {scan.sources.map((src, idx) => (
                       <li
@@ -1228,7 +1228,7 @@ export default function ResultsPage() {
               {/* Quick Follow-Up Questions */}
               {Array.isArray(scan.suggestedQuestions) && scan.suggestedQuestions.length > 0 && (
                 <section className="osee-card">
-                  <div className="osee-card-kicker">Ask follow-up</div>
+                  <div className="osee-card-kicker"><Sparkles className="feature-icon" data-tone="purple"/> Ask follow-up</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {scan.suggestedQuestions.map((question) => (
                       <button

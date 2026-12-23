@@ -1,7 +1,7 @@
 import { saveUserPreferences } from '../utils/preferences.js';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Download, Sparkles } from 'lucide-react';
+import { ArrowLeft, Download, Sparkles, SlidersHorizontal, BrainCircuit, ChartNoAxesColumnIncreasing } from 'lucide-react';
 import { currentOwner } from '../utils/identity.js';
 import { improvementProposals, readMind, remember, resetMind, semanticRequest, updateMind } from '../services/intelligence.js';
 import { useAuth } from '../context/authContextValue.js';
@@ -70,7 +70,7 @@ function Center({owner,guest,cloud}){
       <h1>Intelligence Center</h1>
     </header>
     <section className="account-glass">
-      <h2><Sparkles size={18}/> Thinking</h2>
+      <h2><Sparkles className="feature-icon"/> Thinking</h2>
       <label>Scan and chat reasoning
         <select className="input-field" value={state.reasoning} onChange={e=>change(s=>{s.reasoning=e.target.value;})}>
           {Object.entries({auto:'Adaptive',instant:'Instant',fast:'Fast',balanced:'Balanced',deep:'Deep Think',research:'Research',verification:'Verification'}).map(([key,name])=>
@@ -81,7 +81,7 @@ function Center({owner,guest,cloud}){
       <Link to="/settings/personal">Interests and explanation style →</Link>
     </section>
     <section className="account-glass">
-      <h2>Personalization</h2>
+      <h2><SlidersHorizontal className="feature-icon" data-tone="blue"/> Personalization</h2>
       {switches.map(([key,title,help])=><label className="mind-switch" key={key}>
         <span>{title}<small>{help}</small>{key==='surveys' && state.surveys && <small>{state.scanProgress} of 2 scans toward your next question</small>}</span>
         <input type="checkbox" role="switch" checked={state[key]} onChange={e=>change(s=>{
@@ -97,7 +97,7 @@ function Center({owner,guest,cloud}){
     </section>
     {error && <p role="alert">{error}</p>}
     <section className="account-glass">
-      <h2>Memory · {items.length}</h2>
+      <h2><BrainCircuit className="feature-icon" data-tone="purple"/> Memory · {items.length}</h2>
       <small>Corrections replace earlier notes on the same subject. They are personal guidance and have not been independently verified.</small>
       {state.enabled && <form onSubmit={e=>{
         e.preventDefault();
@@ -131,7 +131,7 @@ function Center({owner,guest,cloud}){
       </details>)}
     </section>
     <section className="account-glass">
-      <h2>Learning activity</h2>
+      <h2><ChartNoAxesColumnIncreasing className="feature-icon" data-tone="green"/> Learning activity</h2>
       <small>Scan and chat requests measured while learning was enabled</small>
       <div className="mind-data">
         <span>Completed <b>{stats.success}</b></span><span>Failed <b>{stats.failed}</b></span>

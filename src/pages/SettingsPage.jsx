@@ -19,7 +19,7 @@ import '../styles/account.css';
 
 const topics=['Technology','Education','Shopping','Travel','Food','Science','Fashion','Nature','Engineering'];
 const categories=[
-  ['personal','Personalization',Sparkles,'violet','Your interests and explanation style'],
+  ['personal','Personal Intelligence',Sparkles,'violet','Your interests and explanation style'],
   ['performance','Performance & battery',BatteryCharging,'green','Camera quality, analysis and motion'],
   ['storage','Storage & offline',HardDrive,'blue','Downloads, saved images and cache'],
   ['camera','Camera',Camera,'blue','Startup mode, capture and cropping'],
@@ -172,7 +172,7 @@ export default function SettingsPage(){
                 <ChevronRight/>
               </Link>;
             })}
-            {ids.includes('personal')&&<Link className="account-row" to="/profile/intelligence">
+            {ids.includes('personal')&&<Link className="account-row" data-tone="pink" to="/profile/intelligence">
               <span className="account-badge"><BrainCircuit/></span>
               <span className="account-copy"><strong>Intelligence Center</strong><small>Memory, reasoning and feedback</small></span>
               <ChevronRight/>

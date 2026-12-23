@@ -1236,7 +1236,7 @@ export default function ScannerPage() {
               if (target) requestAnimationFrame(()=>target.focus({preventScroll:true}));
             }}>
             <div className="mode-window" ref={rail}>
-            {OSEE_MODES.map(({ id, label, icon: Icon }, index) => {
+            {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }, index) => {
               const active = mode === id;
               return (
                 <button
@@ -1249,7 +1249,7 @@ export default function ScannerPage() {
                   onClick={() => selectMode(index)}
                 >
                   {active && modeHighlight}
-                  <span className="osee-mode-thumb" aria-hidden="true">
+                  <span className="osee-mode-thumb feature-icon" style={{background:badgeBg}} aria-hidden="true">
                     <Icon size={14} />
                   </span>
                   {label}

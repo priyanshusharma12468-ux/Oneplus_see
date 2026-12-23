@@ -1,6 +1,5 @@
 .account-page {
   --ink:#5647c5;
-  --tint:#6659df;
   display:grid;
   grid-template-columns:minmax(0,1fr);
   gap:23px;
@@ -8,11 +7,6 @@
   padding-bottom:16px;
 }
 [data-theme=dark] .account-page { --ink:#b6afff }
-.account-page [data-tone=blue] {--tint:#3674ce}
-.account-page [data-tone=pink] {--tint:#cd457f}
-.account-page [data-tone=gold] {--tint:#ca7919}
-.account-page [data-tone=green] {--tint:#148a77}
-.account-page [data-tone=purple] {--tint:#9148c8}
 .account-page h1,.account-page h2 {letter-spacing:-.035em;line-height:1.25}
 .account-page h1 {font-size:25px}
 .account-page h2 {font-size:17px;margin:0 3px 10px}
@@ -68,10 +62,6 @@
 .account-badge,.account-row img {
   width:37px;height:37px;display:grid;place-items:center;border-radius:13px;flex:none;
   object-fit:cover;color:white
-}
-.account-badge {
-  background:linear-gradient(145deg,#ffffff42,transparent 52%),var(--tint);
-  box-shadow:inset 0 1px 2px #ffffff7a,inset 0 -1px 2px #17285126,0 3px 7px color-mix(in srgb,var(--tint) 16%,transparent)
 }
 .account-badge svg {width:19px;height:19px}
 .profile-empty {display:grid;justify-items:center;gap:9px;padding:22px;font-size:14px}
