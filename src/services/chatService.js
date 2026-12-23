@@ -1,10 +1,15 @@
+import { intelligentRequest } from './intelligence.js';
 import { apiFetch } from './apiClient.js';
 
 export const chatService = {
-  async sendMessage({ conversationId = null, scanId = null, message = '', imageFile = null }) {
+  sendMessage(options) {
+    return intelligentRequest('chat', options.message || '', intelligence => chatService.send({...options,intelligence}));
+  },
+  async send({ intelligence, conversationId = null, scanId = null, message = '', imageFile = null }) {
     if (imageFile) {
       const formData = new FormData();
       formData.append('image', imageFile);
+      formData.append('intelligence', JSON.stringify(intelligence));
       formData.append('message', message || '');
       if (conversationId) formData.append('conversationId', conversationId);
       if (scanId) formData.append('scanId', scanId);
@@ -17,7 +22,7 @@ export const chatService = {
 
     return apiFetch('/api/chat', {
       method: 'POST',
-      body: JSON.stringify({ conversationId, scanId, message }),
+      body: JSON.stringify({ conversationId, scanId, message, intelligence }),
     });
   },
 

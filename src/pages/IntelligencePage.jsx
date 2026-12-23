@@ -1,0 +1,168 @@
+import { saveUserPreferences } from '../utils/preferences.js';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowLeft, Download, Sparkles } from 'lucide-react';
+import { currentOwner } from '../utils/identity.js';
+import { improvementProposals, readMind, remember, resetMind, semanticRequest, updateMind } from '../services/intelligence.js';
+import { useAuth } from '../context/authContextValue.js';
+import { Motion } from '../components/Motion.jsx';
+import '../styles/account.css';
+
+const switches = [
+  ['enabled','Personal memory','Save short scan summaries and chat answers here. Relevant excerpts may be sent to Gemini. Avoid sensitive details.'],
+  ['learn','Learn from usage','Rank suggestions by modes used and measure chat and scan requests on this device.'],
+  ['vision','Camera suggestions','Offer relevant actions on a detected object. You choose when to switch.'],
+  ['surveys','LUMIO Learn','Occasionally ask for feedback on Profile. Answers stay in this browser.'],
+];
+
+export default function IntelligencePage(){
+  const { user } = useAuth();
+  return <Center key={currentOwner()} owner={currentOwner()} guest={!user} cloud={Boolean(user && !user.isLocal)}/>;
+}
+
+function Center({owner,guest,cloud}){
+  const [state,setState] = useState(readMind);
+  const {state:route} = useLocation();
+  const [draft,setDraft] = useState(()=>({title:route?.subject?.slice(0,100)||'',text:''}));
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  function change(fn) {
+    if (currentOwner()!==owner) return;
+    try { setState(updateMind(fn)); setError(''); }
+    catch { setError('Could not save changes. Check browser storage.'); }
+  }
+  async function index(item) {
+    setBusy(true);
+    try {
+      if (item) {
+        await semanticRequest({action:'index',id:item.id,text:item.title+' — '+item.text,days:state.days});
+        change(s=>{
+          const note=s.items.find(row=>row.id===item.id);
+          if (note) note.indexed=true;
+          s.semantic=true;
+          s.hasIndex=true;
+        });
+      } else {
+        await semanticRequest({action:'clear'});
+        change(s=>{
+          s.semantic=false;
+          s.hasIndex=false;
+          s.items.forEach(row=>delete row.indexed);
+        });
+      }
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+  const {stats,items,answers} = state;
+  const ratings = answers.map(a=>a.rating).filter(Boolean);
+  const votes = answers.filter(a=>a.answer==='yes'||a.answer==='no');
+  function download(){
+    const url = URL.createObjectURL(new Blob([JSON.stringify(readMind(),null,2)],{type:'application/json'}));
+    const link = document.createElement('a');
+    link.href=url;
+    link.download='lumio-intelligence.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  return <Motion effect="settings" className="account-page mind">
+    <header className="account-header">
+      <Link to="/profile" className="account-icon" aria-label="Profile"><ArrowLeft/></Link>
+      <h1>Intelligence Center</h1>
+    </header>
+    <section className="account-glass">
+      <h2><Sparkles size={18}/> Thinking</h2>
+      <label>Scan and chat reasoning
+        <select className="input-field" value={state.reasoning} onChange={e=>change(s=>{s.reasoning=e.target.value;})}>
+          {Object.entries({auto:'Adaptive',instant:'Instant',fast:'Fast',balanced:'Balanced',deep:'Deep Think',research:'Research',verification:'Verification'}).map(([key,name])=>
+            <option key={key} value={key}>{name}</option>)}
+        </select>
+      </label>
+      <small>Adaptive chooses effort for each request. Research can use Google Search. Verification checks claims and may still miss errors.</small>
+      <Link to="/settings/personal">Interests and explanation style →</Link>
+    </section>
+    <section className="account-glass">
+      <h2>Personalization</h2>
+      {switches.map(([key,title,help])=><label className="mind-switch" key={key}>
+        <span>{title}<small>{help}</small></span>
+        <input type="checkbox" role="switch" checked={state[key]} onChange={e=>change(s=>{
+          s[key]=e.target.checked;
+          if (!s.surveys) delete s.pending;
+        })}/>
+      </label>)}
+      <small>{guest?'Guest data lasts for this tab.':'Saved on this browser under your ID.'} Disabling stops future use. Reset removes stored data.</small>
+      <label>Keep notes and feedback
+        <select className="input-field" value={state.days} onChange={e=>change(s=>{s.days=Number(e.target.value);})}>
+          {[7,30,90].map(n=><option key={n} value={n}>{n} days</option>)}
+        </select>
+      </label>
+    </section>
+    {error && <p role="alert">{error}</p>}
+    <section className="account-glass">
+      <h2>Memory · {items.length}</h2>
+      <small>Corrections replace earlier notes on the same subject. They are personal guidance and have not been independently verified.</small>
+      {state.enabled && <form onSubmit={e=>{
+        e.preventDefault();
+        change(s=>remember(s,'correction',draft.title,draft.text));
+        setDraft({title:'',text:''});
+      }}>
+        <input className="input-field" aria-label="Subject" placeholder="Object or topic" required maxLength={100} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
+        <textarea className="input-field" aria-label="Correction" placeholder="What should LUMIO remember?" required maxLength={210} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/>
+        <button className="btn btn-primary" disabled={!draft.title.trim()||!draft.text.trim()}>Save correction</button>
+      </form>}
+      {cloud && <>
+        <small>Indexing sends the selected note to Gemini and saves its vector in Supabase. When local matching misses, Gemini embeds your query to search these vectors. Edits and deletions stop matching immediately. Clear the index to remove all vectors.</small>
+        {state.hasIndex && <label className="mind-switch">Semantic matching
+          <input type="checkbox" disabled={!state.enabled} checked={state.enabled && state.semantic} onChange={e=>change(s=>{s.semantic=e.target.checked;})}/>
+        </label>}
+        <button className="btn" disabled={busy} onClick={()=>index(null)}>Clear cloud index</button>
+      </>}
+      {items.map(item=><details key={item.id}>
+        <summary>{item.title}</summary>
+        <small>{item.kind} · {new Date(item.time).toLocaleDateString()}</small>
+        {cloud && state.enabled && <button type="button" className="btn" disabled={busy || item.indexed} onClick={()=>index(item)}>{item.indexed?"Indexed":"Index this note"}</button>}
+        <form onSubmit={e=>{
+          e.preventDefault();
+          const text = new FormData(e.currentTarget).get('text');
+          change(s=>remember(s,'correction',item.title,text));
+        }}>
+          <textarea className="input-field" aria-label="Memory text" disabled={!state.enabled} name="text" maxLength={210} defaultValue={item.text} required/>
+          <div>{state.enabled && <button className="btn" type="submit">Update</button>}
+            <button className="btn" type="button" onClick={()=>change(s=>{s.items=s.items.filter(row=>row.id!==item.id);})}>Delete</button></div>
+        </form>
+      </details>)}
+    </section>
+    <section className="account-glass">
+      <h2>Learning activity</h2>
+      <small>Scan and chat requests measured while learning was enabled</small>
+      <div className="mind-data">
+        <span>Completed <b>{stats.success}</b></span><span>Failed <b>{stats.failed}</b></span>
+        <span>Mean duration <b>{stats.success?Math.round(stats.ms/stats.success)+' ms':'—'}</b></span>
+        <span>Reported tokens <b>{stats.success?stats.tokens:'—'}</b></span>
+        <span>With memories <b>{stats.hits}</b></span><span>Yes responses <b>{votes.length?votes.filter(a=>a.answer==='yes').length+' / '+votes.length:'—'}</b></span>
+      </div>
+      {ratings.length>0 && <p>Average rating · {(ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)} / 5</p>}
+      {state.learn && improvementProposals(answers).map(({issue,count,label,value})=>
+        <div key={issue}><small>{issue} · reported {count} times</small>
+          <button className="btn" onClick={()=>{
+            if (value==='verification' || value==='fast') change(s=>{s.reasoning=value;});
+            else saveUserPreferences({explanationStyle:value});
+            setError('Preference updated.');
+          }}>{label}</button>
+        </div>)}
+      {answers.map(row=><details key={row.time}><summary>{row.question}</summary><p>{row.answer} {row.rating?row.rating+"/5":""} {row.detail}</p><small>{row.issues?.join(", ")}</small>
+        <button className="btn" onClick={()=>change(s=>{s.answers=s.answers.filter(a=>a.time!==row.time);})}>Delete</button>
+      </details>)}
+      <button className="btn" onClick={download}><Download size={16}/> Export data</button>
+      <button className="btn" disabled={busy} onClick={async()=>{
+        if(window.confirm('Delete local memories, feedback, usage statistics and Intelligence Center preferences?')){
+          if (state.hasIndex) {
+            try { await semanticRequest({action:'clear'}); }
+            catch { setError('Could not clear the cloud index. Local data was reset. Retry Clear cloud index.'); }
+          }
+          if (currentOwner()!==owner) return;
+          setState(resetMind());setDraft({title:'',text:''});
+        }
+      }}>Reset personalization</button>
+    </section>
+  </Motion>;
+}

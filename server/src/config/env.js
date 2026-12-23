@@ -21,6 +21,7 @@ const envSchema = z.object({
   SIMULATION_OPENAI_API_KEY: z.string().trim().default(''),
   SIMULATION_OPENAI_MODEL: z.string().trim().min(1).default('gpt-image-2.5-flare'),
   GEMINI_IMAGE_MODEL: z.string().default('gemini-3.1-flash-image'),
+  GEMINI_EMBEDDING_MODEL: z.string().trim().optional(),
   GEMINI_MODEL_FAST: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_MODEL_REASONING: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_MODEL_FALLBACK: z.string().default('gemini-3-flash-preview'),
@@ -32,6 +33,8 @@ const envSchema = z.object({
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(200),
   AI_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(80),
   PUBLIC_AI_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(80),
+  AI_STANDARD_TOKENS: z.coerce.number().int().min(1024).max(8192).default(3072),
+  AI_DEEP_TOKENS: z.coerce.number().int().min(2048).max(16384).default(6144),
   AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(25000),
   AGENT_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(1),
 });

@@ -1,3 +1,4 @@
+import { feedback, readMind, updateMind } from '../services/intelligence.js';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel,currentOwner} from '../utils/identity.js';
 import { useState } from 'react';
@@ -12,6 +13,32 @@ import '../styles/account.css';
 function initials(name) {
   const words=String(name || 'Guest').trim().split(/\s+/);
   return (words.length>1 ? words[0][0]+words.at(-1)[0] : words[0].slice(0,2)).toUpperCase();
+}
+
+function Learn({owner}) {
+  const [mind,setMind] = useState(readMind);
+  const [detail,setDetail] = useState('');
+  const [rating,setRating] = useState(0);
+  const [issues,setIssues] = useState([]);
+  if (!mind.surveys || !mind.pending) return null;
+  function respond(answer) {
+    if (owner===currentOwner()) setMind(updateMind(s=>feedback(s,answer,detail,rating,issues)));
+  }
+  return <section className="account-glass mind-survey">
+    <h2>LUMIO Learn</h2>
+    <p>{mind.pending.question}</p>
+    <div role="group" aria-label="Rate the experience">{[1,2,3,4,5].map(n=>
+      <button key={n} className="btn" aria-label={n+' stars'} aria-pressed={n===rating} onClick={()=>setRating(n===rating?0:n)}>
+        <Star size={17} fill={n<=rating?'currentColor':'none'}/>
+      </button>)}</div>
+    <details><summary>What could improve?</summary>
+      {['Incorrect identification','Too brief','Too detailed','Too slow'].map(issue=>
+        <label key={issue}><input type="checkbox" checked={issues.includes(issue)}
+          onChange={e=>setIssues(e.target.checked?[...issues,issue]:issues.filter(v=>v!==issue))}/> {issue}</label>)}
+    </details>
+    <input className="input-field" placeholder="Optional feedback" aria-label="Feedback" maxLength={240} value={detail} onChange={e=>setDetail(e.target.value)}/>
+    <div>{['yes','no','skip'].map(answer=><button key={answer} className="btn" onClick={()=>respond(answer)}>{answer}</button>)}</div>
+  </section>;
 }
 
 export default function ProfilePage(){
@@ -55,6 +82,11 @@ export default function ProfilePage(){
         <p>Keep your scans and preferences separate. Guest scans stay in this tab.</p>
         <div><Link to="/auth?new" className="identity-primary">Create ID</Link><Link to="/auth">Sign in</Link></div>
       </section>}
+      <Link className="account-glass account-row" to="/profile/intelligence">
+        <span className="account-badge"><Star/></span>
+        <span className="account-copy"><strong>Intelligence Center</strong><small>Thinking, memory and learning</small></span><ChevronRight/>
+      </Link>
+      <Learn key={currentOwner()} owner={currentOwner()}/>
       <Link className="account-glass account-row" to="/settings/personal">
         <span className="account-badge"><Star/></span>
         <span className="account-copy"><strong>Personal Intelligence</strong><small>Interests and explanation style</small></span><ChevronRight/>

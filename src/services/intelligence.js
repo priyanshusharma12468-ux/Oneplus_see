@@ -1,0 +1,185 @@
+import { currentOwner, personalStorage, scoped } from '../utils/identity.js';
+import { loadUserPreferences } from '../utils/preferences.js';
+
+const day = 86400000;
+const key = () => scoped('lumio.intelligence.v1');
+const nextSurvey = () => 5 + Math.floor(Math.random()*6);
+const blank = () => ({
+  semantic:false, enabled:false, learn:false, surveys:false, vision:true, reasoning:'auto', days:30,
+  items:[], answers:[], modes:{}, interactions:0, due:nextSurvey(), after:0,
+  stats:{success:0,failed:0,ms:0,tokens:0,hits:0},
+});
+
+export function readMind() {
+  try {
+    const state = {...blank(), ...JSON.parse(personalStorage().getItem(key()))};
+    const cutoff = Date.now() - state.days*day;
+    if (state.pending?.time < cutoff) {
+      delete state.pending;
+      personalStorage().setItem(key(),JSON.stringify(state));
+    }
+    for (const list of ['items','answers']) {
+      const kept = state[list].filter(row => row.time > cutoff);
+      if (kept.length !== state[list].length) {
+        state[list] = kept;
+        personalStorage().setItem(key(), JSON.stringify(state));
+      }
+    }
+    return state;
+  } catch { return blank(); }
+}
+
+export function updateMind(change) {
+  const state = readMind();
+  change(state);
+  personalStorage().setItem(key(),JSON.stringify(state));
+  return readMind();
+}
+
+export function resetMind() {
+  personalStorage().removeItem(key());
+  return blank();
+}
+
+const norm = str => str.normalize('NFKC').toLowerCase().trim();
+function words(str) {
+  return new Set((norm(str).match(/[\p{L}\p{N}]+/gu) || []).filter(w =>
+    w.length > 1 && !/^(the|this|that|are|what|how|for|and|was|can|you|with|from|about|is|my|it|to|of)$/.test(w)));
+}
+
+export function remember(state, kind, title, text) {
+  if (!state.enabled || typeof title!=='string' || typeof text!=='string' || !title.trim() || !text.trim()) return;
+  const subject = title.trim().slice(0,100);
+  const same = item => norm(item.title) === norm(subject);
+  // Supersede earlier claims about the same subject instead of sending both.
+  if (kind !== 'correction' && state.items.some(item => same(item) && item.kind === 'correction')) return;
+  const item = {id:crypto.randomUUID(),kind,title:subject,text:text.trim().slice(0,210),time:Date.now()};
+  state.items = [item,...state.items.filter(row => !same(row))].slice(0,60);
+}
+
+export function retrieve(state, query) {
+  if (!state.enabled) return [];
+  const terms = words(query);
+  return state.items.map(item => {
+    const title = words(item.title);
+    const all = words(item.title+' '+item.text);
+    let matches = 0;
+    for (const term of terms) matches += title.has(term) ? 3 : all.has(term) ? 1 : 0;
+    const age = (Date.now()-item.time)/day;
+    const score = age >= state.days ? 0 : matches * (item.kind==='correction' ? 2 : 1)/(1+age/state.days);
+    return {item,score};
+  }).filter(row=>row.score>0).sort((a,b)=>b.score-a.score).slice(0,3)
+    .map(({item})=>({kind:item.kind,text:item.title+' — '+item.text}));
+}
+
+export function modeUsed(mode) {
+  try {
+    const state = readMind();
+    if (state.learn) updateMind(s=>{ s.modes[mode]=(s.modes[mode]||0)+1; });
+  } catch { /* Storage must never block the camera. */ }
+}
+
+export function suggestion(label, multiple, state) {
+  if (!state.vision) return null;
+  const modes = multiple ? ['compare'] : [];
+  if (/laptop|phone|keyboard|clock|tv|mouse|camera|microwave|car|truck|motorcycle|bicycle/.test(label)) modes.push('inside');
+  if (/book|sign|text|document|menu|label/.test(label)) modes.push('translate');
+  if (/sofa|couch|bed|chair|table|vase|handbag|tie/.test(label)) modes.push('simulate');
+  return modes.sort((a,b)=>state.learn ? (state.modes[b]||0)-(state.modes[a]||0) : 0)[0];
+}
+
+export function feedback(state, answer, detail = '', rating = 0, issues = []) {
+  if (!state.pending) return;
+  if (answer!=='skip') state.answers = [{...state.pending,answer,rating,issues,detail:detail.trim().slice(0,240),time:Date.now()}, ...state.answers].slice(0,30);
+  delete state.pending;
+  state.after = Date.now()+day;
+  state.due = state.interactions+nextSurvey();
+}
+
+export async function semanticRequest(payload, signal) {
+  const owner = currentOwner();
+  const {apiFetch} = await import('./apiClient.js');
+  if (currentOwner() !== owner) throw new Error('Account changed.');
+  return apiFetch('/api/memory',{method:'POST',body:JSON.stringify(payload),signal});
+}
+
+export function mergeMatches(state, memories, ids) {
+  const unique = new Map(memories.map(m=>[norm(m.text),m]));
+  for (const id of ids) {
+    const item = state.items.find(row=>row.id===id && row.indexed);
+    if (!item) continue;
+    const text = item.title+' — '+item.text;
+    unique.set(norm(text),{kind:item.kind,text});
+  }
+  return [...unique.values()].slice(0,3);
+}
+
+export async function intelligentRequest(kind, query, send) {
+  const owner = currentOwner();
+  const state = readMind();
+  const start = performance.now();
+  let memories = retrieve(state, query);
+  if (state.enabled && state.semantic && query.trim() && memories.length===0 && state.items.some(item=>item.indexed)) {
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),1200);
+    try {
+      const {ids} = await semanticRequest({action:'match',text:query.slice(0,320)}, controller.signal);
+      const latest = readMind();
+      if (latest.enabled && latest.semantic) memories = mergeMatches(latest,memories,ids);
+    } catch { /* Local retrieval remains available offline. */ }
+    finally { clearTimeout(timeout); }
+    if (currentOwner()!==owner) throw new Error('Account changed.');
+  }
+  const survey = state.surveys && !state.pending && state.interactions+1 >= state.due && Date.now() >= state.after;
+  const options = {memories,survey,reasoning:state.reasoning,style:loadUserPreferences().explanationStyle};
+  let result;
+  try {
+    result = await send(options);
+    if (owner !== currentOwner()) throw new Error('Account changed.');
+    return result;
+  } finally {
+    // Always recheck consent after async work. A late result cannot recreate a cleared profile.
+    if (owner === currentOwner() && (state.enabled || state.learn || state.surveys)) {
+      try {
+        const current = readMind();
+        if (current.enabled || current.learn || current.surveys) updateMind(s=>{
+          if (state.learn && s.learn) {
+            if (!result) { s.stats.failed++; return; }
+            s.stats.success++;
+            s.stats.ms += Math.round(performance.now()-start);
+            s.stats.tokens += result.intelligence?.tokens || 0;
+            if (memories.length) s.stats.hits++;
+          }
+          if (!result) return;
+          if (state.enabled && s.enabled) {
+            if (kind === 'scan') remember(s,kind,result.title,result.summary);
+            else remember(s,kind,query,result.assistantMessage?.content);
+          }
+          if (state.surveys && s.surveys) {
+            s.interactions++;
+            if (!s.pending && survey && s.after <= Date.now()) {
+              const question = result.intelligence?.survey;
+              if (question && !s.answers.some(a=>norm(a.question)===norm(question))) {
+                s.pending = {question,kind,time:Date.now()};
+              }
+              s.due = s.interactions+nextSurvey();
+            }
+          }
+        });
+      } catch { /* Quota or browser privacy settings must not lose an answer. */ }
+    }
+  }
+}
+
+export function improvementProposals(answers) {
+  const rules = {
+    'Too detailed':['Try shorter explanations','simple'],
+    'Too brief':['Try more detailed explanations','technical'],
+    'Incorrect identification':['Try verification for your next scan','verification'],
+    'Too slow':['Try faster answers','fast'],
+  };
+  return Object.entries(rules).flatMap(([issue,[label,value]])=>{
+    const count=answers.filter(a=>a.issues?.includes(issue)).length;
+    return count>=2 ? [{issue,count,label,value}] : [];
+  });
+}

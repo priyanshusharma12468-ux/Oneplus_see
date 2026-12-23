@@ -640,6 +640,10 @@ export default function ResultsPage() {
 
               <div className="osee-sticker-label">
                 <h1>{scan.title}</h1>
+                {typeof scan.confidence === 'number' && scan.confidence < .65 && (
+                  <p>Identification is uncertain. Try a clearer photo of the label or another angle.</p>
+                )}
+                <button type="button" className="btn btn-ghost" onClick={()=>navigate('/profile/intelligence',{state:{subject:scan.title}})}>Correct identification</button>
               </div>
 
               {scan.isSample && (

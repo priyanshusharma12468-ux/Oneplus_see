@@ -1,3 +1,4 @@
+import { surveyQuestion } from '../orchestrator/adaptive.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
@@ -56,9 +57,10 @@ export class VisionAgent extends BaseAgent {
       : 'Identify the primary subject, scene context, visible attributes, and whether text or food is prominent. Return JSON.';
 
     const response = await aiProvider.generate({
-      model: this.model,
-      systemInstruction: SYSTEM_INSTRUCTION + (context.guidance || ''),
-      prompt: promptText,
+      model: context.strategy?.model || this.model,
+      reasoning: context.strategy?.level,
+      systemInstruction: SYSTEM_INSTRUCTION + '\n' + (context.strategy?.instruction || '') + (context.guidance || ''),
+      prompt: promptText + (context.strategy?.context || ''),
       image: context.image,
       responseMimeType: 'application/json',
       temperature: 0.2,
@@ -69,6 +71,7 @@ export class VisionAgent extends BaseAgent {
 
     return {
       data: {
+        survey: surveyQuestion(context.strategy, parsed.survey),
         category,
         title: parsed.title || 'Visual Subject',
         directAnswer: context.prompt && typeof parsed.directAnswer==='string' ? parsed.directAnswer.trim().slice(0,6000) : '',
@@ -95,7 +98,7 @@ export class VisionAgent extends BaseAgent {
           ? parsed.safetyPrecautions.filter((item) => item && item.title && item.description)
           : [],
         suggestedQuestions: Array.isArray(parsed.suggestedQuestions)
-          ? parsed.suggestedQuestions.slice(0, 4)
+          ? parsed.suggestedQuestions.filter(q => typeof q === 'string').slice(0, 4)
           : [],
       },
       usage: response.usage,

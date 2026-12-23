@@ -1,3 +1,4 @@
+import { usageReport } from '../orchestrator/adaptive.js';
 // DB-bypass mode: keeps conversations and messages in memory and sends directly to Gemini ChatAgent.
 import crypto from 'node:crypto';
 import { config } from '../config/env.js';
@@ -111,7 +112,8 @@ export const aiController = {
         content: m.content,
       }));
 
-      const { reply, suggestedQuestions, productQuery } = await orchestrator.runChat({
+      const { reply, suggestedQuestions, productQuery, survey, reasoning, logEntry } = await orchestrator.runChat({
+        intelligence:req.body.intelligence,
         userId,
         conversationId: conversation.id,
         scanContext,
@@ -137,6 +139,7 @@ export const aiController = {
 
       return sendSuccess(res, {
         conversationId: conversation.id,
+        intelligence: {survey, reasoning, tokens:usageReport([logEntry])},
         userMessage,
         assistantMessage,
         suggestedQuestions,

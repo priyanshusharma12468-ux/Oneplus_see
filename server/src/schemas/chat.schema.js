@@ -1,3 +1,4 @@
+import { intelligenceField } from '../orchestrator/adaptive.js';
 import { z } from 'zod';
 
 const optionalUuidField = z.preprocess(
@@ -6,6 +7,7 @@ const optionalUuidField = z.preprocess(
 );
 
 export const chatRequestSchema = z.object({
+  intelligence: intelligenceField,
   conversationId: optionalUuidField,
   scanId: optionalUuidField,
   message: z.string().trim().max(4000).optional().default(''),

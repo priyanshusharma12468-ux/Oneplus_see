@@ -7,7 +7,7 @@ Retrieve and verify factual specifications, background, or claims about the iden
 Strictly distinguish retrieved external facts from model-generated reasoning. Never invent URLs or citations.
 Respond in 2-3 concise plain sentences (no markdown headings or bullet walls).`;
 
-let groundingQuotaBlocked = false;
+let retryGroundingAfter = 0;
 
 export class ResearchAgent extends BaseAgent {
   constructor() {
@@ -34,18 +34,19 @@ export class ResearchAgent extends BaseAgent {
       .join('\n');
 
     let response;
-    if (!groundingQuotaBlocked) {
+    if (Date.now() >= retryGroundingAfter) {
       try {
         response = await aiProvider.generate({
           model: this.model,
           systemInstruction: SYSTEM_INSTRUCTION,
           prompt,
           useSearchGrounding: true,
+          includeEvidence:true,
           temperature: 0.1,
         });
       } catch (err) {
         if (err?.status === 429 || /429|quota/i.test(err?.message || '')) {
-          groundingQuotaBlocked = true;
+          retryGroundingAfter = Date.now() + 60000;
         }
         response = null;
       }
@@ -63,7 +64,7 @@ export class ResearchAgent extends BaseAgent {
     }
 
     const groundingSources = Array.isArray(response.groundingSources)
-      ? response.groundingSources
+      ? response.groundingSources.filter(source => /^https:\/\//.test(source.url))
       : [];
 
     const hasRetrievedSources = groundingSources.length > 0;

@@ -1,3 +1,4 @@
+import { intelligenceField } from '../orchestrator/adaptive.js';
 import { z } from 'zod';
 
 const interests={
@@ -16,6 +17,7 @@ export function explanationGuidance({interests:choices=[],explanationStyle='auto
 }
 
 export const scanRequestBodySchema = z.object({
+  intelligence: intelligenceField,
   interests:z.string().max(120).default('').transform(value=>value?value.split(','):[])
     .pipe(z.array(z.enum(Object.keys(interests))).max(9)),
   explanationStyle:z.enum(Object.keys(styles)).default('auto'),

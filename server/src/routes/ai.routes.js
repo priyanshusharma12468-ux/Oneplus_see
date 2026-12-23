@@ -1,3 +1,4 @@
+import { memoryController, memoryRequest } from '../controllers/memory.js';
 import { Router } from 'express';
 import { aiController } from '../controllers/ai.controller.js';
 import { authMiddleware } from '../middleware/auth.middleware.js';
@@ -9,6 +10,7 @@ import { chatRequestSchema, conversationIdParamSchema } from '../schemas/chat.sc
 
 const router = Router();
 
+router.post('/memory', authMiddleware, aiRateLimiter, validate(memoryRequest), memoryController);
 router.post('/translate', authMiddleware, aiRateLimiter, aiController.translate);
 router.post(
   '/chat',

@@ -1,3 +1,4 @@
+import { readMind, suggestion } from '../services/intelligence.js';
 import { Motion } from './Motion.jsx';
 import {canDownload,installed} from '../utils/offline.js';
 import {trackWorker,quality} from '../performance/engine.js';
@@ -49,15 +50,18 @@ function sampleProduct(reader, grid, canvas, video, zoom, target, detections) {
   }, performance.now());
 }
 
-function ObjectInfo({ object }) {
+function ObjectInfo({ object, onSelect }) {
+  const [settings] = useState(readMind);
+  const action = suggestion(object.label.toLowerCase(),object.multiple,settings);
   const [expanded, setExpanded] = useState(false);
   return (
-    <Motion as="button" type="button" className="live-object-card" aria-expanded={expanded}
+    <Motion className="live-object-card" aria-expanded={expanded}
       onDoubleClick={event => event.stopPropagation()}
-      onClick={() => setExpanded(!expanded)}
+
       style={globalThis.CSS?.supports('translate', '1px')
         ? { left: 0, top: 0, translate: object.left + 'px ' + object.top + 'px' }
         : { left: object.left, top: object.top }}>
+      <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)} style={{color:"inherit",textAlign:"inherit",display:"grid",gap:4}}>
       <span className="live-object-title">
         <ScanLine size={15} aria-hidden="true" />
         <strong>{object.name}</strong>
@@ -69,6 +73,10 @@ function ObjectInfo({ object }) {
           {object.detail || <>{object.confidence}% confidence · {object.x < 0.35 ? 'Left' : object.x > 0.65 ? 'Right' : 'Centre'} of frame</>}
         </span>
       )}
+      </button>
+      {action && <button type="button" className="live-suggestion" onClick={()=>onSelect(action)}>
+        {{inside:'SeeThrough',compare:'Compare',simulate:'Simulate',translate:'Translate'}[action]} →
+      </button>}
     </Motion>
   );
 }
@@ -80,7 +88,7 @@ export function FocusCorners({ bounds }) {
 }
 
 export const LiveObjectCard=memo(ObjectCard);
-function ObjectCard({ videoRef, zoom, paused, productNames }) {
+function ObjectCard({ videoRef, zoom, paused, productNames, onSelect, subject }) {
   const cooldown = useRef({ until: 0 });
   const [object, setObject] = useState(null);
   const [error, setError] = useState(false);
@@ -164,6 +172,8 @@ function ObjectCard({ videoRef, zoom, paused, productNames }) {
       const next = pickObject(data.detections, canvas.width, canvas.height);
       const visible = stage && !document.hidden && stage.clientHeight >= 112;
       const tracked = track(visible && next ? { ...next, ...positionCard(next, frame, area) } : null);
+      if (tracked) tracked.multiple = data.detections.length > 1;
+      subject.current = tracked && visible ? {name:tracked.name,time:Date.now()} : null;
       let product;
       if (productNames && navigator.onLine && visible && video.readyState >= 2 && video.clientWidth && video.clientHeight) {
         product = sampleProduct(reader, grid, canvas, video, zoom, next, data.detections);
@@ -186,7 +196,7 @@ function ObjectCard({ videoRef, zoom, paused, productNames }) {
       clearTimeout(timer);
       worker.removeEventListener('message', receive);
     };
-  }, [worker, videoRef, zoom, paused, error, productNames]);
+  }, [worker, videoRef, zoom, paused, error, productNames, subject]);
 
   return <>
     <FocusCorners bounds={paused || error ? undefined : object?.bounds} />
@@ -195,6 +205,6 @@ function ObjectCard({ videoRef, zoom, paused, productNames }) {
       onClick={() => { setWorker(null); setError(false); setRetry(n => n + 1); }}>
       Retry live detection
     </button>
-    ) : object && <ObjectInfo key={object.label} object={object} />)}
+    ) : object && <ObjectInfo onSelect={onSelect} key={object.label} object={object} />)}
   </>;
 }

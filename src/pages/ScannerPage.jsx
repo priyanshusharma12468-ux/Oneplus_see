@@ -1,3 +1,4 @@
+import { modeUsed } from '../services/intelligence.js';
 import { ModeTrack, Motion, Presence } from '../components/Motion.jsx';
 import { useAnimationPerformance } from '../hooks/useAnimation.js';
 import { currentOwner } from '../utils/identity.js';
@@ -231,6 +232,8 @@ export default function ScannerPage() {
     return true;
   }, []);
 
+  const subject = useRef(null);
+  const [capturedSubjects] = useState(()=>new WeakMap());
   const runAnalysisOnFile = useCallback(
     async (targetFile, secondTargetFile = null) => {
       if (!targetFile || scanInFlightRef.current) return;
@@ -272,6 +275,7 @@ export default function ScannerPage() {
             : Promise.resolve(null);
         const analysisPromise = scanService.analyzeImage({
           file: targetFile,
+          subject: !isCompare ? capturedSubjects.get(targetFile) : undefined,
           secondFile: secondTargetFile,
           prompt: effectivePrompt,
           mode: selectedModeConfig.backendMode,
@@ -313,7 +317,7 @@ export default function ScannerPage() {
         }
       }
     },
-    [initialPrefs.responseDetailLevel, navigate, notify, stopCamera]
+    [capturedSubjects, initialPrefs.responseDetailLevel, navigate, notify, stopCamera]
   );
 
   const {
@@ -410,8 +414,10 @@ export default function ScannerPage() {
       triggerFeedback('shutter');
       const captured = await capturePhoto(frameRatio, hdrOn);
       if (captured) {
+        const observed = mode==='auto' && Date.now()-subject.current?.time<3000 ? subject.current.name : null;
         const optimized = await selectFile(captured);
         if (optimized) {
+          if (observed) capturedSubjects.set(optimized,observed);
           if (opensEditor(mode)) {
             stopCamera();
             setExploring(true);
@@ -460,8 +466,10 @@ export default function ScannerPage() {
       triggerFeedback('shutter');
       const captured = await capturePhoto(frameRatio, hdrOn);
       if (captured) {
+        const observed = mode==='auto' && Date.now()-subject.current?.time<3000 ? subject.current.name : null;
         const optimized = await selectFile(captured);
         if (optimized) {
+          if (observed) capturedSubjects.set(optimized,observed);
           await runAnalysisOnFile(optimized);
           return;
         }
@@ -507,6 +515,7 @@ export default function ScannerPage() {
     if (analyzing || !next) return;
     setModeNotice({label:next.label});
     if (next.id===mode) return;
+    modeUsed(next.id);
     if(next.id==='translate') setTranslationState('choose');
     setMode(next.id);
     if (opensEditor(next.id)) setShowPromptBar(false);
@@ -957,7 +966,7 @@ export default function ScannerPage() {
             </Suspense>
           )}
           {cameraActive && initialPrefs.localRecognition && mode === 'auto' && !previewUrl && !analyzing ? (
-            <LiveObjectCard videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
+            <LiveObjectCard subject={subject} onSelect={id=>selectMode(OSEE_MODES.findIndex(item=>item.id===id))} videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
               paused={productConsent || isPinching || toolsOpen || showPromptBar || cropperOpen} />
           ) : <FocusCorners />}
 

@@ -1,3 +1,4 @@
+import { surveyQuestion } from '../orchestrator/adaptive.js';
 import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
 
@@ -44,9 +45,12 @@ export class ChatAgent extends BaseAgent {
     ].join('\n\n');
 
     const response = await aiProvider.generate({
-      model: this.model,
-      systemInstruction: SYSTEM_INSTRUCTION,
-      prompt,
+      model: context.strategy?.model || this.model,
+      reasoning: context.strategy?.level,
+      systemInstruction: SYSTEM_INSTRUCTION + '\n' + (context.strategy?.instruction || ''),
+      prompt: prompt + (context.strategy?.context || ''),
+      useSearchGrounding: context.strategy?.level === 'research',
+      includeEvidence: true,
       image,
       history,
       responseMimeType: 'application/json',
@@ -54,12 +58,21 @@ export class ChatAgent extends BaseAgent {
     });
 
     const parsed = response.parsedJson || {};
+    const research = context.strategy?.level === 'research';
+    const sources = research ? (response.groundingSources || []).filter(s => s.support?.length && /^https:\/\//.test(s.url)).slice(0,4) : [];
+    const answer = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+    const content = answer || (!response.parsedJson && response.text) || 'Please clarify your question.';
+    const reply = research && !sources.length
+      ? 'I could not verify this with current sources. Could you share a reference or narrow the question?'
+      : (research ? content.replace(/https?:\/\/[^\s)]+/gi,'') : content) +
+        (sources.length ? '\n\n' + sources.map(source => source.url).join('\n') : '');
     return {
       data: {
+        survey: surveyQuestion(context.strategy, parsed.survey),
         productQuery: typeof parsed.productQuery==='string' ? parsed.productQuery.trim().slice(0,160) : '',
-        reply: parsed.reply || response.text || 'I could not generate a response right now.',
+        reply,
         suggestedQuestions: Array.isArray(parsed.suggestedQuestions)
-          ? parsed.suggestedQuestions.slice(0, 3)
+          ? parsed.suggestedQuestions.filter(q => typeof q === 'string').slice(0, 3)
           : [],
       },
       usage: response.usage,

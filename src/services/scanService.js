@@ -1,3 +1,4 @@
+import { intelligentRequest } from './intelligence.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 import { currentOwner } from '../utils/identity.js';
 import { ApiClientError, apiFetch, identityHeaders, getApiBaseUrl } from './apiClient.js';
@@ -26,14 +27,16 @@ export const scanService = {
   analyzeImage(options){
     return schedule(async signal=>{
       metrics.requests++;
-      try{return await scanService.sendScan({...options,signal});}
+      try{return await intelligentRequest('scan', [options.prompt,options.subject].filter(Boolean).join(' '), intelligence =>
+        scanService.sendScan({...options,signal,intelligence}));}
       finally{metrics.requests--;}
     },options.signal);
   },
-  async sendScan({ file, secondFile = null, prompt = '', mode = 'auto', compareLayout = 'single', onStage, signal }) {
+  async sendScan({ intelligence, file, secondFile = null, prompt = '', mode = 'auto', compareLayout = 'single', onStage, signal }) {
     const owner=currentOwner();
     const {interests,explanationStyle}=loadUserPreferences();
     const formData = new FormData();
+    if (intelligence) formData.append('intelligence',JSON.stringify(intelligence));
     formData.append('interests',interests.join(','));
     formData.append('explanationStyle',explanationStyle);
     formData.append('image', file);

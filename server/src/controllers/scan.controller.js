@@ -1,3 +1,4 @@
+import { usageReport } from '../orchestrator/adaptive.js';
 import { explanationGuidance } from '../schemas/scan.schema.js';
 // DB-bypass mode: no Supabase storage or DB — image is kept in-memory for analysis.
 import crypto from 'node:crypto';
@@ -73,7 +74,8 @@ export const scanController = {
         eventBus.createJob({ jobId, userId, scanId });
       }
 
-      const { result, intent, logs } = await orchestrator.analyzeImage({
+      const { result, intent, logs, survey, reasoning } = await orchestrator.analyzeImage({
+        intelligence:req.body.intelligence,
         scanId,
         userId,
         jobId,
@@ -134,6 +136,7 @@ export const scanController = {
 
       const responsePayload = {
         ...result,
+        intelligence:{survey, reasoning, tokens:usageReport(logs)},
         prompt: scanRecord.prompt,
         scanId,
         jobId,

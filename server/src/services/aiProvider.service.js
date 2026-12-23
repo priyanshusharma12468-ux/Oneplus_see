@@ -1,3 +1,4 @@
+import { generationLimits } from '../orchestrator/adaptive.js';
 import { GoogleGenAI } from '@google/genai';
 import { MODEL_PRICING_PER_MILLION } from '../config/constants.js';
 import { config } from '../config/env.js';
@@ -117,14 +118,16 @@ function isTemporaryUnavailableError(error) {
 
 async function generateWithTimeout(client, params, timeoutMs = 10000) {
   let timer;
+  const controller = new AbortController();
   try {
     return await Promise.race([
-      client.models.generateContent(params),
+      client.models.generateContent({...params,config:{...params.config,abortSignal:controller.signal}}),
       new Promise((_, reject) => {
         timer = setTimeout(() => {
           const err = new Error('Gemini model call timed out.');
           err.code = 'MODEL_TIMEOUT';
           reject(err);
+          controller.abort();
         }, timeoutMs);
       }),
     ]);
@@ -185,6 +188,7 @@ export class GeminiAIProvider {
     temperature = 0.2,
     useSearchGrounding = false,
     includeEvidence = false,
+    reasoning,
   }) {
     if (!this.client) {
       throw new ApiError(
@@ -248,7 +252,7 @@ export class GeminiAIProvider {
           {
             model: responseModel,
             contents,
-            config: generationConfig,
+            config: {...generationConfig,...generationLimits(responseModel, reasoning)},
           },
           attemptTimeoutMs
         );
@@ -302,7 +306,7 @@ export class GeminiAIProvider {
 
     const text = response?.text || '';
     const inputTokens = response?.usageMetadata?.promptTokenCount || 0;
-    const outputTokens = response?.usageMetadata?.candidatesTokenCount || 0;
+    const outputTokens = (response?.usageMetadata?.candidatesTokenCount || 0) + (response?.usageMetadata?.thoughtsTokenCount || 0);
 
     return {
       text,

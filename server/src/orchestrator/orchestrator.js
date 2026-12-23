@@ -1,3 +1,4 @@
+import { plan, compactHistory } from './adaptive.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { VisionAgent } from '../agents/visionAgent.js';
 import { OcrAgent } from '../agents/ocrAgent.js';
@@ -103,6 +104,7 @@ export class AIOrchestrator {
     jobId = null,
     image,
     secondImage = null,
+    intelligence,
     guidance = '',
     prompt = '',
     mode = 'auto',
@@ -125,6 +127,7 @@ export class AIOrchestrator {
       jobId,
       image,
       secondImage,
+      strategy: plan(prompt, mode, intelligence),
       guidance,
       prompt,
       mode,
@@ -199,6 +202,9 @@ export class AIOrchestrator {
           );
 
       // Execute secondary agents in parallel (max 2 secondary agents per scan to cap RPM burst & latency)
+      if (!explicitAgents && context.strategy.level === 'research' && !plannedAgents.includes(AGENT_NAMES.RESEARCH)) {
+        plannedAgents.unshift(AGENT_NAMES.RESEARCH);
+      }
       const boundedAgents = plannedAgents.slice(0, 2).filter((agentName) => {
         const agent = this.agents[agentName];
         return Boolean(agent) && !context.visitedAgents.has(agentName);
@@ -252,6 +258,7 @@ export class AIOrchestrator {
       shared: context.shared,
       agentsUsed,
       sources: collectedSources,
+      strategy: context.strategy,
     });
 
     const validated = structuredAnalysisSchema.safeParse(payload);
@@ -276,6 +283,8 @@ export class AIOrchestrator {
 
     return {
       result: validated.data,
+      survey: context.shared.vision?.survey || context.shared.compare?.survey,
+      reasoning: context.strategy.level,
       intent,
       logs,
     };
@@ -285,6 +294,7 @@ export class AIOrchestrator {
     userId,
     conversationId,
     scanContext = null,
+    intelligence,
     history = [],
     message,
     image = null,
@@ -295,7 +305,8 @@ export class AIOrchestrator {
       conversationId,
       scanId: scanContext?.scanId || null,
       scanContext,
-      history,
+      history: compactHistory(history),
+      strategy: plan(message, "chat", intelligence),
       message,
       image,
       visitedAgents: new Set(),
@@ -313,13 +324,15 @@ export class AIOrchestrator {
 
     return {
       reply: res.data.reply,
+      survey: res.data.survey,
+      reasoning: context.strategy.level,
       productQuery: res.data.productQuery,
       suggestedQuestions: res.data.suggestedQuestions,
       logEntry: res.logEntry,
     };
   }
 
-  #buildStructuredResponse({ scanId, mode = 'auto', shared, agentsUsed, sources }) {
+  #buildStructuredResponse({ scanId, mode = 'auto', shared, agentsUsed, sources, strategy }) {
     if (shared.compare) {
       const comp = shared.compare;
       return {
@@ -365,7 +378,7 @@ export class AIOrchestrator {
       summaryParts.push(ocr.summary);
     }
     if (knowledge?.explanation && !vision.summary) summaryParts.push(knowledge.explanation);
-    if (research?.verifiedSummary && mode === 'product') {
+    if (research?.verifiedSummary && mode === 'product' && research.hasRetrievedSources) {
       summaryParts.push(research.verifiedSummary.replace(/[#*`>-]+/g, ' ').replace(/\s+/g, ' ').trim());
     }
 
@@ -455,7 +468,9 @@ export class AIOrchestrator {
       scanId,
       category,
       title,
-      directAnswer: vision.directAnswer,
+      directAnswer: strategy?.level === 'research'
+        ? (research?.hasRetrievedSources ? research.verifiedSummary : 'I could not verify this with current sources. Please share a source or a more specific question.')
+        : vision.directAnswer,
       summary: summaryParts.filter(Boolean).join(' ').trim() || 'Visual analysis complete.',
       details: details.filter((item) => item && item.label && item.value),
       agentsUsed,

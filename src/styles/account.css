@@ -151,3 +151,24 @@
 .settings-help {color:var(--text-secondary);font-size:14px;margin:0 0 14px}
 .account-row[aria-pressed=true] {color:var(--ink)}
 .storage-meter {width:100%;height:9px;accent-color:#7864e7}
+
+.mind section,.mind form,.mind-survey {display:grid;gap:12px;min-width:0}
+.mind section,.mind-survey {padding:18px}
+.mind h2 {margin:0;display:flex;align-items:center;gap:8px}
+.mind label,.mind summary {font-size:15px;font-weight:600;line-height:1.4}
+.mind label {display:grid;gap:7px}
+.mind small {display:block;color:var(--text-secondary);font-size:13px;line-height:1.5;font-weight:400}
+.mind label.mind-switch {grid-template-columns:1fr auto;gap:15px;align-items:center;padding-block:5px}
+.mind-switch input {width:22px;height:22px;accent-color:var(--ink)}
+.mind section a,.mind-survey button {color:var(--ink);font-weight:600}
+.mind-survey button {text-transform:capitalize}
+.mind textarea {min-height:85px;resize:vertical}
+.mind details {border-top:1px solid var(--border-subtle);overflow-wrap:anywhere}
+.mind summary {cursor:pointer;padding:12px 0}
+.mind-data {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.mind-data span {background:var(--bg-page);border-radius:15px;padding:12px;font-size:13px}
+.mind-data b {display:block;color:var(--ink);font-size:18px;margin-top:5px}
+
+.mind-survey label {display:block;padding:9px 0}
+.mind-survey [role=group] {display:flex;justify-content:space-between}
+.mind-survey [role=group] button {min-width:0;padding:10px}

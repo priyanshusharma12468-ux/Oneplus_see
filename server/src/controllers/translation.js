@@ -84,6 +84,7 @@ export async function translate(req,res,next) {
     if (task==='batch') {
       if (!texts?.length) throw new ApiError(400,'EMPTY_SOURCE','Provide text items to translate.');
       const {parsedJson:raw}=await getAIProvider().generate({
+      reasoning: 'fast',
         systemInstruction:instructions+'\nTranslate each item in "texts" faithfully into the target language, preserving order, numbers, units and tone. Return {"language":"detected lowercase ISO 639-1 code","translations":["..."]}.',
         prompt:JSON.stringify({source:source||'auto',target,texts}), temperature:0,
       });
@@ -103,6 +104,7 @@ export async function translate(req,res,next) {
       ? 'Draft a polite response in the selected output language based on the user intent. Do not invent commitments or personal details. Return {"answer":"draft in the selected output language","originalDraft":"equivalent draft in the scanned source language, empty when identical"}.'
       : 'Answer the question about the source in the target language. State when the source does not say. Return {"answer":"short answer"}.';
     const {parsedJson:raw}=await getAIProvider().generate({
+      reasoning: 'fast',
       image, systemInstruction:instructions+'\n'+(follow ? instruction : task==='live' ? liveReading : reading),
       prompt:JSON.stringify({task,target,style,text,question}), temperature:0,
     });
