@@ -1,25 +1,27 @@
-import { ArrowLeftRight, Box, Languages, Sparkles, WandSparkles } from 'lucide-react';
+import { Copy, Box, Languages, Scan, Apple, WandSparkles } from 'lucide-react';
 
 export const LENS_MODE_OPTIONS = [
   {
     id: 'auto',
-    label: 'Auto detect',
+    label: 'Explore',
     backendMode: 'auto',
     defaultPrompt: '',
-    icon: Sparkles,
+    icon: Scan,
     badgeBg: 'linear-gradient(135deg, #60a5faaa, #185bd8c9)',
   },
+  { id:'translate', label:'Translate', icon:Languages, badgeBg:'linear-gradient(145deg,#38c8bd,#2364bf)' },
   {
     id: 'compare',
     label: 'Compare',
     backendMode: 'compare',
     defaultPrompt: '',
-    icon: ArrowLeftRight,
+    icon: Copy,
     badgeBg: 'linear-gradient(135deg, #9b77f1b0, #dc247fc9)',
   },
-  { id: 'simulate', label: 'Simulate', icon: WandSparkles, badgeBg: 'linear-gradient(135deg,#ffb46e,#c84c72)' },
-  { id:'translate', label:'Translate', icon:Languages, badgeBg:'linear-gradient(145deg,#38c8bd,#2364bf)' },
+  { id: 'nutrition', label: 'Nutrition', icon: Apple, badgeBg:'linear-gradient(135deg,#087653,#3db291)', backendMode: 'auto',
+    defaultPrompt: 'Identify the food and summarize nutrition per visible serving. Prefer printed nutrition facts. Label estimates and state portion assumptions. Never invent ingredients or allergens. If no food is visible, say so.' },
   { id: 'inside', label: 'SeeThrough', icon: Box, badgeBg: 'linear-gradient(135deg,#59d6da,#136797)' },
+  { id: 'simulate', label: 'Simulate', icon: WandSparkles, badgeBg: 'linear-gradient(135deg,#ffb46e,#c84c72)' },
 ];
 
 export const LANGUAGE_OPTIONS = [

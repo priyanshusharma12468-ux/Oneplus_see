@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/global.css';
 import './styles/layout.css';
 import './styles/components.css';
+import './styles/prism.css';
 import App from './App.jsx';
 
 const root=createRoot(document.getElementById('root'));

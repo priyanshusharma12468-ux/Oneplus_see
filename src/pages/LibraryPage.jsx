@@ -1,8 +1,7 @@
-import {useAuth} from '../context/authContextValue.js';
-import {accountLabel,currentOwner} from '../utils/identity.js';
+import {currentOwner} from '../utils/identity.js';
 import '../styles/account.css';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
-import { ArrowLeft, Bookmark, Clock, Heart, Search, Star, Trash2 } from 'lucide-react';
+import { Share, Box, Languages, Copy, RotateCw, Scan, Bookmark, Clock, Heart, Search, Star, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState.jsx';
@@ -12,6 +11,8 @@ import { SkeletonLoader } from '../components/SkeletonLoader.jsx';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { useScans } from '../hooks/useScans.js';
 import { pageVariants } from '../utils/motion.js';
+
+const scanComparison = item => Boolean(item.comparison || item.scanMode==='compare' || item.mode==='compare');
 
 function HistoryCard({ children, style, onClick, ...props }) {
   const Card = onClick ? motion.button : motion.div;
@@ -44,6 +45,7 @@ function HistoryCard({ children, style, onClick, ...props }) {
 }
 
 const HISTORY_BOXES = [
+  {id:'compare', label:'Compare', icon:Copy, emptyTitle:'No comparisons yet', emptyDescription:'Use Compare to see two items side by side.'},
   {
     id: 'saved',
     label: 'Saved',
@@ -67,7 +69,7 @@ const HISTORY_BOXES = [
   },
   {
     id: 'all',
-    label: 'All History',
+    label: 'All',
     icon: Clock,
     emptyTitle: 'No scan history yet',
     emptyDescription: 'Capture or upload a photo in Scan to see your Luminous results here.',
@@ -76,7 +78,7 @@ const HISTORY_BOXES = [
 
 export default function LibraryPage() {
   const navigate = useNavigate();
-  const {user}=useAuth();
+
   const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
   const { notify } = useNotifications();
@@ -95,9 +97,7 @@ export default function LibraryPage() {
   } = useScans();
 
   const initialTab = searchParams.get('tab');
-  const [activeBox, setActiveBox] = useState(
-    HISTORY_BOXES.some((box) => box.id === initialTab) ? initialTab : 'all'
-  );
+  const activeBox = HISTORY_BOXES.some(box=>box.id===initialTab) ? initialTab : 'all';
   const [shown,setShown]=useState(24);
   const [search, setSearch] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -105,7 +105,7 @@ export default function LibraryPage() {
   const [deleting, setDeleting] = useState(false);
 
   const handleSelectBox = (boxId) => {
-    setActiveBox(boxId);
+    setShown(24);
     if (boxId === 'all') {
       searchParams.delete('tab');
       setSearchParams(searchParams, { replace: true });
@@ -114,27 +114,23 @@ export default function LibraryPage() {
     }
   };
 
-  const counts = useMemo(() => {
-    let savedCount = 0;
-    let likedCount = 0;
-    let importantCount = 0;
-    for (const item of scans) {
-      const sid = item.id || item.scanId;
-      if (savedScanIdSet.has(sid)) savedCount += 1;
-      if (likedScanIdSet.has(sid)) likedCount += 1;
-      if (importantScanIdSet.has(sid)) importantCount += 1;
+  async function share(scan) {
+    const text = [scan.title,scan.summary].filter(Boolean).join('\n');
+    try {
+      if (navigator.share) await navigator.share({text});
+      else {
+        await navigator.clipboard.writeText(text);
+        notify({title:'Scan copied',type:'success'});
+      }
+    } catch (err) {
+      if (err.name!=='AbortError') notify({title:'Could not share scan',type:'error'});
     }
-    return {
-      saved: savedCount,
-      liked: likedCount,
-      important: importantCount,
-      all: scans.length,
-    };
-  }, [scans, savedScanIdSet, likedScanIdSet, importantScanIdSet]);
+  }
 
   const filtered = useMemo(() => {
     const bucketScans = scans.filter((item) => {
       const sid = item.id || item.scanId;
+      if (activeBox === 'compare') return scanComparison(item);
       if (activeBox === 'saved') return savedScanIdSet.has(sid);
       if (activeBox === 'liked') return likedScanIdSet.has(sid);
       if (activeBox === 'important') return importantScanIdSet.has(sid);
@@ -151,7 +147,7 @@ export default function LibraryPage() {
     );
   }, [scans, activeBox, search, savedScanIdSet, likedScanIdSet, importantScanIdSet]);
 
-  const activeBoxConfig = HISTORY_BOXES.find((b) => b.id === activeBox) || HISTORY_BOXES[3];
+  const activeBoxConfig = HISTORY_BOXES.find((b) => b.id === activeBox) || HISTORY_BOXES.find(box=>box.id==='all');
 
   const confirmDelete = async () => {
     if ((!pendingDelete && !confirmClearAll) || deleting) return;
@@ -175,79 +171,27 @@ export default function LibraryPage() {
 
   return (
     <motion.div
-      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+      className="archive"
       variants={prefersReducedMotion ? undefined : pageVariants}
       initial={prefersReducedMotion ? false : 'initial'}
       animate="animate"
       exit={prefersReducedMotion ? undefined : 'exit'}
     >
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon"
-            style={{ width: 34, height: 34, minHeight: 34 }}
-            onClick={() => navigate('/')}
-            aria-label="Back to Scan"
-          >
-            <ArrowLeft size={18} />
-          </button>
-          <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em' }}>History</h1>
-        </div>
-        {scans.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
-              {scans.length} {scans.length === 1 ? 'scan' : 'scans'}
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{
-                padding: '4px 10px',
-                minHeight: 28,
-                fontSize: 12.5,
-                color: '#ef4444',
-              }}
-              onClick={() => setConfirmClearAll(true)}
-            >
-              Clear all
-            </button>
-          </div>
-        )}
+      <header className="archive-heading">
+        <h1><Clock/>History</h1>
+        <label><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} type="search"
+          placeholder="Search your scans…" aria-label="Search scan history"/></label>
       </header>
-
-      <button type="button" className="history-owner account-glass" onClick={()=>navigate(user?'/profile':'/auth')}>
-        <span className="account-badge"><Clock/></span>
-        <span className="account-copy"><strong>{user?accountLabel(user):'Guest history'}</strong>
-          <small>{user?'Your scans and collections':'This tab only · Sign in to your own space'}</small>
-        </span><span>{user?'Profile':'Sign in'} →</span>
-      </button>
-      <section className="history-filters" aria-label="History collections">
-        {[HISTORY_BOXES[3],...HISTORY_BOXES.slice(0,3)].map(({id,label,icon:Icon})=>
-          <button key={id} aria-pressed={activeBox===id} onClick={()=>handleSelectBox(id)}>
-            <Icon size={18}/><strong>{counts[id]}</strong><span>{id==='all'?'All scans':label}</span>
-          </button>)}
-      </section>
-
-      {scans.length > 0 && (
-        <div style={{ position: 'relative' }}>
-          <Search
-            size={16}
-            color="var(--text-tertiary)"
-            style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }}
-          />
-          <input
-            type="search"
-            className="input-field"
-            style={{ paddingLeft: 40, borderRadius: 16 }}
-            placeholder={`Search ${activeBoxConfig.label.toLowerCase()}...`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search scan history"
-          />
-        </div>
-      )}
-
+      <div className="archive-filters">
+        {['all','saved','translate','compare','inside','liked','important'].map(id=>{
+          const box=HISTORY_BOXES.find(b=>b.id===id);
+          const Icon=box?.icon || (id==='translate'?Languages:Box);
+          return <button key={id} aria-pressed={activeBox===id}
+            onClick={()=>box?handleSelectBox(id):navigate('/?mode='+id+'&saved=1')}>
+            {id!=='all' && <Icon size={15}/>}{box?.label || (id==='translate'?'Translate':'3D')}
+          </button>;
+        })}
+      </div>
       {loading && <SkeletonLoader count={3} />}
 
       {!loading && error && (
@@ -269,177 +213,40 @@ export default function LibraryPage() {
         />
       )}
 
-      {!loading && !error && filtered.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filtered.slice(0,shown).map((scan) => {
-            const sid = scan.id || scan.scanId;
-            const isSaved = savedScanIdSet.has(sid);
-            const isLiked = likedScanIdSet.has(sid);
-            const isImportant = importantScanIdSet.has(sid);
-
-            return (
-              <HistoryCard key={sid}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/results/${sid}`, { state: { owner:currentOwner(),scan } })}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      textAlign: 'left',
-                    }}
-                  >
-                    {scan.imageUrl ? (
-                      <img
-                        loading="lazy" decoding="async"
-                        src={scan.imageUrl}
-                        alt={scan.title}
-                        style={{
-                          width: 58,
-                          height: 58,
-                          borderRadius: 14,
-                          objectFit: 'cover',
-                          flexShrink: 0,
-                        }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: 58,
-                          height: 58,
-                          borderRadius: 14,
-                          background: 'var(--bg-subtle)',
-                          flexShrink: 0,
-                        }}
-                      />
-                    )}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontSize: 15,
-                          fontWeight: 650,
-                          color: 'var(--text-primary)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {scan.title}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12.5,
-                          color: 'var(--text-secondary)',
-                          marginTop: 2,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {scan.summary}
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    aria-label={`Delete ${scan.title}`}
-                    onClick={() => setPendingDelete(scan)}
-                    style={{ width: 34, height: 34, minHeight: 34, color: 'var(--text-tertiary)' }}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-
-                {/* Quick Save / Like / Important pills */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    paddingTop: 8,
-                    borderTop: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const active = await toggleSavedScan(sid);
-                      notify({ title: active ? 'Added to Saved' : 'Removed from Saved', type: 'info' });
-                    }}
-                    aria-pressed={isSaved}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '4px 10px',
-                      borderRadius: 9999,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      background: isSaved ? '#eaf2ff' : 'var(--bg-subtle)',
-                      color: isSaved ? '#1d4ed8' : 'var(--text-secondary)',
-                    }}
-                  >
-                    <Bookmark size={13} fill={isSaved ? 'currentColor' : 'none'} />
-                    <span>{isSaved ? 'Saved' : 'Save'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const active = toggleLikedScan(sid);
-                      notify({ title: active ? 'Added to Liked' : 'Removed from Liked', type: 'info' });
-                    }}
-                    aria-pressed={isLiked}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '4px 10px',
-                      borderRadius: 9999,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      background: isLiked ? '#fdeef3' : 'var(--bg-subtle)',
-                      color: isLiked ? '#be185d' : 'var(--text-secondary)',
-                    }}
-                  >
-                    <Heart size={13} fill={isLiked ? 'currentColor' : 'none'} />
-                    <span>{isLiked ? 'Liked' : 'Like'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const active = toggleImportantScan(sid);
-                      notify({ title: active ? 'Marked Important' : 'Removed from Important', type: 'info' });
-                    }}
-                    aria-pressed={isImportant}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '4px 10px',
-                      borderRadius: 9999,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      background: isImportant ? '#fef6e0' : 'var(--bg-subtle)',
-                      color: isImportant ? '#b45309' : 'var(--text-secondary)',
-                    }}
-                  >
-                    <Star size={13} fill={isImportant ? 'currentColor' : 'none'} />
-                    <span>Important</span>
-                  </button>
-                </div>
-              </HistoryCard>
-            );
+      {!loading && !error && ['Today','Earlier'].map(group=>{
+        const today=new Date().toDateString();
+        const rows=filtered.slice(0,shown).filter(scan=>(new Date(scan.createdAt).toDateString()===today)===(group==='Today'));
+        if (!rows.length) return null;
+        return <section className="archive-group" key={group}>
+          <h2>{group}<small>{rows.length} {rows.length===1?'scan':'scans'}</small></h2>
+          {rows.map(scan=>{
+            const id=scan.id||scan.scanId;
+            const open=()=>navigate('/results/'+id,{state:{owner:currentOwner(),scan}});
+            const date=new Date(scan.createdAt);
+            return <HistoryCard key={id}>
+              <button className="archive-open" onClick={open}>
+                {scan.imageUrl?<img loading="lazy" src={scan.imageUrl} alt=""/>:<Scan/>}
+                <span><strong>{scan.title}</strong>
+                  <time>{Number.isFinite(+date) && date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>
+                  <small>{scanComparison(scan)?'Compare':scan.scanMode==='nutrition'?'Nutrition':scan.category||'Explore'}</small>
+                </span>
+              </button>
+              <div className="archive-actions">
+                <button aria-label={'Save '+scan.title} aria-pressed={savedScanIdSet.has(id)}
+                  onClick={async()=>{try{await toggleSavedScan(id)}catch{notify({title:'Could not update bookmark',type:'error'})}}}><Bookmark/></button>
+                <button aria-label={'Share '+scan.title} onClick={()=>share(scan)}><Share/></button>
+                <button aria-label={'Delete '+scan.title} onClick={()=>setPendingDelete(scan)}><Trash2/></button>
+                <button className="reopen" onClick={open}><RotateCw/> Reopen</button>
+              </div>
+              <div className="archive-flags">
+                <button aria-label={'Like '+scan.title} aria-pressed={likedScanIdSet.has(id)} onClick={()=>toggleLikedScan(id)}><Heart/></button>
+                <button aria-label={'Star '+scan.title} aria-pressed={importantScanIdSet.has(id)} onClick={()=>toggleImportantScan(id)}><Star/></button>
+              </div>
+            </HistoryCard>;
           })}
-        </div>
-      )}
-
+        </section>;
+      })}
+      {scans.length>0 && <button className="archive-clear" onClick={()=>setConfirmClearAll(true)}>Clear all history</button>}
       {filtered.length>shown && <button className="account-row account-glass" onClick={()=>setShown(n=>n+24)}>Load more scans</button>}
       <Modal
         open={Boolean(pendingDelete) || confirmClearAll}

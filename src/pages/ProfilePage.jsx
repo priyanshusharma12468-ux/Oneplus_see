@@ -3,7 +3,7 @@ import {useAuth} from '../context/authContextValue.js';
 import {accountLabel,currentOwner} from '../utils/identity.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bookmark, Camera, ChevronRight, Clock, Heart, Pencil, ScanLine, Star } from 'lucide-react';
+import { Settings, ShieldCheck, Paintbrush, Sparkles, ChartNoAxesColumnIncreasing, HardDrive, Bookmark, Camera, ChevronRight, Clock, Heart, Pencil, ScanLine, Star } from 'lucide-react';
 import { useScans } from '../hooks/useScans.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
@@ -54,6 +54,9 @@ export default function ProfilePage(){
     ['important','Important',Star,'gold',importantScanIdSet],
   ];
 
+  const saved=scans.filter(scan=>savedScanIdSet.has(scan.id||scan.scanId));
+  const days=new Set(scans.filter(scan=>Number.isFinite(Date.parse(scan.createdAt))).map(scan=>new Date(scan.createdAt).toDateString())).size;
+  const avatar=user?.user_metadata?.avatar_url;
   function save(e){
     e.preventDefault();
     if(!draft?.trim()) return;
@@ -64,19 +67,33 @@ export default function ProfilePage(){
   }
 
   return <>
-    <div className="account-page">
-      <header className="account-header">
-        <Link className="account-icon" to="/" aria-label="Back to scanner"><ArrowLeft/></Link>
-        <h1>Profile</h1>
-        <Link to="/settings">Settings <ChevronRight size={15}/></Link>
-      </header>
-      <section className="profile-identity account-glass">
-        <div className="profile-avatar" aria-hidden="true">{initials(name)}</div>
-        <h2>{name}</h2>
-        <span className="identity-handle">{user?accountLabel(user):'Guest session · This tab only'}</span>
-        {user?.isLocal && <small className="identity-handle">Local account · This browser only</small>}
-        <button onClick={()=>setDraft(name)}><Pencil size={14}/> Edit name</button>
+    <div className="account-page prism-profile">
+      <section className="explorer">
+        <div className="portrait">{avatar?<img src={avatar} referrerPolicy="no-referrer" alt=""/>:initials(name)}</div>
+        <div><h1>{name}</h1>
+          <span><Sparkles size={15}/> Luminous Explorer</span>
+          <button onClick={()=>setDraft(name)}><Pencil size={14}/> Edit Profile</button>
+          {user && <small>{accountLabel(user)}{user.isLocal?' · Local account':''}</small>}
+        </div>
       </section>
+      <section className="account-glass explorer-stats">
+        {[[ScanLine,scans.length,'Total scans'],[Sparkles,saved.length,'Saved'],[ChartNoAxesColumnIncreasing,days,'Days scanned']].map(([Icon,value,label])=>
+          <div key={label}><Icon/><strong>{loading||error?'—':value}</strong><small>{label}</small></div>)}
+      </section>
+      <Link className="account-glass account-row discoveries" to="/history?tab=saved">
+        <span className="discoveries-stack"><Bookmark/>{saved.filter(s=>s.imageUrl).slice(0,2).map(s=><img alt="" key={s.id||s.scanId} src={s.imageUrl}/>)}</span>
+        <span className="account-copy"><strong>Saved Discoveries</strong><small>Your bookmarked objects, places and more.</small></span><ChevronRight/>
+      </Link>
+      <div className="account-glass profile-options">
+        {[
+          ['personal',Paintbrush,'Personalization','Interests and explanation style'],
+          ['data',ShieldCheck,'Privacy and Data','Permissions, backups and reset'],
+          ['',Settings,'App Settings','Camera, translations and audio'],
+          ['storage',HardDrive,'Storage and Offline','Downloads, saved images and cache'],
+        ].map(([path,Icon,title,desc])=><Link className="account-row" key={path} to={path?'/settings/'+path:'/settings'}>
+          <span className="account-badge"><Icon/></span><span className="account-copy"><strong>{title}</strong><small>{desc}</small></span><ChevronRight/>
+        </Link>)}
+      </div>
       {!user && <section className="account-glass identity-invite">
         <h2>Your Luminous ID</h2>
         <p>Keep your scans and preferences separate. Guest scans stay in this tab.</p>
@@ -87,10 +104,6 @@ export default function ProfilePage(){
         <span className="account-copy"><strong>Intelligence Center</strong><small>Thinking, memory and learning</small></span><ChevronRight/>
       </Link>
       <Learn key={currentOwner()} owner={currentOwner()}/>
-      <Link className="account-glass account-row" to="/settings/personal">
-        <span className="account-badge"><Star/></span>
-        <span className="account-copy"><strong>Personal Intelligence</strong><small>Interests and explanation style</small></span><ChevronRight/>
-      </Link>
       <section>
         <h2>Collections</h2>
         <div className="profile-grid">

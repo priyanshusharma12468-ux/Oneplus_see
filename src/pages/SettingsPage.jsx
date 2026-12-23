@@ -226,7 +226,7 @@ export default function SettingsPage(){
           </select>
         </label>
       </section>
-      <section><h2>Auto detect</h2><div className="account-glass">
+      <section><h2>Explore</h2><div className="account-glass">
         {toggle('liveProductNames','Product ID','Send occasional camera frames to Gemini to read product labels while Auto detect is open.')}
       </div></section>
     </>}
