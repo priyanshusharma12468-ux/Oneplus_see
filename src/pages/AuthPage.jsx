@@ -1,3 +1,4 @@
+import {SignIn,SignUp,useSignIn} from '@clerk/react';
 import {isSupabaseClientConfigured} from '../services/supabaseClient.js';
 import {useEffect,useState} from 'react';
 import {Link,useNavigate,useSearchParams,Navigate} from 'react-router-dom';
@@ -6,12 +7,42 @@ import {useAuth} from '../context/authContextValue.js';
 import '../styles/account.css';
 
 export default function AuthPage(){
-  const {user,authenticate}=useAuth();
+  const {user}=useAuth();
+  const [query]=useSearchParams();
+  if(user)return <Navigate replace to="/profile"/>;
+  if(!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || query.has('legacy'))return <AccountForm/>;
+  if(!query.has('new')&&!query.has('options'))return <CodeLogin/>;
+  return <main className="identity-screen"><section className="clerk-entry">
+    <Link to="/auth"><ArrowLeft size={17}/> Email code</Link>
+    {query.has('new')
+      ? <SignUp routing="hash" signInUrl="/auth" forceRedirectUrl="/profile"/>
+      : <SignIn routing="hash" signUpUrl="/auth?new" forceRedirectUrl="/profile"/>}
+    <Link to="/auth?legacy">Use an existing account or this browser</Link>
+  </section></main>;
+}
+
+function CodeLogin(){
+  const {signIn}=useSignIn();
+  async function send({email,token}){
+    const {error}=token
+      ? await signIn.emailCode.verifyCode({code:token})
+      : await signIn.emailCode.sendCode({emailAddress:email});
+    if(error)throw error;
+    if(!token)return;
+    if(signIn.status!=='complete')throw Error('Additional verification needed. Choose more sign-in options.');
+    const result=await signIn.finalize({navigate:()=>{}});
+    if(result?.error)throw result.error;
+  }
+  return <AccountForm send={send}/>;
+}
+
+function AccountForm({send}){
+  const {authenticate}=useAuth();
   const navigate=useNavigate();
   const [query]=useSearchParams();
-  const [mode,setMode]=useState(isSupabaseClientConfigured?'otp':query.has('new')?'signup':'signin');
+  const [mode,setMode]=useState(send||isSupabaseClientConfigured?'otp':query.has('new')?'signup':'signin');
   const [show,setShow]=useState(false);
-  const [local,setLocal]=useState(!isSupabaseClientConfigured);
+  const [local,setLocal]=useState(!send&&!isSupabaseClientConfigured);
   const [recipient,setRecipient]=useState('');
   const [seconds,setSeconds]=useState(0);
   const otp=mode==='otp';
@@ -24,7 +55,6 @@ export default function AuthPage(){
   const [busy,setBusy]=useState(false);
   const signup=mode==='signup';
   const email=otp||mode==='email';
-  if(user) return <Navigate replace to="/profile"/>;
   async function submit(e){
     e.preventDefault();
     if(busy) return;
@@ -34,11 +64,13 @@ export default function AuthPage(){
       if(otp && (!recipient || e.nativeEvent.submitter?.value==='resend')){
         if(seconds)return;
         const address=recipient||values.email.trim();
-        await authenticate('otp',{email:address},false);
+        if(send)await send({email:address});
+        else await authenticate('otp',{email:address},false);
         setRecipient(address);
         setSeconds(60);
         return;
       }
+      if(send){await send({email:recipient,token:values.token});return;}
       await authenticate(mode,otp?{email:recipient,token:values.token}:values,local);
       navigate('/profile',{replace:true});
     }catch(err){
@@ -56,13 +88,13 @@ export default function AuthPage(){
       <Link to="/profile"><ArrowLeft size={17}/> Profile</Link>
       <div className="identity-mark"><Sparkles/> Luminous AI</div>
       <h1>{otp?(recipient?'Check your email':'Continue with email'):signup?'Create your ID':'Welcome back'}</h1>
-      <div className="identity-location" role="group" aria-label="Account type">
+      {!send && <div className="identity-location" role="group" aria-label="Account type">
         {[true,false].map(value=><button key={String(value)} disabled={busy} aria-pressed={local===value}
           onClick={()=>{setLocal(value);switchMode(value?(query.has('new')?'signup':'signin'):'otp');}}>
           {value?'This browser':'Online'}
         </button>)}
-      </div>
-      <p>{otp?(recipient?'Enter the one-time code sent to '+recipient+'.':'Sign in or create an online account with a one-time code.'):local?'Your account and preferences stay in this browser. Clearing site data removes them. AI scans still use online services.':
+      </div>}
+      <p>{send&&!recipient?'Sign in to Luminous with a one-time email code.':otp?(recipient?'Enter the one-time code sent to '+recipient+'.':'Sign in or create an online account with a one-time code.'):local?'Your account and preferences stay in this browser. Clearing site data removes them. AI scans still use online services.':
         signup?'Choose a unique username for your collection.':'Sign in to your online account.'}</p>
       <form onSubmit={submit} key={mode+local}>
         {signup && <label>Display name<input name="fullName" autoComplete="name" maxLength={60} required placeholder="Your name"/></label>}
@@ -91,7 +123,12 @@ export default function AuthPage(){
           <button type="button" disabled={busy} onClick={()=>switchMode('otp')}>Change email</button>
         </>}
       </form>
-      {!local && <button disabled={busy} onClick={()=>switchMode(otp?'signin':'otp')}>{otp?'Use a password':'Use an email code'}</button>}
+      {send && <>
+        <Link to="/auth?new">Create an account</Link>
+        <Link to="/auth?options">More sign-in options</Link>
+        <Link to="/auth?legacy">Existing accounts and browser login</Link>
+      </>}
+      {!send && !local && <button disabled={busy} onClick={()=>switchMode(otp?'signin':'otp')}>{otp?'Use a password':'Use an email code'}</button>}
       {!otp && <button disabled={busy} onClick={()=>switchMode(signup?'signin':'signup')}>{signup?'Already registered? Sign in':'Create a Luminous ID'}</button>}
       {!local && !otp && !signup && <button disabled={busy} onClick={()=>switchMode(email?'signin':'email')}>{email?'Use a username':'Use an existing email account'}</button>}
     </section>

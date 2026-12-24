@@ -207,3 +207,8 @@
 .mind-survey label {display:block;padding:9px 0}
 .mind-survey [role=group] {display:flex;justify-content:space-between}
 .mind-survey [role=group] button {min-width:0;padding:10px}
+
+.clerk-entry {width:min(100%,400px);display:grid;gap:18px;justify-items:center;grid-template-columns:minmax(0,1fr)}
+.clerk-entry a,.clerk-manage {display:flex;align-items:center;gap:10px;color:var(--text-primary);font-weight:600}
+.clerk-manage {justify-content:space-between;padding:12px 16px}
+.clerk-entry .cl-rootBox,.clerk-entry .cl-cardBox {max-width:100%}
