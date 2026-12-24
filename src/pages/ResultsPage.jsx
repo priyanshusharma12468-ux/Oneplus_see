@@ -1,3 +1,5 @@
+import Comparison from '../learning/Comparison.jsx';
+import AnswerTools from '../learning/AnswerTools.jsx';
 import { ScanSurvey } from '../components/ScanSurvey.jsx';
 import { AskLuminous } from '../components/LuminousMark.jsx';
 import { Motion } from '../components/Motion.jsx';
@@ -233,58 +235,6 @@ function getCategoryMeta(category) {
   return CATEGORY_META[(category || '').toLowerCase()] || CATEGORY_META.general;
 }
 
-function deriveNutritionProfile(scan) {
-  if (scan.nutritionProfile) return scan.nutritionProfile;
-
-  const details = Array.isArray(scan.details) ? scan.details : [];
-  const findVal = (needle) =>
-    details.find((d) => d.label?.toLowerCase().includes(needle))?.value || '';
-
-  const calRaw = findVal('calor');
-  const calNum = calRaw.match(/\d+(?:-\d+)?/)?.[0] || '~';
-  const ingredientsRaw = findVal('ingredient');
-  const ingredients = ingredientsRaw
-    ? ingredientsRaw.split(',').map((s) => s.trim()).filter(Boolean)
-    : [];
-
-  return {
-    caloriesValue: calNum,
-    caloriesUnit: calRaw.includes('100') ? 'kcal/100 g' : 'kcal (approx.)',
-    ingredients,
-    levels: [
-      {
-        name: 'Carbohydrate',
-        level: findVal('carb') ? 'Moderate' : 'Low',
-        segments: findVal('carb') ? 3 : 1,
-        iconKey: 'carb',
-        estimate: findVal('carb') || undefined,
-      },
-      {
-        name: 'Protein',
-        level: findVal('protein') ? 'Moderate' : 'Low',
-        segments: findVal('protein') ? 3 : 1,
-        iconKey: 'protein',
-        estimate: findVal('protein') || undefined,
-      },
-      {
-        name: 'Fat',
-        level: findVal('fat') ? 'Low' : 'None',
-        segments: findVal('fat') ? 2 : 0,
-        iconKey: 'fat',
-        estimate: findVal('fat') || undefined,
-      },
-      {
-        name: 'Dietary fiber',
-        level: 'Moderate',
-        segments: 2,
-        iconKey: 'fiber',
-      },
-    ],
-    highlights: [],
-    healthTips: [scan.summary],
-  };
-}
-
 function triggerDownload(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -337,7 +287,7 @@ export default function ResultsPage() {
   const decodedQr =
     scan?.detectedQr || (decodedQrState?.scanKey === currentScanKey ? decodedQrState.qr : null);
   const translationResult =
-    translationState?.scanKey === currentScanKey ? translationState.data : null;
+    translationState?.scanKey === currentScanKey ? translationState.data : scan?.autoTranslation || null;
 
   useEffect(() => {
     if (!needsRemoteFetch) return undefined;
@@ -528,11 +478,11 @@ export default function ResultsPage() {
   }
 
   const categoryLower = (scan.category || 'general').toLowerCase();
-  const question=(scan.prompt || '').trim();
-  const answer=question && scan.directAnswer?.trim();
+  const question=(scan.prompt || scan.exercise?.question || '').trim();
+  const answer=question && (scan.exercise?.answer || scan.directAnswer?.trim());
   const comparison = scan.comparison || null;
   const isCompare = Boolean(comparison);
-  const isFood = !isCompare && categoryLower === 'food';
+  const isFood = !isCompare && (categoryLower === 'food' || Boolean(scan.nutritionProfile));
   const isMedicine = !isCompare && categoryLower === 'medicine';
   const isCode = !isCompare && categoryLower === 'code';
   const meta = getCategoryMeta(categoryLower);
@@ -550,7 +500,7 @@ export default function ResultsPage() {
 
   const practicalTips = Array.isArray(scan.practicalTips) ? scan.practicalTips : [];
   const safetyPrecautions = Array.isArray(scan.safetyPrecautions) ? scan.safetyPrecautions : [];
-  const nutrition = isFood ? deriveNutritionProfile(scan) : null;
+  const nutrition = isFood ? scan.nutritionProfile : null;
 
   // Fallback URL detection from OCR text if jsQR didn't find a matrix
   const fallbackOcrUrl = !decodedQr
@@ -559,6 +509,80 @@ export default function ResultsPage() {
   const effectiveQr =
     decodedQr ||
     (fallbackOcrUrl ? { rawValue: fallbackOcrUrl, format: 'url', url: fallbackOcrUrl } : null);
+
+  const translationCard = (
+    <section className="osee-card">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <Languages size={15} color="#7c3aed" />
+          <span className="osee-card-kicker" style={{ marginBottom: 0 }}>
+            Translate {extractedTextItem ? 'text' : 'summary'}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="osee-translate-all-btn"
+          onClick={() => setTranslateSheetOpen(true)}
+          style={{
+            fontSize: 12,
+            fontWeight: 650,
+          }}
+        >
+          <span>All languages</span>
+          <ChevronRight size={13} />
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+        {LANGUAGE_OPTIONS.slice(0, 4).map((lang, idx) => (
+          <button
+            key={lang.id}
+            type="button"
+            disabled={translating}
+            onClick={() => handleTranslate(lang.id)}
+            className={`osee-tag-chip osee-tag-chip--${(idx + 3) % 6}`}
+            style={{
+              border:
+                translationResult?.targetLanguage === lang.id
+                  ? '1.5px solid #7c3aed'
+                  : '1px solid transparent',
+            }}
+          >
+            {lang.native} ({lang.code})
+          </button>
+        ))}
+      </div>
+
+      {translating && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--text-tertiary)' }}>
+          <Loader2 size={14} className="spin-icon" />
+          <span>Translating...</span>
+        </div>
+      )}
+
+      {translationResult?.translated && !translating && (
+        <div className="osee-translation-box">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="osee-translation-lang">
+              {translationResult.targetLanguage}
+            </span>
+            <button
+              type="button"
+              className="osee-translation-copy"
+              onClick={() => handleCopyText(translationResult.translated, setCopiedTrans)}
+              style={{ fontSize: 11.5 }}
+            >
+              {copiedTrans ? <Check size={12} /> : <Copy size={12} />}
+              <span>{copiedTrans ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
+          <p style={{ fontSize: 14, lineHeight: 1.58, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+            {translationResult.translated}
+          </p>
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <div className="osee-desktop-stage">
@@ -615,6 +639,8 @@ export default function ResultsPage() {
             {answer && <section className="osee-answer" aria-label="Answer to your question">
               <div><Sparkles size={17} aria-hidden="true"/><span dir="auto">{question}</span></div>
               <div dir="auto"><MarkdownText content={answer}/></div>
+              <AnswerTools key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
+                onAsk={q=>navigate('/chat?scanId='+encodeURIComponent(currentScanKey)+'&auto=1&q='+encodeURIComponent((q+' — '+question).slice(0,3900)))}/>
             </section>}
 
             {/* Sticker Cutout Hero + Tilted Title Banner */}
@@ -656,6 +682,7 @@ export default function ResultsPage() {
 
             {/* Content Cards Stack */}
             <div className="osee-cards-stack">
+              {scan.autoTranslation && translationCard}
               {isCompare && comparison && (
                 <>
                   {/* Comparison Verdict Card */}
@@ -696,6 +723,7 @@ export default function ResultsPage() {
                       {comparison.metrics.some(row => row.itemA === 'Unknown' || row.itemB === 'Unknown') && (
                         <p className="osee-compare-hint">For missing details, try Two Frame with a clear photo of each label or spec sheet.</p>
                       )}
+                      <Comparison metrics={comparison.metrics}/>
                       <div className="osee-compare-table">
                         <div className="osee-compare-row osee-compare-row--head">
                           <span className="osee-compare-feature">Criteria</span>
@@ -881,7 +909,7 @@ export default function ResultsPage() {
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                    {nutrition.caloriesValue && nutrition.caloriesValue!=='~' && <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                       <Flame size={24} color="#f97316" fill="#fb923c" style={{ alignSelf: 'center' }} />
                       <span style={{ fontSize: 30, fontWeight: 750, letterSpacing: '-0.025em' }}>
                         ≈ {nutrition.caloriesValue}
@@ -889,7 +917,8 @@ export default function ResultsPage() {
                       <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-secondary)' }}>
                         {nutrition.caloriesUnit}
                       </span>
-                    </div>
+                    </div>}
+                    <small>Visual estimates only. Check the label for exact amounts and allergens.</small>
 
                     {nutrition.ingredients?.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
@@ -1118,78 +1147,7 @@ export default function ResultsPage() {
                 </>
               )}
 
-              {/* Translate to Hindi / English / Other Language Card */}
-              <section className="osee-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <Languages size={15} color="#7c3aed" />
-                    <span className="osee-card-kicker" style={{ marginBottom: 0 }}>
-                      Translate {extractedTextItem ? 'text' : 'summary'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="osee-translate-all-btn"
-                    onClick={() => setTranslateSheetOpen(true)}
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 650,
-                    }}
-                  >
-                    <span>All languages</span>
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-                  {LANGUAGE_OPTIONS.slice(0, 4).map((lang, idx) => (
-                    <button
-                      key={lang.id}
-                      type="button"
-                      disabled={translating}
-                      onClick={() => handleTranslate(lang.id)}
-                      className={`osee-tag-chip osee-tag-chip--${(idx + 3) % 6}`}
-                      style={{
-                        border:
-                          translationResult?.targetLanguage === lang.id
-                            ? '1.5px solid #7c3aed'
-                            : '1px solid transparent',
-                      }}
-                    >
-                      {lang.native} ({lang.code})
-                    </button>
-                  ))}
-                </div>
-
-                {translating && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--text-tertiary)' }}>
-                    <Loader2 size={14} className="spin-icon" />
-                    <span>Translating...</span>
-                  </div>
-                )}
-
-                {translationResult?.translated && !translating && (
-                  <div className="osee-translation-box">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span className="osee-translation-lang">
-                        {translationResult.targetLanguage}
-                      </span>
-                      <button
-                        type="button"
-                        className="osee-translation-copy"
-                        onClick={() => handleCopyText(translationResult.translated, setCopiedTrans)}
-                        style={{ fontSize: 11.5 }}
-                      >
-                        {copiedTrans ? <Check size={12} /> : <Copy size={12} />}
-                        <span>{copiedTrans ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </div>
-                    <p style={{ fontSize: 14, lineHeight: 1.58, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
-                      {translationResult.translated}
-                    </p>
-                  </div>
-                )}
-              </section>
+              {!scan.autoTranslation && translationCard}
 
               {/* Grounding Sources (if any) */}
               {Array.isArray(scan.sources) && scan.sources.length > 0 && (

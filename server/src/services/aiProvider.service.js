@@ -116,12 +116,24 @@ function isTemporaryUnavailableError(error) {
   );
 }
 
-async function generateWithTimeout(client, params, timeoutMs = 10000, signal) {
+async function streamAnswer(client,params,onText){
+  const stream=await client.models.generateContentStream(params);
+  let text='',usageMetadata;
+  for await(const chunk of stream){
+    text+=chunk.text||'';
+    usageMetadata=chunk.usageMetadata||usageMetadata;
+    onText(text);
+  }
+  return {text,usageMetadata};
+}
+
+async function generateWithTimeout(client, params, timeoutMs = 10000, signal, onText) {
   let timer;
   const controller = new AbortController();
   try {
+    const request={...params,config:{...params.config,abortSignal:signal ? AbortSignal.any([signal,controller.signal]) : controller.signal}};
     return await Promise.race([
-      client.models.generateContent({...params,config:{...params.config,abortSignal:signal ? AbortSignal.any([signal,controller.signal]) : controller.signal}}),
+      onText && client.models.generateContentStream ? streamAnswer(client,request,onText) : client.models.generateContent(request),
       new Promise((_, reject) => {
         timer = setTimeout(() => {
           const err = new Error('Gemini model call timed out.');
@@ -197,7 +209,7 @@ export class GeminiAIProvider {
     temperature = 0.2,
     useSearchGrounding = false,
     includeEvidence = false,
-    reasoning, signal, shopping = false,
+    reasoning, signal, onText, learning = false, shopping = false,
   }) {
     if (!this.client) {
       throw new ApiError(
@@ -255,7 +267,7 @@ export class GeminiAIProvider {
     for (let i = 0; i < candidateModels.length; i += 1) {
       responseModel = candidateModels[i];
       signal?.throwIfAborted();
-      const attemptTimeoutMs = shopping ? 28000 : i === 0 ? 7500 : 10000;
+      const attemptTimeoutMs = learning ? 18000 : shopping ? 28000 : i === 0 ? 7500 : 10000;
       try {
         response = await generateWithTimeout(
           this.client,
@@ -264,7 +276,7 @@ export class GeminiAIProvider {
             contents,
             config: {...generationConfig,...generationLimits(responseModel, reasoning),...(shopping && {maxOutputTokens:5500})},
           },
-          attemptTimeoutMs, signal
+          attemptTimeoutMs, signal, onText
         );
         lastError = null;
         break;

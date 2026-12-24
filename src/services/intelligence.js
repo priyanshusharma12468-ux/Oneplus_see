@@ -10,7 +10,7 @@ const questions = [
 ];
 const blank = () => ({
   semantic:false, enabled:false, learn:false, surveys:true, vision:true, reasoning:'auto', days:30,
-  items:[], answers:[], modes:{}, scanProgress:0,
+  items:[], answers:[],progress:[], modes:{}, scanProgress:0,
   stats:{success:0,failed:0,ms:0,tokens:0,hits:0},
 });
 
@@ -22,7 +22,7 @@ export function readMind() {
       delete state.pending;
       personalStorage().setItem(key(),JSON.stringify(state));
     }
-    for (const list of ['items','answers']) {
+    for (const list of ['items','answers','progress']) {
       const kept = state[list].filter(row => row.time > cutoff);
       if (kept.length !== state[list].length) {
         state[list] = kept;
@@ -109,7 +109,6 @@ export function suggestion(label, multiple, state) {
   const modes = multiple ? ['compare'] : [];
   if (/laptop|phone|keyboard|clock|tv|mouse|camera|microwave|car|truck|motorcycle|bicycle/.test(label)) modes.push('inside');
   if (/book|sign|text|document|menu|label/.test(label)) modes.push('translate');
-  if (/sofa|couch|bed|chair|table|vase|handbag|tie/.test(label)) modes.push('simulate');
   return modes.sort((a,b)=>state.learn ? (state.modes[b]||0)-(state.modes[a]||0) : 0)[0];
 }
 
@@ -154,6 +153,9 @@ export async function intelligentRequest(kind, query, send) {
     if (currentOwner()!==owner) throw new Error('Account changed.');
   }
   const survey = kind === 'scan' && state.surveys && state.scanProgress === 1;
+  if(kind==='chat'&&state.enabled&&state.format){
+    memories=[{kind:'preference',text:'Preferred explanation style when relevant: '+state.format},...memories].slice(0,3);
+  }
   const options = {memories,survey,reasoning:state.reasoning,style:loadUserPreferences().explanationStyle};
   let result;
   try {

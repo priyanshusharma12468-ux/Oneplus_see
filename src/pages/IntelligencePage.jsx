@@ -1,3 +1,4 @@
+import Library from '../learning/Library.jsx';
 import { saveUserPreferences } from '../utils/preferences.js';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -9,7 +10,7 @@ import { Motion } from '../components/Motion.jsx';
 import '../styles/account.css';
 
 const switches = [
-  ['enabled','Personal memory','Save short scan summaries and chat answers here. Relevant excerpts may be sent to Gemini. Avoid sensitive details.'],
+  ['enabled','Personal memory','Save short scan summaries, chat answers, practice progress and learning preferences here. Relevant excerpts may be sent to Gemini. Avoid sensitive details.'],
   ['learn','Learn from usage','Rank suggestions by modes used and measure chat and scan requests on this device.'],
   ['vision','Camera suggestions','Offer relevant actions on a detected object. You choose when to switch.'],
   ['surveys','Luminous Learn','Ask one question after every two completed scans. Answers stay in this browser.'],
@@ -153,7 +154,7 @@ function Center({owner,guest,cloud}){
       </details>)}
       <button className="btn" onClick={download}><Download size={16}/> Export data</button>
       <button className="btn" disabled={busy} onClick={async()=>{
-        if(window.confirm('Delete local memories, feedback, usage statistics and Intelligence Center preferences?')){
+        if(window.confirm('Delete local bookmarks, practice progress, memories, feedback, usage statistics and Intelligence Center preferences?')){
           if (state.hasIndex) {
             try { await semanticRequest({action:'clear'}); }
             catch { setError('Could not clear the cloud index. Local data was reset. Retry Clear cloud index.'); }
@@ -163,5 +164,6 @@ function Center({owner,guest,cloud}){
         }
       }}>Reset personalization</button>
     </section>
+    <Library {...{state,change,owner,cloud}}/>
   </Motion>;
 }

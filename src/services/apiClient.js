@@ -87,7 +87,7 @@ export function apiFetch(path,{background=false,...options}={}){
     return load();
   },options.signal,live);
 }
-async function request(path,options) {
+async function request(path,{onPartial,...options}) {
   const owner=currentOwner();
   const headers = new Headers(options.headers || {});
   if(!['/api/auth/signin','/api/auth/signup','/api/auth/login'].includes(path)){
@@ -116,6 +116,28 @@ async function request(path,options) {
   }
 
   const contentType = response.headers.get('content-type') || '';
+  if(response.ok&&contentType.includes('application/x-ndjson')){
+    const reader=response.body.getReader();
+    const decoder=new TextDecoder();
+    let buffer='';
+    try{
+      while(true){
+        const {done,value}=await reader.read();
+        if(done)break;
+        if(owner!==currentOwner())throw Error('Account changed');
+        const lines=(buffer+decoder.decode(value,{stream:true})).split('\n');
+        buffer=lines.pop();
+        for(const line of lines){
+          if(!line)continue;
+          const {result,partial,error}=JSON.parse(line);
+          if(error)throw Error(error);
+          if(result)return result;
+          if(typeof partial==='string')onPartial?.(partial);
+        }
+      }
+      throw Error('Answer interrupted. Try again.');
+    }finally{reader.cancel().catch(()=>{});}
+  }
   if (response.ok && (contentType.startsWith('image/') || contentType.startsWith('model/gltf-binary'))) return response.blob();
   const data = contentType.includes('application/json') ? await response.json() : null;
 

@@ -1,3 +1,4 @@
+import AnswerTools from '../learning/AnswerTools.jsx';
 import { StatusMark } from '../components/LuminousMark.jsx';
 import {currentOwner} from '../utils/identity.js';
 import SmartBuy from '../components/SmartBuy.jsx';
@@ -51,7 +52,7 @@ export default function ChatPage() {
     attachedScanId,
     messages,
     suggestedQuestions,
-    sending,
+    sending,partial,cancel,
     error,
     sendMessage,
     loadConversationMessages,
@@ -61,6 +62,7 @@ export default function ChatPage() {
     initialScanId,
   });
 
+  const [noteError,setNoteError]=useState('');
   const [draft, setDraft] = useState(autoSend ? '' : initialQuestion);
   const [fetchedScan, setFetchedScan] = useState(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
@@ -227,9 +229,14 @@ export default function ChatPage() {
               {prompts.length>0 && suggestions}
             </div> : messages.map(msg=><ChatMessage key={msg.id} message={msg}/>)}
 
+            {!sending && messages.at(-1)?.role==='assistant' && <AnswerTools key={messages.at(-1).id}
+              question={messages.at(-2)?.content||''} answer={messages.at(-1).content}
+              metadata={messages.at(-1).metadata?.learning} suggestions={messages.at(-1).metadata?.suggestedQuestions||suggestedQuestions}
+              onAsk={q=>{followLatest.current=true;sendMessage(q);}}/>}
             {messages.at(-1)?.metadata?.productQuery && <SmartBuy key={messages.at(-1).id}
               product={messages.at(-1).metadata.productQuery}/>}
-            {sending && <TypingIndicator />}
+            {sending && <>{partial?<div className="ai-response-card" style={{whiteSpace:'pre-wrap'}}>{partial}</div>:<TypingIndicator />}
+              <button className="btn" onClick={cancel}>Stop answer</button></>}
 
             {error && (
               <div
@@ -245,9 +252,7 @@ export default function ChatPage() {
                 {error}
               </div>
             )}
-            {!empty && !sending && prompts.length>0 && <details className="ask-more" key={messages.at(-1)?.id}>
-              <summary>Suggested follow-ups</summary>{suggestions}
-            </details>}
+
           </div>
 
           {/* Attached Photo Preview Chip */}
@@ -293,12 +298,25 @@ export default function ChatPage() {
             </div>
           )}
 
+          {noteError&&<small role="alert">{noteError}</small>}
           <form onSubmit={handleSubmit} className="chat-composer">
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-              onChange={handleAttachInputChange}
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.txt,.md"
+              onChange={async e=>{
+                const file=e.target.files?.[0];
+                if(!file||!/[.](txt|md)$/i.test(file.name))return handleAttachInputChange(e);
+                e.target.value='';
+                const notes=await file.slice(0,16000).text();
+                const prefix=(draft.trim()||'Explain these study notes')+'\nSource — '+file.name+'\n';
+                if((prefix+notes).length>4000||file.size>16000){
+                  setNoteError('Choose an excerpt that fits with your question in 4,000 characters.');
+                  return;
+                }
+                setNoteError('');
+                setDraft(prefix+notes);
+              }}
               style={{ display: 'none' }}
               aria-label="Attach photo to chat"
             />
@@ -307,8 +325,8 @@ export default function ChatPage() {
               className="ask-attach"
               onClick={() => fileInputRef.current?.click()}
               disabled={sending}
-              aria-label="Attach photo"
-              title="Attach photo"
+              aria-label="Attach photo or text notes"
+              title="Attach photo or text notes"
             >
               <ImagePlus size={18} />
             </button>

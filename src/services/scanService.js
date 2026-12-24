@@ -34,11 +34,12 @@ export const scanService = {
   },
   async sendScan({ intelligence, file, secondFile = null, prompt = '', mode = 'auto', compareLayout = 'single', onStage, signal }) {
     const owner=currentOwner();
-    const {interests,explanationStyle}=loadUserPreferences();
+    const {interests,explanationStyle,defaultTranslateLanguage}=loadUserPreferences();
     const formData = new FormData();
     if (intelligence) formData.append('intelligence',JSON.stringify(intelligence));
     formData.append('interests',interests.join(','));
     formData.append('explanationStyle',explanationStyle);
+    if (mode === 'auto') formData.append('translationTarget', defaultTranslateLanguage);
     formData.append('image', file);
     if (secondFile) {
       formData.append('secondImage', secondFile);

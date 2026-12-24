@@ -1,3 +1,6 @@
+import {detectIntent} from '../../../shared/search.js';
+import {answerGuide} from '../../../shared/search.js';
+import {metadata,guide} from '../learning/engine.js';
 import { surveyQuestion } from '../orchestrator/adaptive.js';
 import { AGENT_NAMES, EXECUTION_STAGES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
@@ -44,12 +47,16 @@ export class ChatAgent extends BaseAgent {
       'Respond in JSON format.',
     ].join('\n\n');
 
+    const research = context.strategy?.level === 'research' ||
+      (detectIntent(message)==='specification' && !image && !scanContext && !/define|meaning|what is ram\?$/i.test(message));
     const response = await aiProvider.generate({
+      signal:context.signal,
+      onText:research?undefined:context.onText,
       model: context.strategy?.model || this.model,
       reasoning: context.strategy?.level,
-      systemInstruction: SYSTEM_INSTRUCTION + '\n' + (context.strategy?.instruction || ''),
+      systemInstruction: SYSTEM_INSTRUCTION + guide + answerGuide(message) + '\n' + (context.strategy?.instruction || ''),
       prompt: prompt + (context.strategy?.context || ''),
-      useSearchGrounding: context.strategy?.level === 'research',
+      useSearchGrounding: research,
       includeEvidence: true,
       image,
       history,
@@ -58,7 +65,6 @@ export class ChatAgent extends BaseAgent {
     });
 
     const parsed = response.parsedJson || {};
-    const research = context.strategy?.level === 'research';
     const sources = research ? (response.groundingSources || []).filter(s => s.support?.length && /^https:\/\//.test(s.url)).slice(0,4) : [];
     const answer = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
     const content = answer || (!response.parsedJson && response.text) || 'Please clarify your question.';
@@ -68,11 +74,12 @@ export class ChatAgent extends BaseAgent {
         (sources.length ? '\n\n' + sources.map(source => source.url).join('\n') : '');
     return {
       data: {
+        learning:metadata(parsed,message),
         survey: surveyQuestion(context.strategy, parsed.survey),
         productQuery: typeof parsed.productQuery==='string' ? parsed.productQuery.trim().slice(0,160) : '',
         reply,
         suggestedQuestions: Array.isArray(parsed.suggestedQuestions)
-          ? parsed.suggestedQuestions.filter(q => typeof q === 'string').slice(0, 3)
+          ? [...new Set(parsed.suggestedQuestions.filter(q => typeof q === 'string' && q.trim() && q.length<=180 && !history.some(m=>m.content===q) && q!==message))].slice(0,4)
           : [],
       },
       usage: response.usage,

@@ -1,4 +1,4 @@
-import { Copy, Box, Languages, Scan, Apple, WandSparkles } from 'lucide-react';
+import { Copy, Box, Languages, Scan } from 'lucide-react';
 
 export const LENS_MODE_OPTIONS = [
   {
@@ -18,10 +18,7 @@ export const LENS_MODE_OPTIONS = [
     icon: Copy,
     badgeBg: 'linear-gradient(135deg, #9b61eb, #bf2268)',
   },
-  { id: 'nutrition', label: 'Nutrition', icon: Apple, badgeBg:'linear-gradient(135deg,#087653,#3db291)', backendMode: 'auto',
-    defaultPrompt: 'Identify the food and summarize nutrition per visible serving. Prefer printed nutrition facts. Label estimates and state portion assumptions. Never invent ingredients or allergens. If no food is visible, say so.' },
   { id: 'inside', label: 'SeeThrough', icon: Box, badgeBg: 'linear-gradient(135deg,#36b6c9,#136797)' },
-  { id: 'simulate', label: 'Simulate', icon: WandSparkles, badgeBg: 'linear-gradient(135deg,#f69244,#bb385e)' },
 ];
 
 export const LANGUAGE_OPTIONS = [

@@ -30,6 +30,8 @@ function formatInMemoryScan(record) {
     suggestedQuestions: record.result?.suggestedQuestions || [],
     confidence: record.result?.confidence ?? null,
     sources: record.result?.sources || [],
+    exercise:record.result?.exercise,
+    autoTranslation: record.result?.autoTranslation,
     nutritionProfile: record.result?.nutritionProfile || null,
     safetyPrecautions: record.result?.safetyPrecautions || [],
     practicalTips: record.result?.practicalTips || [],
@@ -76,6 +78,7 @@ export const scanController = {
 
       const { result, intent, logs, survey, reasoning } = await orchestrator.analyzeImage({
         intelligence:req.body.intelligence,
+        translationTarget:req.body.translationTarget,
         scanId,
         userId,
         jobId,

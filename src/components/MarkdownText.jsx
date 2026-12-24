@@ -1,10 +1,11 @@
-import { Fragment } from 'react';
+import { Fragment,lazy,Suspense } from 'react';
+const MathText=lazy(()=>import('../learning/MathText.jsx'));
 
 function renderInline(text) {
   if (!text) return null;
   // Match **bold**, `code`, or *italic* cleanly without raw markdown leaking
   const tokens = [];
-  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  const pattern = /(\$(?!\s)[^$\n]*?[^\s$]\$|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   let lastIndex = 0;
   let match;
   let key = 0;
@@ -14,7 +15,9 @@ function renderInline(text) {
       tokens.push(<Fragment key={key++}>{text.slice(lastIndex, match.index)}</Fragment>);
     }
     const token = match[0];
-    if (token.startsWith('**') && token.endsWith('**')) {
+    if(token.startsWith('$')){
+      tokens.push(<Suspense key={key++} fallback={token}><MathText value={token.slice(1,-1)}/></Suspense>);
+    }else if (token.startsWith('**') && token.endsWith('**')) {
       tokens.push(
         <strong key={key++} className="ai-inline-bold">
           {token.slice(2, -2)}
@@ -54,6 +57,21 @@ export function MarkdownText({ content }) {
       continue;
     }
 
+    if(line.startsWith('```')){
+      const code=[];
+      i++;
+      while(i<lines.length&&!lines[i].trim().startsWith('```'))code.push(lines[i++]);
+      i++;
+      blocks.push({type:'code',text:code.join('\n')});
+      continue;
+    }
+    if(line.startsWith('|') && /^\|[ :|-]+\|/.test(lines[i+1]||'')){
+      const rows=[];
+      while(i<lines.length&&lines[i].trim().startsWith('|'))rows.push(lines[i++].trim().split('|').slice(1,-1));
+      rows.splice(1,1);
+      blocks.push({type:'table',rows});
+      continue;
+    }
     // Headings (### Title)
     const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
     if (headingMatch) {
@@ -94,7 +112,7 @@ export function MarkdownText({ content }) {
     const paraLines = [];
     while (i < lines.length) {
       const cur = lines[i].trim();
-      if (!cur || /^(#{1,3})\s+/.test(cur) || /^\d+[.)]\s+/.test(cur) || /^[-•*]\s+/.test(cur)) {
+      if ((paraLines.length && /^(\||```)/.test(cur)) || !cur || /^(#{1,3})\s+/.test(cur) || /^\d+[.)]\s+/.test(cur) || /^[-•*]\s+/.test(cur)) {
         break;
       }
       paraLines.push(cur);
@@ -106,6 +124,9 @@ export function MarkdownText({ content }) {
   return (
     <div className="ai-prose">
       {blocks.map((block, idx) => {
+        if(block.type==='code')return <pre key={idx}><code>{block.text}</code></pre>;
+        if(block.type==='table')return <div className="learn-table" key={idx}><table><tbody>{block.rows.map((row,i)=>
+          <tr key={i}>{row.map((value,j)=>i?<td key={j}>{renderInline(value)}</td>:<th key={j}>{value}</th>)}</tr>)}</tbody></table></div>;
         if (block.type === 'heading') {
           return (
             <h4 key={idx} className="ai-prose-heading">
@@ -115,14 +136,14 @@ export function MarkdownText({ content }) {
         }
         if (block.type === 'ol') {
           return (
-            <ol key={idx} className="ai-prose-steps">
+            <details key={idx} open><summary>Steps</summary><ol className="ai-prose-steps">
               {block.items.map((item, j) => (
                 <li key={j} className="ai-prose-step">
                   <span className="ai-step-badge">{item.num}</span>
                   <div className="ai-step-body">{renderInline(item.text)}</div>
                 </li>
               ))}
-            </ol>
+            </ol></details>
           );
         }
         if (block.type === 'ul') {

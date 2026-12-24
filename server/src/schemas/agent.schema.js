@@ -50,6 +50,8 @@ export const structuredAnalysisSchema = z.object({
       origin: z.enum(['retrieved', 'model']).default('retrieved'),
     })
   ),
+  exercise:z.object({question:z.string(),answer:z.string()}).optional(),
+  autoTranslation: z.object({targetLanguage:z.string(), translated:z.string()}).optional(),
   nutritionProfile: z
     .object({
       caloriesValue: z.string().optional(),

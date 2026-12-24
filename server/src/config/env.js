@@ -17,6 +17,7 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
   SUPABASE_STORAGE_BUCKET: z.string().default('osee-scans'),
   GEMINI_API_KEY: z.string().optional().default(''),
+  YOUTUBE_API_KEY: z.string().trim().optional().default(''),
   SERPAPI_API_KEY: z.string().trim().optional().default(''),
   SIMULATION_OPENAI_API_KEY: z.string().trim().default(''),
   SIMULATION_OPENAI_MODEL: z.string().trim().min(1).default('gpt-image-2.5-flare'),

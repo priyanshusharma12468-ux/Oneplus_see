@@ -112,7 +112,22 @@ export const aiController = {
         content: m.content,
       }));
 
-      const { reply, suggestedQuestions, productQuery, survey, reasoning, logEntry } = await orchestrator.runChat({
+      const controller=new AbortController();
+      const streaming=req.headers?.accept==='application/x-ndjson';
+      let last='';
+      if(streaming)res.on('close',()=>controller.abort());
+      function onText(raw){
+        const match=raw.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/);
+        if(!match||controller.signal.aborted)return;
+        let partial;
+        try{partial=JSON.parse('"'+match[1]+'"');}catch{return;}
+        if(!partial||partial===last)return;
+        if(!res.headersSent)res.set({'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Accel-Buffering':'no'});
+        res.write(JSON.stringify({partial})+'\n');
+        last=partial;
+      }
+      const { reply, learning, suggestedQuestions, productQuery, survey, reasoning, logEntry } = await orchestrator.runChat({
+        onText:streaming?onText:undefined,signal:controller.signal,
         intelligence:req.body.intelligence,
         userId,
         conversationId: conversation.id,
@@ -122,6 +137,7 @@ export const aiController = {
         image,
       });
 
+      if(controller.signal.aborted)return;
       const assistantMessage = {
         id: crypto.randomUUID(),
         conversation_id: conversation.id,
@@ -129,7 +145,7 @@ export const aiController = {
         role: 'assistant',
         content: reply,
         attachment_scan_id: effectiveScanId || null,
-        metadata: { suggestedQuestions, productQuery },
+        metadata: { suggestedQuestions, productQuery, learning },
         created_at: new Date().toISOString(),
       };
 
@@ -137,14 +153,17 @@ export const aiController = {
       memoryStore.messages.set(conversation.id, nextList);
       conversation.updated_at = assistantMessage.created_at;
 
-      return sendSuccess(res, {
+      const result={
         conversationId: conversation.id,
         intelligence: {survey, reasoning, tokens:usageReport([logEntry])},
         userMessage,
         assistantMessage,
         suggestedQuestions,
-      });
+      };
+      if(res.headersSent)return res.end(JSON.stringify({result})+'\n');
+      return sendSuccess(res,result);
     } catch (err) {
+      if(res.headersSent)return res.end(JSON.stringify({error:'Answer interrupted'})+'\n');
       return next(err);
     }
   },

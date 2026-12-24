@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { chatService } from '../services/chatService.js';
 
 export function useChat({ initialConversationId = null, initialScanId = null } = {}) {
@@ -12,6 +12,9 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
     'Are there care or usage tips?',
   ]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [partial,setPartial]=useState('');
+  const pending=useRef(null);
+  useEffect(()=>()=>pending.current?.abort(),[]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
 
@@ -79,17 +82,22 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
         imageUrl: imagePreviewUrl || null,
         created_at: new Date().toISOString(),
       };
+      if(pending.current)return null;
+      const controller=new AbortController();
+      pending.current=controller;
       setMessages((prev) => [...prev, optimisticUser]);
       setSending(true);
 
       try {
         const res = await chatService.sendMessage({
+          signal:controller.signal,onPartial:text=>{if(!controller.signal.aborted)setPartial(text);},
           conversationId: activeConversationId,
           scanId: attachedScanId,
           message: trimmed,
           imageFile,
         });
 
+        if(controller.signal.aborted)return null;
         setActiveConversationId(res.conversationId);
         setMessages((prev) => [
           ...prev.filter((m) => m.id !== optimisticUser.id),
@@ -104,9 +112,11 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
         return res;
       } catch (err) {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticUser.id));
-        setError(err.message || 'Failed to send message.');
+        if(!controller.signal.aborted)setError(err.message || 'Failed to send message.');
         return null;
       } finally {
+        pending.current=null;
+        setPartial('');
         setSending(false);
       }
     },
@@ -121,7 +131,7 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
     messages,
     suggestedQuestions,
     loadingHistory,
-    sending,
+    sending,partial,cancel:()=>pending.current?.abort(),
     error,
     sendMessage,
     loadConversationMessages,

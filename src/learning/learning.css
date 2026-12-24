@@ -1,0 +1,24 @@
+.learning {min-width:0;max-width:100%;margin-top:12px;font-size:14px;line-height:1.5;color:var(--text-primary);overflow-wrap:anywhere}
+.learning :is(figure,section,details,article){min-width:0;margin:8px 0;padding:10px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--glass)}
+.learning summary {cursor:pointer;font-weight:600;padding:4px}
+.learning h3 {font-size:16px;margin-bottom:8px}
+.learning small,.learning strong {display:block}
+.learning small {color:var(--text-secondary);font-size:13px}
+.learning :is(button,select,input,.button),.learning a {display:inline-flex;align-items:center;min-height:38px;padding:7px 10px;margin:4px 4px 0 0;border:1px solid var(--glass-edge);border-radius:15px;background:var(--bg-surface);color:var(--text-primary);font-size:13px;text-align:left;max-width:100%}
+.learning input {width:100%;font-size:16px}
+.learning button[aria-pressed=true]{border-color:var(--aqua)}
+.learning [data-level]{display:inline-block;background:#26bf9233;border-radius:12px;font-size:12px;padding:2px 8px}
+.learning [data-level=Moderate]{background:#ffad3238}
+.learning [data-level=Challenging]{background:#ad79fe38}
+.learning .learn-video {border-color:#ff494946}
+.learn-video summary::before {content:'▶ ';color:#e33140}
+.learn-rail,.learn-chips {display:flex;overflow-x:auto;scroll-snap-type:x proximity;max-width:100%}
+.learn-chips button{flex:none;color:var(--aqua)}
+.learn-rail article{flex:0 0 96%;scroll-snap-align:start}
+.learning .learn-thumb {display:block;width:100%;padding:0;text-align:center;overflow:hidden}
+.learn-thumb img,.learn-rail iframe{border:0;width:100%;aspect-ratio:16/9;display:block}
+.learn-rail iframe{min-height:200px}
+.learn-plot {height:300px;background:#fff;border-radius:14px;margin:8px 0;touch-action:none}
+.learn-math {display:inline-block;vertical-align:middle;overflow:auto;max-width:100%;padding:3px}
+.ai-prose pre,.learn-table{overflow:auto;max-width:100%;padding:10px;background:var(--bg-subtle);border-radius:12px;white-space:pre}
+.learn-table :is(td,th){padding:6px;border-bottom:1px solid var(--border-subtle)}

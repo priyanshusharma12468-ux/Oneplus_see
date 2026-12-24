@@ -75,7 +75,7 @@ function ObjectInfo({ object, onSelect }) {
       )}
       </button>
       {action && <button type="button" className="live-suggestion" onClick={()=>onSelect(action)}>
-        {{inside:'SeeThrough',compare:'Compare',simulate:'Simulate',translate:'Translate'}[action]} →
+        {{inside:'SeeThrough',compare:'Compare',translate:'Translate'}[action]} →
       </button>}
     </Motion>
   );

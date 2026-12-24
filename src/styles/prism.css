@@ -24,12 +24,55 @@
   border-radius:0;border-right:1px solid #ffffff38;margin-right:4px;
 }
 .prism-camera .osee-camera-topbar--look {padding-inline:12px}
-.prism-camera .osee-cam-cluster:has(.luminous-name) {width:100%}
-.prism-camera .osee-cam-cluster button.osee-cam-iconbtn {
-  display:grid;place-items:center;width:36px;min-width:36px;height:36px;border-radius:50%;
-  color:var(--text-primary);border:1px solid var(--glass-edge);background:#deefff12;box-shadow:inset 0 1px 4px #ffffff21;
+/* Raised camera controls, with a distinct lens for each action. */
+.prism-camera .osee-cam-cluster:has(.luminous-name) {
+  width:100%;padding:6px 8px;gap:7px;
+  box-shadow:var(--glint),0 6px 18px #07112226;
 }
-.prism-camera .osee-cam-cluster button.osee-cam-iconbtn.is-on {color:#ffdd67;background:#ffcc3336}
+.prism-camera .osee-cam-cluster .osee-cam-chip--ai {
+  border:0;border-radius:18px;margin:0;
+  padding:0 2px;letter-spacing:-.025em;font-size:clamp(12px,4.6cqi,16px);
+}
+.prism-camera .osee-cam-cluster .luminous-status {
+  background:var(--glass);border:var(--rim);width:40px;
+  box-shadow:inset 0 1px 2px #ffffff46,0 2px 6px #1418391c;
+}
+.prism-camera [data-control=flash] {--control:#a75200;--light:#ffbd36}
+.prism-camera [data-control=ratio] {--control:#224ab3;--light:#62a1ff}
+.prism-camera [data-control=settings] {--control:#bc2250;--light:#ff7096}
+.prism-camera .osee-cam-cluster button[data-control] {
+  display:grid;place-items:center;flex:none;width:40px;min-width:40px;height:40px;
+  padding:0;border-radius:50%;
+  background:linear-gradient(145deg,#ffffff8c,transparent 65%),
+    color-mix(in srgb,var(--light) 21%,white);
+  border:1px solid color-mix(in srgb,var(--control) 22%,transparent);
+  box-shadow:inset 0 1px 1px white,inset 0 -2px 3px #1d305011,
+    0 2px 2px #1215330c,0 3px 7px color-mix(in srgb,var(--control) 15%,transparent);
+}
+.prism-camera .osee-cam-cluster button[data-control=ratio] {
+  width:52px;border-radius:14px;font-size:14px;font-weight:700;letter-spacing:-.025em;
+}
+[data-theme=light] .prism-camera .osee-cam-cluster button[data-control] {color:var(--control)}
+[data-theme=dark] .prism-camera .osee-cam-cluster button[data-control] {
+  background:linear-gradient(145deg,#ffffff21,transparent 60%),color-mix(in srgb,var(--light) 14%,#131318);
+  color:color-mix(in srgb,var(--light) 80%,white);
+  border-color:color-mix(in srgb,var(--light) 35%,transparent);
+  box-shadow:inset 0 1px 1px #ffffff30,0 3px 6px #0006;
+}
+:root .prism-camera .osee-cam-cluster button[data-control]:is([aria-pressed=true],[aria-expanded=true]) {
+  color:white;border-color:var(--control);
+  background:linear-gradient(150deg,#ffffff36,transparent 50%),var(--control);
+  box-shadow:inset 0 2px 4px #0002,0 0 10px color-mix(in srgb,var(--light) 55%,transparent);
+}
+.prism-camera [data-control=flash][aria-pressed=true] svg {fill:currentColor}
+@container (max-width:315px) {
+  .prism-camera .osee-cam-cluster button[data-control] {width:36px;min-width:36px;height:36px}
+  .prism-camera .osee-cam-cluster button[data-control=ratio] {width:46px;font-size:13px}
+  .prism-camera .osee-cam-cluster .luminous-status {width:34px;min-width:34px;height:34px}
+}
+@container (max-width:260px) {
+  .prism-camera .osee-cam-cluster .luminous-name {white-space:normal}
+}
 .prism-tools {display:flex;align-items:center;padding:6px;gap:6px;border-radius:25px}
 .prism-tools .osee-hdr-row {position:static;margin:0;padding:0;flex:1}
 .prism-tools button {color:var(--text-primary);background:var(--bg-subtle);border-radius:22px;min-height:36px;padding-inline:10px}
@@ -44,8 +87,8 @@
   display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;touch-action:pan-x;
 }
 .prism-camera .mode-window button.osee-capture-mode {
-  flex:0 0 20%;min-width:64px;height:58px;padding:0;flex-direction:column;
-  gap:4px;scroll-snap-align:start;font-size:clamp(10px,2.94vw,12px);font-weight:600;letter-spacing:-.025em;
+  flex:1 1 0;min-width:0;height:58px;padding:0;flex-direction:column;
+  gap:4px;scroll-snap-align:start;font-size:clamp(12px,3.45vw,14px);font-weight:600;letter-spacing:-.025em;
   border:0;border-radius:24px;color:var(--text-primary);background:transparent;box-shadow:none;
 }
 .prism-camera .osee-capture-mode .osee-mode-thumb {
@@ -227,15 +270,11 @@
 .prism .prism-settings :is(input,select,progress) {color-scheme:inherit;accent-color:var(--aqua)}
 .prism .prism-settings .account-row select {color:var(--text-primary)}
 .prism .prism-settings .osee-switch.on {background:#0688a9}
-.prism-camera .osee-cam-cluster .osee-cam-chip.prism-ratio:not(.osee-cam-chip--ai) {
-  min-width:45px;width:45px;padding:0;font-size:13px;letter-spacing:-.025em;color:var(--text-primary);
-  background:#deefff12;border:1px solid var(--glass-edge);box-shadow:inset 0 1px 4px #ffffff21;
-}
 .prism-camera .prism-tools {padding:0}
 .prism-camera .prism-tools .osee-hdr-row {display:flex;width:100%}
 .prism-camera .prism-tools .osee-hdr-pill {width:100%;min-height:44px;color:var(--text-primary);background:transparent;box-shadow:none;border:none}
 .prism-camera .camera-shortcuts [data-tool=shop] {--ink:#17847d}
-.prism-camera .mode-window .osee-capture-mode:first-child {letter-spacing:-.03em}
+.prism-camera .camera-shortcuts button[data-tool][aria-pressed=true] {border-color:var(--aqua)}
 .osee-card-kicker svg,.osee-card h3 svg {display:inline-block;vertical-align:middle;margin-right:3px}
 @media(max-width:360px) {
   .prism-camera .osee-cam-cluster:has(.luminous-name) {padding-inline:5px;gap:3px}
@@ -248,7 +287,7 @@
 .prism .explorer span svg,.prism .portrait,
 .prism-camera .mode-window button.active,.prism-camera .prism-suggestion svg,
 .prism-camera .camera-shortcuts button[data-tool] svg:first-child {color:white}
-[data-theme=light] .prism-camera :is(.osee-cam-cluster button.osee-cam-iconbtn.is-on,.prism-tools .osee-hdr-pill svg) {color:#895600}
+[data-theme=light] .prism-camera .prism-tools .osee-hdr-pill svg {color:#895600}
 
 /* Keep the mobile video legible. The aurora belongs to the page behind glass. */
 :root[data-theme=light][data-glance=on] {

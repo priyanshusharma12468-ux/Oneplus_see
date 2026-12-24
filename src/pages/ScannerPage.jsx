@@ -52,11 +52,13 @@ function trackLight(event) {
   button.style.setProperty('--light-y', (event.clientY - bounds.top) + 'px');
 }
 
-const VisualSimulation = lazy(() => import('../components/VisualSimulation.jsx'));
 const Translation = lazy(() => import('../components/Translation.jsx'));
 const LiveTranslation = lazy(() => import('../components/LiveTranslation.jsx'));
-const opensEditor = mode => mode === 'translate' || mode === 'inside' || mode === 'simulate';
+const opensEditor = mode => mode === 'translate' || mode === 'inside';
 const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
+
+const primaryModes = OSEE_MODES.filter(({id}) => ['auto', 'compare', 'inside'].includes(id));
+const translationMode = OSEE_MODES.find(item => item.id === 'translate');
 
 export default function ScannerPage() {
   const navigate = useNavigate();
@@ -499,25 +501,18 @@ export default function ScannerPage() {
   };
 
   const swipe = useRef(null);
-  const modeIndex = OSEE_MODES.findIndex(item => item.id === mode);
-  const rail = useRef(null);
-  useEffect(() => {
-    const el = rail.current;
-    if (el) el.scrollTo({left: modeIndex === OSEE_MODES.length - 1 ? el.scrollWidth : 0,
-      behavior: prefersReducedMotion ? 'instant' : 'smooth'});
-  }, [modeIndex, prefersReducedMotion, exploring]);
-  const savedMode = OSEE_MODES.find(item => item.id === initialPrefs.defaultMode) || OSEE_MODES[0];
+  const modeIndex = primaryModes.findIndex(item => item.id === mode);
+  const savedMode = primaryModes.find(item => item.id === initialPrefs.defaultMode) || primaryModes[0];
 
-  function selectMode(index) {
-    const next = OSEE_MODES[index];
+  function selectMode(next) {
     if (analyzing || !next) return;
     setModeNotice({label:next.label});
+    setToolsOpen(false);
     if (next.id===mode) return;
     modeUsed(next.id);
     if(next.id==='translate') setTranslationState('choose');
     setMode(next.id);
     if (opensEditor(next.id)) setShowPromptBar(false);
-    setToolsOpen(false);
     setAnalysisError('');
     triggerFeedback('zoom');
   }
@@ -531,7 +526,7 @@ export default function ScannerPage() {
     if (!start || e.touches.length) return;
     const dx = e.changedTouches[0].clientX - start.clientX;
     const dy = e.changedTouches[0].clientY - start.clientY;
-    if (Math.abs(dx) > Math.max(32, Math.abs(dy) * 1.4)) selectMode(modeIndex + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > Math.max(32, Math.abs(dy) * 1.4)) selectMode(primaryModes[modeIndex < 0 ? 0 : modeIndex + (dx < 0 ? 1 : -1)]);
   }
 
   const notice=modeNotice && <div className="camera-mode-notice" key={modeNotice.label} role="status">{modeNotice.label}</div>;
@@ -540,7 +535,7 @@ export default function ScannerPage() {
   const activity=cameraState({analyzing,mode,cameraActive,translationState,analysisError,stageLabel});
 
   if (exploring) {
-    const Editor = mode === 'translate' ? Translation : mode === 'simulate' ? VisualSimulation : SeeThrough;
+    const Editor = mode === 'translate' ? Translation : SeeThrough;
     return (
       <Suspense fallback={<div className="osee-desktop-stage">Loading editor…</div>}>
         <Editor advanced={advanced} offline={offlineTranslation} setOffline={setOfflineTranslation}
@@ -656,6 +651,7 @@ export default function ScannerPage() {
             <StatusMark state={activity} lightweight={cameraActive} detail={analyzing?stageLabel:analysisError}/>
             <button
               type="button"
+              data-control="flash"
               className={`osee-cam-iconbtn ${torchOn || screenLightOn ? 'is-on' : ''}`}
               onClick={async () => {
                 if (!cameraActive) {
@@ -686,6 +682,7 @@ export default function ScannerPage() {
             <button
               type="button"
               className="osee-cam-chip prism-ratio"
+              data-control="ratio"
               disabled={Boolean(previewUrl) || analyzing}
               onClick={() => setFrameRatio((ratio) => (ratio === '4:3' ? '16:9' : '4:3'))}
               aria-label={`Frame ratio ${frameRatio}`}
@@ -700,6 +697,7 @@ export default function ScannerPage() {
                 setShowPromptBar(false);
               }}
               aria-expanded={toolsOpen}
+              data-control="settings"
               aria-label="Camera tools"
             >
               <Settings size={18} className="camera-gear" />
@@ -726,6 +724,11 @@ export default function ScannerPage() {
 
         </div>
               </div>
+              <button type="button" className="osee-cam-popover-item" data-tool="translate"
+                aria-pressed={mode==='translate'} disabled={analyzing}
+                onClick={()=>selectMode(translationMode)}>
+                <translationMode.icon style={{background:translationMode.badgeBg}}/> Live translation
+              </button>
               <button className="osee-cam-popover-item" data-tool="shop" onClick={()=>navigate('/shopping')}><ShoppingBag size={16}/> Smart Buying</button>
               <button className="osee-cam-popover-item" data-tool="profile" onClick={()=>navigate('/profile')}><User size={16}/> Profile</button>
               <button
@@ -939,7 +942,7 @@ export default function ScannerPage() {
             </Suspense>
           )}
           {cameraActive && initialPrefs.localRecognition && mode === 'auto' && !previewUrl && !analyzing ? (
-            <LiveObjectCard subject={subject} onSelect={id=>selectMode(OSEE_MODES.findIndex(item=>item.id===id))} videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
+            <LiveObjectCard subject={subject} onSelect={id=>selectMode(OSEE_MODES.find(item=>item.id===id))} videoRef={videoRef} zoom={digitalZoomScale} productNames={productNames}
               paused={isPinching || toolsOpen || showPromptBar || cropperOpen} />
           ) : <FocusCorners />}
 
@@ -1222,7 +1225,7 @@ export default function ScannerPage() {
           )}
 
           {mode==='auto' && !analyzing && !showPromptBar && !toolsOpen && (
-            <button className="prism-suggestion" onClick={()=>selectMode(OSEE_MODES.indexOf(savedMode))}>
+            <button className="prism-suggestion" onClick={()=>selectMode(savedMode)}>
               <Sparkles size={16} /> Suggested: <span>{savedMode.label}</span>
             </button>
           )}
@@ -1230,23 +1233,24 @@ export default function ScannerPage() {
             onKeyDown={e=>{
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
               e.preventDefault();
-              const next = modeIndex + (e.key === 'ArrowLeft' ? -1 : 1);
-              selectMode(next);
-              const target = e.currentTarget.querySelectorAll('.osee-capture-mode')[next];
+              const buttons = Array.from(e.currentTarget.querySelectorAll('.osee-capture-mode'));
+              const next = buttons.indexOf(e.target) + (e.key === 'ArrowLeft' ? -1 : 1);
+              selectMode(primaryModes[next]);
+              const target = buttons[next];
               if (target) requestAnimationFrame(()=>target.focus({preventScroll:true}));
             }}>
-            <div className="mode-window" ref={rail}>
-            {OSEE_MODES.map(({ id, label, icon: Icon, badgeBg }, index) => {
+            <div className="mode-window">
+            {primaryModes.map(({ id, label, icon: Icon, badgeBg }, index) => {
               const active = mode === id;
               return (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={active}
-                  title={id === 'simulate' ? 'Visual Simulation' : label}
+                  title={label}
                   disabled={analyzing}
                   className={`osee-capture-mode ${active ? 'active' : ''}`}
-                  onClick={() => selectMode(index)}
+                  onClick={() => selectMode(primaryModes[index])}
                 >
                   {active && modeHighlight}
                   <span className="osee-mode-thumb feature-icon" style={{background:badgeBg}} aria-hidden="true">
@@ -1290,9 +1294,7 @@ export default function ScannerPage() {
                     ? 'Compare item A and B'
                     : `Capture item ${activeCompareSlot}`
                   : mode === 'translate' && (previewUrl || cameraActive) ? 'Capture and translate text'
-                  : mode === 'simulate' && (previewUrl || cameraActive)
-                    ? 'Capture for visual simulation'
-                    : mode === 'inside' && (previewUrl || cameraActive)
+                  : mode === 'inside' && (previewUrl || cameraActive)
                     ? 'Freeze and explore'
                     : previewUrl
                     ? 'Analyze selected image'

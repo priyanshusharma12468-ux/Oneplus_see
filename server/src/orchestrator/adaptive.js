@@ -1,3 +1,4 @@
+import {detectIntent} from '../../../shared/search.js';
 import { z } from 'zod';
 import { config } from '../config/env.js';
 
@@ -23,6 +24,7 @@ export function classify(text = '', mode = 'chat') {
   if (text.length > 350 || /\b(derive|prove|debug|step by step|mechanism|analyse|analyze|tradeoffs)\b/i.test(text)) return 'deep';
   if (mode === 'ocr' || /\b(translate|transcribe|read this)\b/i.test(text)) return 'fast';
   if (mode === 'compare') return 'balanced';
+  if(mode==='chat' && text.length>40 && ['numerical','math','study','data','coding'].includes(detectIntent(text)))return 'deep';
   if (!text.trim() || /^(identify|what is this|what's this)\b/i.test(text)) return 'instant';
   return text.length < 40 && !/why|explain|how/i.test(text) ? 'fast' : 'balanced';
 }
@@ -58,7 +60,7 @@ export function generationLimits(model, level) {
   const intensive = ['deep','research','verification'].includes(level);
   const maxOutputTokens = intensive ? config.AI_DEEP_TOKENS : config.AI_STANDARD_TOKENS;
   const limits = {maxOutputTokens};
-  if (/^gemini-3[.\-]/.test(model) && !/image|audio|live/.test(model)) {
+  if (/^gemini-3[.-]/.test(model) && !/image|audio|live/.test(model)) {
     limits.thinkingConfig = {thinkingLevel:intensive ? 'HIGH' : 'LOW'};
   } else if (/^gemini-2\.5-(flash|pro)/.test(model)) {
     limits.thinkingConfig = {thinkingBudget:Math.min(Math.floor(maxOutputTokens/2), intensive ? 2048 : 512)};

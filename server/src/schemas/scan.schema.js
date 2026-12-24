@@ -18,6 +18,9 @@ export function explanationGuidance({interests:choices=[],explanationStyle='auto
 
 export const scanRequestBodySchema = z.object({
   intelligence: intelligenceField,
+  translationTarget: z.enum(['Hindi','English','Spanish','French','German','Japanese','Arabic','Tamil',
+    'Telugu','Bengali','Chinese','Korean','Italian','Portuguese','Russian','Marathi','Kannada',
+    'Gujarati','Malayalam','Punjabi','Urdu','Thai','Turkish','Dutch','Indonesian']).optional(),
   interests:z.string().max(120).default('').transform(value=>value?value.split(','):[])
     .pipe(z.array(z.enum(Object.keys(interests))).max(9)),
   explanationStyle:z.enum(Object.keys(styles)).default('auto'),

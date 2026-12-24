@@ -1,3 +1,4 @@
+import {answerGuide} from '../../../shared/search.js';
 import { surveyQuestion } from '../orchestrator/adaptive.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { BaseAgent } from './baseAgent.js';
@@ -59,7 +60,7 @@ export class VisionAgent extends BaseAgent {
     const response = await aiProvider.generate({
       model: context.strategy?.model || this.model,
       reasoning: context.strategy?.level,
-      systemInstruction: SYSTEM_INSTRUCTION + '\n' + (context.strategy?.instruction || '') + (context.guidance || ''),
+      systemInstruction: SYSTEM_INSTRUCTION + (context.prompt?answerGuide(context.prompt):'') + '\n' + (context.strategy?.instruction || '') + (context.guidance || ''),
       prompt: promptText + (context.strategy?.context || ''),
       image: context.image,
       responseMimeType: 'application/json',

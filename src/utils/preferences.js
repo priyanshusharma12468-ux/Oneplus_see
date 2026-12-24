@@ -46,6 +46,7 @@ export function loadUserPreferences() {
     return {
       ...DEFAULT_USER_PREFS,
       ...(parsed && typeof parsed === 'object' ? parsed : {}),
+      ...(['simulate','nutrition'].includes(parsed?.defaultMode) ? {defaultMode:'auto'} : {}),
     };
   } catch {
     return { ...DEFAULT_USER_PREFS };

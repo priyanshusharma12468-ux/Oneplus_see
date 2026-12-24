@@ -105,6 +105,7 @@ export class AIOrchestrator {
     image,
     secondImage = null,
     intelligence,
+    translationTarget,
     guidance = '',
     prompt = '',
     mode = 'auto',
@@ -127,6 +128,7 @@ export class AIOrchestrator {
       jobId,
       image,
       secondImage,
+      translationTarget: mode === 'auto' ? translationTarget : undefined,
       strategy: plan(prompt, mode, intelligence),
       guidance,
       prompt,
@@ -291,6 +293,7 @@ export class AIOrchestrator {
   }
 
   async runChat({
+    onText, signal,
     userId,
     conversationId,
     scanContext = null,
@@ -306,6 +309,7 @@ export class AIOrchestrator {
       scanId: scanContext?.scanId || null,
       scanContext,
       history: compactHistory(history),
+      onText,signal,
       strategy: plan(message, "chat", intelligence),
       message,
       image,
@@ -323,6 +327,7 @@ export class AIOrchestrator {
     }
 
     return {
+      learning:res.data.learning,
       reply: res.data.reply,
       survey: res.data.survey,
       reasoning: context.strategy.level,
@@ -477,6 +482,8 @@ export class AIOrchestrator {
       suggestedQuestions,
       confidence: typeof vision.confidence === 'number' ? vision.confidence : null,
       sources,
+      exercise:ocr?.exercise,
+      autoTranslation: ocr?.autoTranslation,
       nutritionProfile,
       safetyPrecautions,
       practicalTips,
