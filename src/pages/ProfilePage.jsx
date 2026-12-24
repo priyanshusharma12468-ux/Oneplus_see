@@ -1,5 +1,3 @@
-import {getApiBaseUrl} from '../services/apiClient.js';
-import {UserButton} from '@clerk/react';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel,currentOwner} from '../utils/identity.js';
 import { useState } from 'react';
@@ -10,49 +8,6 @@ import { useNotifications } from '../hooks/useNotifications.js';
 import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
 import { Modal } from '../components/Modal.jsx';
 import '../styles/account.css';
-
-function LinkAccount(){
-  const {session,user}=useAuth();
-  const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState('');
-  async function link(event){
-    event.preventDefault();
-    if(busy)return;
-    const form=event.currentTarget;
-    setBusy(true);
-    try{
-      const {kind,name,password}=Object.fromEntries(new FormData(form));
-      const route=kind==='email'?'login':'signin';
-      if(!window.confirm('Link '+name+' to '+user.email+'? This will switch to the original scan history and preferences. Separate histories will not be merged.'))return;
-      const proof=await fetch(getApiBaseUrl()+'/api/auth/'+route,{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({[kind]:name,password})
-      });
-      form.reset();
-      if(!proof.ok)throw Error();
-      const {session:legacy}=await proof.json();
-      const result=await fetch(getApiBaseUrl()+'/api/auth/link',{
-        method:'POST',
-        headers:{Authorization:'Bearer '+legacy.access_token,'Content-Type':'application/json'},
-        body:JSON.stringify({clerkToken:await session.getToken()})
-      });
-      if(!result.ok)throw Error();
-      window.location.reload();
-    }catch{setMessage('Could not link these accounts. Check both sign-ins and try again.');}
-    finally{setBusy(false);}
-  }
-  return <section className="account-glass">
-    <details><summary>Link original online account</summary>
-      <form onSubmit={link} className="identity-panel">
-        <label>Original sign-in<select name="kind"><option value="username">Username</option><option value="email">Email</option></select></label>
-        <label>Original username or email<input name="name" autoComplete="username" required/></label>
-        <label>Original password<input type="password" name="password" autoComplete="current-password" required/></label>
-        <button className="btn" disabled={busy}>Verify and link</button>
-      </form>
-    </details>
-    {message && <p role="status">{message}</p>}
-  </section>;
-}
 
 function initials(name) {
   const words=String(name || 'Guest').trim().split(/\s+/);
@@ -137,8 +92,6 @@ export default function ProfilePage(){
           </div>}
         </div>
       </section>
-      {user?.canLink && <LinkAccount/>}
-      {user?.isClerk && <div className="clerk-manage">Manage account <UserButton/></div>}
       {user && <button className="identity-logout" onClick={()=>signOut().catch(err=>notify({title:'Sign out failed',message:err.message,type:'error'}))}>Sign out</button>}
     </div>
     <Modal open={draft!==null} title="Edit profile" onClose={()=>setDraft(null)}>

@@ -5,7 +5,7 @@ import { z } from 'zod';
 // Resolve local files independently of the directory used to launch the API.
 // Hosted functions must use deployment secrets, never bundled dotenv files.
 if (process.env.VERCEL !== '1') {
-  dotenv.config({path:[fileURLToPath(new URL('../../.env',import.meta.url)),fileURLToPath(new URL('../../.env.clerk.local',import.meta.url)),'.env']});
+  dotenv.config({path:[fileURLToPath(new URL('../../.env',import.meta.url)),'.env']});
 }
 
 const envSchema = z.object({

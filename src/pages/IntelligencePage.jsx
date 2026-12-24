@@ -17,7 +17,7 @@ const switches = [
 
 export default function IntelligencePage(){
   const { user } = useAuth();
-  return <Center key={currentOwner()} owner={currentOwner()} guest={!user} cloud={Boolean(user && !user.isLocal && !user.isClerk)}/>;
+  return <Center key={currentOwner()} owner={currentOwner()} guest={!user} cloud={Boolean(user && !user.isLocal)}/>;
 }
 
 function Center({owner,guest,cloud}){

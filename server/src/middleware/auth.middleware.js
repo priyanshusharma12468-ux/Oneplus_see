@@ -1,4 +1,3 @@
-import { verifyClerk, clerkOwner } from '../services/clerkSession.js';
 import {createHash,randomUUID} from 'node:crypto';
 import { getSupabasePublic } from '../config/supabase.js';
 import { ApiError } from '../utils/apiError.js';
@@ -19,12 +18,6 @@ export async function authMiddleware(req, _res, next) {
     const token = authHeader.slice(7).trim();
     if (!token) {
       throw new ApiError(401, 'UNAUTHORIZED', 'Empty authorization token.');
-    }
-
-    if(token.startsWith('clerk:')){
-      const claims=await verifyClerk(token.slice(6));
-      req.user={id:await clerkOwner(claims),isClerk:true};
-      return next();
     }
 
     const supabase = getSupabasePublic();
