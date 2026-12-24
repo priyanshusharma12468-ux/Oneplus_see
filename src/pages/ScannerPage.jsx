@@ -1,3 +1,4 @@
+import AskVoice from '../live/AskVoice.jsx';
 import { cameraState } from '../logo/AIStateController.js';
 import { LuminousMark, StatusMark } from '../components/LuminousMark.jsx';
 import { modeUsed } from '../services/intelligence.js';
@@ -71,6 +72,7 @@ export default function ScannerPage() {
   );
   const { notify } = useNotifications();
   const fileInputRef = useRef(null);
+  const [inLive,setInLive]=useState(false);
   const retaking=useRef(false);
   const nativeCameraInputRef = useRef(null);
   const abortControllerRef = useRef(null);
@@ -341,7 +343,7 @@ export default function ScannerPage() {
   });
 
   useEffect(() => {
-    if (previewUrl || exploring) return;
+    if (previewUrl || exploring || inLive) return;
     if (retaking.current) {
       retaking.current=false;
       startCamera(undefined,null,{immediate:true});
@@ -354,7 +356,7 @@ export default function ScannerPage() {
       startCamera();
     }
     return stopCamera;
-  }, [searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera]);
+  }, [searchParams, previewUrl, exploring, inLive, startCamera, stopCamera, initialPrefs.autoStartCamera]);
 
   const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
   const bothCompareSlotsReady = Boolean(compareSlots.A.file && compareSlots.B.file);
@@ -648,6 +650,18 @@ export default function ScannerPage() {
             <button type="button" className="osee-cam-chip osee-cam-chip--edge" onClick={retake}>Reset</button>
           )}
           <div className="osee-cam-cluster">
+            <AskVoice disabled={analyzing} onOpen={open=>{
+              if(open){
+                retaking.current=cameraActive;
+                setToolsOpen(false);
+                setShowPromptBar(false);
+              }
+              setInLive(open);
+            }} onText={text=>{
+              setPrompt(value=>(value+' '+text).trim().slice(0,1000));
+              setShowPromptBar(true);
+              setToolsOpen(false);
+            }}/>
             <StatusMark state={activity} lightweight={cameraActive} detail={analyzing?stageLabel:analysisError}/>
             <button
               type="button"

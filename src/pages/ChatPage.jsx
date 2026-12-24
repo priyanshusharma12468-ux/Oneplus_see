@@ -1,3 +1,4 @@
+import AskVoice from '../live/AskVoice.jsx';
 import AnswerTools from '../learning/AnswerTools.jsx';
 import { StatusMark } from '../components/LuminousMark.jsx';
 import {currentOwner} from '../utils/identity.js';
@@ -196,7 +197,8 @@ export default function ChatPage() {
           <ArrowLeft size={20}/>
         </button>
         <h1><StatusMark state={error?'error':sending?'thinking':'idle'} detail={error||undefined}/>Ask Luminous</h1>
-        <button type="button" onClick={()=>setHistorySheetOpen(true)}><History size={17}/> Chats</button>
+        <AskVoice disabled={sending} onText={text=>setDraft(value=>(value+' '+text).trim().slice(0,4000))}/>
+        <button aria-label="Chats" type="button" onClick={()=>setHistorySheetOpen(true)}><History size={17}/><span>Chats</span></button>
       </header>
       <div className="chat-layout">
         <section

@@ -1,8 +1,10 @@
+import AskVoice from '../live/AskVoice.jsx';
 import { StatusMark } from './LuminousMark.jsx';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BottomNavigation } from './BottomNavigation.jsx';
 
 export function AppShell() {
+  const navigate=useNavigate();
   const location = useLocation();
   const isChatRoute = location.pathname.startsWith('/chat');
 
@@ -15,6 +17,7 @@ export function AppShell() {
           <div className="luminous-ask-bar">
             <StatusMark state="idle"/>
             <Link to="/chat">Ask Luminous</Link>
+            <AskVoice key={location.pathname} onText={text=>navigate('/chat?q='+encodeURIComponent(text))}/>
           </div>}
         <main key={settings || library ? location.pathname : 'app'} className={`osee-app-scroll ${isChatRoute ? 'osee-app-scroll--chat' : ''}`}>
           <Outlet />
