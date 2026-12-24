@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setOwner } from './src/utils/identity.js';
-import { improvementProposals, readMind, remember, retrieve, mergeMatches, feedback, intelligentRequest, modeUsed, suggestion, updateMind, resetMind } from './src/services/intelligence.js';
+import { answerPreferences, improvementProposals, readMind, remember, retrieve, mergeMatches, feedback, intelligentRequest, modeUsed, suggestion, updateMind, resetMind } from './src/services/intelligence.js';
 import { classify, compactHistory, generationLimits, intelligenceField, plan, surveyQuestion } from './server/src/orchestrator/adaptive.js';
 import { memoryController, memoryRequest } from './server/src/controllers/memory.js';
 import { ChatAgent } from './server/src/agents/chatAgent.js';
@@ -162,4 +162,18 @@ test('skipping rotates fallback questions and applying feedback changes future r
     return {scanId:'next'};
   });
   resetMind();
+});
+
+test('automatic adaptation respects manual preferences, opt outs and recent evidence',()=>{
+  const report={issues:['Too slow','Too detailed']};
+  const state={adaptive:true,reasoning:'auto',surveys:true,answers:[report],days:30};
+  assert.deepEqual(answerPreferences(state,'auto'),{reasoning:'auto',style:'auto'});
+  state.answers.push(report);
+  assert.deepEqual(answerPreferences(state,'auto'),{reasoning:'fast',style:'simple'});
+  assert.deepEqual(answerPreferences({...state,reasoning:'deep'},'professional'),{reasoning:'deep',style:'professional'});
+  assert.deepEqual(answerPreferences({...state,adaptive:false},'auto'),{reasoning:'auto',style:'auto'});
+  state.answers.unshift({},{},{},{});
+  state.choices=Array(2).fill({style:'technical',time:Date.now()});
+  assert.deepEqual(answerPreferences(state,'auto'),{reasoning:'auto',style:'auto'});
+  assert.equal(answerPreferences({...state,learn:true},'auto').style,'technical');
 });

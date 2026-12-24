@@ -638,7 +638,7 @@ export default function ResultsPage() {
 
             {answer && <section className="osee-answer" aria-label="Answer to your question">
               <div><Sparkles size={17} aria-hidden="true"/><span dir="auto">{question}</span></div>
-              <div dir="auto"><MarkdownText content={answer}/></div>
+              <div className="answer-highlight" data-short={answer.length < 85}><strong>Answer</strong><div dir="auto"><MarkdownText content={answer}/></div></div>
               <AnswerTools key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
                 onAsk={q=>navigate('/chat?scanId='+encodeURIComponent(currentScanKey)+'&auto=1&q='+encodeURIComponent((q+' — '+question).slice(0,3900)))}/>
             </section>}

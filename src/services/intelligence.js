@@ -9,7 +9,7 @@ export const surveyExamples = [
   'Did this scan give you the details you needed?',
 ];
 const blank = () => ({
-  semantic:false, enabled:false, learn:false, surveys:true, vision:true, reasoning:'auto', days:30,
+  adaptive:true, semantic:false, enabled:false, learn:false, surveys:true, vision:true, reasoning:'auto', days:30,
   items:[], answers:[],progress:[], modes:{}, scanProgress:0,
   stats:{success:0,failed:0,ms:0,tokens:0,hits:0},
 });
@@ -22,7 +22,7 @@ export function readMind() {
       delete state.pending;
       personalStorage().setItem(key(),JSON.stringify(state));
     }
-    for (const list of ['items','answers','progress']) {
+    for (const list of ['items','answers','progress',...(state.choices?['choices']:[])]) {
       const kept = state[list].filter(row => row.time > cutoff);
       if (kept.length !== state[list].length) {
         state[list] = kept;
@@ -38,6 +38,7 @@ export function updateMind(change) {
   const wasEnabled=state.enabled;
   const surveys = state.surveys;
   change(state);
+  if(!state.learn)delete state.choices;
   if (surveys !== state.surveys) {
     state.scanProgress = 0;
     delete state.pending;
@@ -137,6 +138,26 @@ export function mergeMatches(state, memories, ids) {
   return [...unique.values()].slice(0,3);
 }
 
+// Resolve preferences per request so deleting feedback or switching off adaptation takes effect immediately.
+export function answerPreferences(state,style=loadUserPreferences().explanationStyle){
+  let reasoning=state.reasoning;
+  if(!state.adaptive)return {reasoning,style};
+  const recent=state.surveys?state.answers.slice(0,5):[];
+  const tips=improvementProposals(recent);
+  const repeated=values=>values.find(v=>values.filter(x=>x===v).length>=2);
+  if(reasoning==='auto'){
+    if(tips.some(t=>t.value==='verification'))reasoning='verification';
+    else if(tips.some(t=>t.value==='fast'))reasoning='fast';
+  }
+  if(style==='auto'){
+    const explicit=recent.map(a=>a.issues?.includes('Too detailed')?'simple':
+      a.issues?.includes('Too brief')?'technical':null).filter(Boolean);
+    const choices=state.learn?(state.choices||[]).filter(c=>c.time>Date.now()-state.days*day).map(c=>c.style):[];
+    style=repeated(explicit)||repeated(choices)||style;
+  }
+  return {reasoning,style};
+}
+
 export async function intelligentRequest(kind, query, send) {
   const owner = currentOwner();
   const state = readMind();
@@ -157,7 +178,7 @@ export async function intelligentRequest(kind, query, send) {
   if(kind==='chat'&&state.enabled&&state.format){
     memories=[{kind:'preference',text:'Preferred explanation style when relevant: '+state.format},...memories].slice(0,3);
   }
-  const options = {memories,survey,reasoning:state.reasoning,style:loadUserPreferences().explanationStyle};
+  const options = {memories,survey,...answerPreferences(state)};
   let result;
   try {
     result = await send(options);

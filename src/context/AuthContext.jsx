@@ -56,6 +56,15 @@ export function AuthProvider({children}) {
   async function authenticate(mode,values,local){
     if(local) return activate(await localLogin(mode,values));
     await connect.current();
+    if(mode==='otp'){
+      if(!supabase) throw Object.assign(new Error('Email login unavailable'),{code:'SUPABASE_NOT_CONFIGURED'});
+      const email=values.email.trim();
+      const {error}=values.token
+        ? await supabase.auth.verifyOtp({email,token:values.token.trim(),type:'email'})
+        : await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
+      if(error) throw error;
+      return;
+    }
     const result=mode==='email' ? await authService.signIn(values) : await authService.username(mode,values);
     if(!supabase) activate({...result.session,user:result.user});
   }

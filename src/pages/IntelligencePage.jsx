@@ -4,14 +4,14 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Download, Sparkles, SlidersHorizontal, BrainCircuit, ChartNoAxesColumnIncreasing } from 'lucide-react';
 import { currentOwner } from '../utils/identity.js';
-import { surveyExamples, improvementProposals, readMind, remember, resetMind, semanticRequest, updateMind } from '../services/intelligence.js';
+import { answerPreferences, surveyExamples, improvementProposals, readMind, remember, resetMind, semanticRequest, updateMind } from '../services/intelligence.js';
 import { useAuth } from '../context/authContextValue.js';
 import { Motion } from '../components/Motion.jsx';
 import '../styles/account.css';
 
 const switches = [
   ['enabled','Personal memory','Use saved scans, answers and notes for context. Relevant excerpts may go to Gemini. Avoid sensitive details.'],
-  ['learn','Learn from usage','Prioritize frequently used camera modes and track response times here.'],
+  ['learn','Learn from usage','Remember recent explanation choices, rank camera suggestions and measure response times.'],
   ['vision','Camera suggestions','Suggest actions for recognized objects.'],
 ];
 
@@ -55,6 +55,7 @@ function Center({owner,guest,cloud}){
     finally { setBusy(false); }
   }
   const {stats,items,answers} = state;
+  const effective=answerPreferences(state,style);
   const ratings = answers.map(a=>a.rating).filter(Boolean);
   const votes = answers.filter(a=>a.answer==='yes'||a.answer==='no');
   function download(){
@@ -81,10 +82,15 @@ function Center({owner,guest,cloud}){
         <details><summary>What will I be asked?</summary>
           <small>Questions can vary by scan. Examples include</small>
           <ul>{surveyExamples.map(q=><li key={q}>{q}</li>)}</ul>
-          <small>Answers stay in this browser. Report the same issue twice to get a suggested setting here. Only you can apply it.</small>
+          <small>Answers stay in this browser. Report an issue twice to help adjust future answers. You can disable automatic changes below.</small>
         </details>
       </>}
-      {improvementProposals(answers).map(({issue,count,label,value})=>
+      <label className="mind-switch">
+        <span>Adapt answers automatically<small>Use repeated reports from your last five surveys. Manual preferences take priority.</small></span>
+        <input type="checkbox" role="switch" checked={state.adaptive} onChange={e=>change(s=>{s.adaptive=e.target.checked;})}/>
+      </label>
+      {state.adaptive && <small role="status">Reasoning: {effective.reasoning} · Explanation: {effective.style}</small>}
+      {improvementProposals(answers.slice(0,5)).filter(t=>![effective.reasoning,effective.style].includes(t.value)).map(({issue,count,label,value})=>
         <div className="mind-tip" key={issue}><small>{issue} · reported {count} times</small>
           <button className="btn" disabled={state.reasoning===value || style===value} onClick={()=>{
             if (value==='verification' || value==='fast') change(s=>{s.reasoning=value;});

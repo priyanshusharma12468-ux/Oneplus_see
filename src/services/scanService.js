@@ -38,7 +38,7 @@ export const scanService = {
     const formData = new FormData();
     if (intelligence) formData.append('intelligence',JSON.stringify(intelligence));
     formData.append('interests',interests.join(','));
-    formData.append('explanationStyle',explanationStyle);
+    formData.append('explanationStyle',intelligence?.style || explanationStyle);
     if (mode === 'auto') formData.append('translationTarget', defaultTranslateLanguage);
     formData.append('image', file);
     if (secondFile) {

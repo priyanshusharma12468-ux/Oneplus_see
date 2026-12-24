@@ -1,3 +1,4 @@
+import {ArrowUpRight,GraduationCap} from 'lucide-react';
 import {lazy,Suspense,useState,useEffect} from 'react';
 import {academic,detectIntent,usefulVideo} from '../../shared/search.js';
 import {currentOwner} from '../utils/identity.js';
@@ -50,8 +51,18 @@ export default function AnswerTools({question,answer,metadata,onAsk,suggestions=
   const [notice,setNotice]=useState('');
   function ask(action){
     if(owner!==currentOwner())return;
-    if(['Shorter','More detail','Step by step'].includes(action)&&readMind().enabled)
-      updateMind(s=>{s.format=action;});
+    if(['Shorter','Explain more simply','More detail','Step by step'].includes(action)){
+      try {
+        const mind=readMind();
+        if(mind.enabled||mind.learn)updateMind(s=>{
+          if(s.enabled)s.format=action;
+          if(s.learn && action!=='Step by step'){
+            const style=action==='More detail'?'technical':'simple';
+            s.choices=[{style,time:Date.now()},...(s.choices||[])].slice(0,3);
+          }
+        });
+      } catch { /* Storage must never block a follow-up. */ }
+    }
     onAsk(action);
   }
   function save(){
@@ -69,7 +80,7 @@ export default function AnswerTools({question,answer,metadata,onAsk,suggestions=
     {plot&&<Suspense fallback={<small>Preparing graph…</small>}>
       {!graph?<small>Preparing visual…</small>:graph.visual?<Chart visual={graph.visual}/>:<small>No supported visual. Include the equation or labeled values.</small>}
     </Suspense>}
-    {!task&&!hasTool&&active&&(metadata?.practice||academic(kind))&&<button className="practice-start" onClick={()=>start('practice')}>Practice similar questions</button>}
+    {!task&&!hasTool&&active&&(metadata?.practice||academic(kind))&&<button className="practice-start" onClick={()=>start('practice')}><GraduationCap size={19}/>Practice similar questions</button>}
     {task&&<section>
       <h3>{task==='mcq'?'Quick quiz':'Practice Similar Questions'}</h3>
       {!practice?<small>Checking exercises…</small>:practice.items?.length?
@@ -78,7 +89,7 @@ export default function AnswerTools({question,answer,metadata,onAsk,suggestions=
       <button onClick={()=>start('')}>Close</button>
     </section>}
     {active&&topic.length>1&&usefulVideo(kind,question)&&<Videos key={topic} topic={topic} owner={owner} onAsk={onAsk} explicit={/\b(youtube|videos?)\b/i.test(question)}/>}
-    {active&&<div className="learn-chips">{suggestions.slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}>{q}</button>)}</div>}
+    {active&&suggestions.length>0&&<div className="learn-chips"><h3>Ask a follow-up</h3>{suggestions.slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}><span dir="auto">{q}</span><ArrowUpRight size={16} aria-hidden="true"/></button>)}</div>}
     <details><summary>Explore answer</summary>
       {['Shorter','More detail','Show an example','Step by step','Explain more simply',
         ...(kind==='specification'?['Full specifications']:[]),...(academic(kind)?['Another method','Try a harder problem']:[])].map(q=>

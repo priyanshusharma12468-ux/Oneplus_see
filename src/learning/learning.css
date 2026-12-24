@@ -68,3 +68,27 @@
 .math-row .katex-display>.katex{text-align:left}
 .ai-prose .katex .base{word-break:normal;overflow-wrap:normal}
 @media(max-width:410px){.osee-answer{margin-inline:10px;padding:14px}.learning .learn-video{padding:10px}.osee-answer .ai-prose{font-size:15px}}
+
+.osee-answer>div:first-child {border:0;margin-bottom:10px;padding:0}
+.osee-answer .answer-highlight {
+  border-radius:16px;padding:14px 16px;margin-bottom:16px;
+  background:linear-gradient(115deg,#7865ff1c,#38b5e00a);
+  border:1px solid #8071ed33;
+}
+.answer-highlight>strong,.osee-answer .learn-chips h3 {
+  display:block;font-size:12px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--text-secondary);margin:0 0 6px;font-weight:700;
+}
+.answer-highlight[data-short=true] .ai-prose p {font-size:22px;line-height:1.35;font-weight:650;letter-spacing:-.025em;margin:0}
+.learning .practice-start {gap:9px;min-height:46px;background:linear-gradient(115deg,#624edb,#4535ae);color:white;border:0}
+.learning .practice-start svg {color:inherit}
+.learning .learn-chips {margin:16px 0 6px;gap:0}
+.learning .learn-chips button {
+  display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;
+  font-size:14px;line-height:1.45;min-height:46px;padding:11px 2px;
+  background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--border-subtle);
+}
+.learn-chips button svg {flex:none;color:var(--text-secondary)}
+.learn-chips button:active {background:var(--bg-subtle)}
+.osee-answer .learning>details:last-child {background:transparent;border:none;padding:4px 0}
+.osee-answer .learning>details:last-child summary {padding:10px 0;color:var(--text-secondary);font-size:14px}
