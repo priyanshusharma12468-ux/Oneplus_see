@@ -214,7 +214,7 @@
 .prism-camera .osee-zoom-stack {color:var(--text-primary);background:var(--pane)}
 .prism .prism-profile .identity-invite a:not(.identity-primary) {color:var(--text-primary);background:#ffffff1f}
 .prism .prism-profile .profile-grid a {color:var(--text-primary)}
-.prism .archive .card .btn-primary {color:var(--text-primary)}
+.prism .archive .card .btn-primary {color:var(--text-inverse)}
 .prism .prism-profile .account-glass {border:var(--rim);box-shadow:var(--glint)}
 .prism .archive-filters button {font-size:12px;padding-inline:clamp(6px,2vw,10px)}
 @media(min-width:380px) {
@@ -232,8 +232,8 @@
   scroll-padding-bottom:12px;
 }
 .prism .osee-app-scroll:first-child {padding-top:calc(16px + var(--safe-top))}
-.prism .luminous-ask-bar {width:auto;padding:4px 18px 4px 8px}
-.prism .luminous-ask-bar > a {border:none;margin:0;font-size:15px}
+.prism .luminous-ask-bar {width:auto;padding:4px 18px}
+.prism .luminous-ask-bar > a {border:none;margin:0;font-size:16px;gap:9px;text-decoration:none}
 :root .osee-app-frame.prism nav.osee-minimal-nav {
   width:min(390px,calc(100% - 24px));height:66px;bottom:calc(12px + var(--safe-bottom));
   background:var(--pane);

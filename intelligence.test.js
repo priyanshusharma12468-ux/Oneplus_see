@@ -139,3 +139,27 @@ test('survey counts successful scans only and respects opt-out', async()=>{
   assert.equal(readMind().pending,undefined);
   resetMind();
 });
+
+test('skipping rotates fallback questions and applying feedback changes future requests without usage tracking',async()=>{
+  resetMind();
+  const scan = scanId => intelligentRequest('scan','',async()=>({scanId}));
+  const questions = new Set();
+  for(let i=0;i<3;i++){
+    await scan('first'+i);
+    await scan('second'+i);
+    questions.add(readMind().pending.question);
+    updateMind(s=>feedback(s,i===0?'skip':'no','',2,['Too slow']));
+  }
+  const mind=readMind();
+  assert.equal(mind.learn,false);
+  assert.equal(questions.size,3);
+  assert.equal(mind.answers.length,2);
+  assert.equal(mind.reasoning,'auto');
+  const [tip]=improvementProposals(mind.answers);
+  updateMind(s=>{s.reasoning=tip.value;});
+  await intelligentRequest('scan','',async options=>{
+    assert.equal(options.reasoning,'fast');
+    return {scanId:'next'};
+  });
+  resetMind();
+});

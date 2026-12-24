@@ -18,10 +18,9 @@ import {
   Clock,
   Image as ImageIcon,
   RefreshCw,
-  ShoppingBag, Search,
+  Search,
   Settings,
   Sparkles,
-  Sun,
   Upload,
   X,
   Zap,
@@ -59,7 +58,6 @@ const opensEditor = mode => mode === 'translate' || mode === 'inside';
 const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
 
 const primaryModes = OSEE_MODES.filter(({id}) => ['auto', 'compare', 'inside'].includes(id));
-const translationMode = OSEE_MODES.find(item => item.id === 'translate');
 
 export default function ScannerPage() {
   const navigate = useNavigate();
@@ -130,9 +128,8 @@ export default function ScannerPage() {
   const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
   const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [hdrMode, setHdrMode] = useState('auto');
   const [bright, setBright] = useState(false);
-  const hdrOn = hdrMode === 'auto' ? cameraActive && bright : hdrMode === 'on';
+  const hdrOn = cameraActive && bright;
   const [frameRatio, setFrameRatio] = useState('16:9');
 
   const [cropperOpen, setCropperOpen] = useState(false);
@@ -141,7 +138,7 @@ export default function ScannerPage() {
   const [analysisError, setAnalysisError] = useState('');
 
   useEffect(() => {
-    if (!cameraActive || analyzing || hdrMode !== 'auto') return;
+    if (!cameraActive || analyzing) return;
     const grid = document.createElement('canvas');
     grid.width = 24;
     grid.height = 24;
@@ -159,7 +156,7 @@ export default function ScannerPage() {
     measure();
     const timer = setInterval(measure,quality().fps===30?1200:600);
     return () => clearInterval(timer);
-  },[cameraActive,hdrMode,frameRatio,digitalZoomScale,videoRef,analyzing]);
+  },[cameraActive,frameRatio,digitalZoomScale,videoRef,analyzing]);
 
   const handleZoomChange = useCallback(
     (nextZoomVal) => {
@@ -714,28 +711,6 @@ export default function ScannerPage() {
             className="osee-cam-popover osee-cam-popover--right camera-shortcuts"
           >
             {() => <>
-              <div className="prism-tools">
-        <div className="osee-hdr-row">
-          <button
-            type="button"
-            className={`osee-hdr-pill ${hdrOn ? 'is-on' : ''}`}
-            disabled={Boolean(previewUrl) || analyzing}
-            title="Cycle automatic HDR, on and off"
-            onClick={() => setHdrMode(v=>v==='auto' ? 'on' : v==='on' ? 'off' : 'auto')}
-            aria-pressed={hdrOn}
-          >
-            <Sun size={14} />
-            <span>{hdrMode==='auto' ? (hdrOn ? 'HDR Auto · On' : 'HDR Auto') : hdrOn ? 'HDR On' : 'HDR Off'}</span>
-          </button>
-
-        </div>
-              </div>
-              <button type="button" className="osee-cam-popover-item" data-tool="translate"
-                aria-pressed={mode==='translate'} disabled={analyzing}
-                onClick={()=>selectMode(translationMode)}>
-                <translationMode.icon style={{background:translationMode.badgeBg}}/> Live translation
-              </button>
-              <button className="osee-cam-popover-item" data-tool="shop" onClick={()=>navigate('/shopping')}><ShoppingBag size={16}/> Smart Buying</button>
               <button className="osee-cam-popover-item" data-tool="profile" onClick={()=>navigate('/profile')}><User size={16}/> Profile</button>
               <button
                 type="button"

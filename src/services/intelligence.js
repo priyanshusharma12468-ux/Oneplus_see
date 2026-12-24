@@ -3,7 +3,7 @@ import { loadUserPreferences } from '../utils/preferences.js';
 
 const day = 86400000;
 const key = () => scoped('lumio.intelligence.v1');
-const questions = [
+export const surveyExamples = [
   'Did Luminous identify the right subject?',
   'Was the explanation easy to follow?',
   'Did this scan give you the details you needed?',
@@ -188,9 +188,11 @@ export async function intelligentRequest(kind, query, send) {
             s.lastSurveyScan = scanId;
             s.scanProgress = (s.scanProgress + 1) % 2;
             if (!s.scanProgress) {
-              const suggested = result.intelligence?.survey;
-              const question = typeof suggested === 'string' && suggested.trim() && suggested !== s.answers[0]?.question
-                ? suggested : questions.find(q => !s.answers.slice(0,2).some(a => a.question === q));
+              const suggested = result.intelligence?.survey?.trim?.();
+              const previous = s.answers[0]?.question;
+              const index = s.questionIndex || 0;
+              const question = suggested && suggested !== previous ? suggested : surveyExamples[index];
+              s.questionIndex = (index + 1) % surveyExamples.length;
               s.pending = {question, kind, scanId, time:Date.now()};
             }
           }
@@ -204,8 +206,8 @@ export function improvementProposals(answers) {
   const rules = {
     'Too detailed':['Try shorter explanations','simple'],
     'Too brief':['Try more detailed explanations','technical'],
-    'Incorrect identification':['Try verification for your next scan','verification'],
-    'Too slow':['Try faster answers','fast'],
+    'Incorrect identification':['Use Verification','verification'],
+    'Too slow':['Use Fast reasoning','fast'],
   };
   return Object.entries(rules).flatMap(([issue,[label,value]])=>{
     const count=answers.filter(a=>a.issues?.includes(issue)).length;

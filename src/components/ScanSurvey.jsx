@@ -19,20 +19,24 @@ export function ScanSurvey({scanId, owner}) {
       }));
     } catch { setMind({surveys:false}); }
   }
-  return <Modal open onClose={()=>respond('skip')} title="Luminous Learn">
+  return <Modal open onClose={()=>respond('skip')} title="Scan feedback">
     <section className="mind-survey">
     <p>{mind.pending.question}</p>
-    <small>Your feedback stays in this browser.</small>
+    <small>Optional. Your feedback stays in this browser.</small>
     <div role="group" aria-label="Rate the experience">{[1,2,3,4,5].map(n=>
       <button key={n} className="btn" aria-label={n+' stars'} aria-pressed={n===rating} onClick={()=>setRating(n===rating?0:n)}>
         <Star size={17} fill={n<=rating?'currentColor':'none'}/>
       </button>)}</div>
-    <details><summary>What could improve?</summary>
+    <fieldset><legend>What could improve?</legend>
       {['Incorrect identification','Too brief','Too detailed','Too slow'].map(issue=>
         <label key={issue}><input type="checkbox" checked={issues.includes(issue)}
-          onChange={e=>setIssues(e.target.checked?[...issues,issue]:issues.filter(v=>v!==issue))}/> {issue}</label>)}
+          onChange={e=>{
+            const opposite = {'Too brief':'Too detailed','Too detailed':'Too brief'}[issue];
+            setIssues(e.target.checked?[...issues.filter(v=>v!==opposite),issue]:issues.filter(v=>v!==issue));
+          }}/> {issue}</label>)}
       <input className="input-field" placeholder="Optional feedback" aria-label="Feedback" maxLength={240} value={detail} onChange={e=>setDetail(e.target.value)}/>
-    </details>
+    </fieldset>
+    <small>Answer to save. Skip discards this feedback.</small>
     <div role="group" aria-label="Answer">{['yes','no','skip'].map(answer=><button key={answer} className="btn" onClick={()=>respond(answer)}>{answer}</button>)}</div>
   </section></Modal>;
 }

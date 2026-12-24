@@ -156,7 +156,45 @@
 .mind label {display:grid;gap:7px}
 .mind small {display:block;color:var(--text-secondary);font-size:13px;line-height:1.5;font-weight:400}
 .mind label.mind-switch {grid-template-columns:1fr auto;gap:15px;align-items:center;padding-block:5px}
-.mind-switch input {width:22px;height:22px;accent-color:var(--ink)}
+
+.mind.account-page {gap:14px;padding-bottom:94px}
+.mind .account-header h1 {font-size:clamp(20px,6vw,25px)}
+.mind section.account-glass {gap:10px;padding:16px}
+.mind .mind-switch + .mind-switch {border-top:1px solid var(--border-subtle);padding-top:14px}
+.mind-switch small {margin-top:4px}
+.mind-switch input[role=switch] {
+  appearance:none;width:44px;height:26px;margin:0;border:0;border-radius:20px;
+  padding:3px;background:#798394;cursor:pointer;
+}
+.mind-switch input[role=switch]:checked {background:#5748cd}
+.mind-switch input[role=switch]::before {
+  display:block;content:"";width:20px;height:20px;border-radius:50%;
+  background:white;box-shadow:0 1px 4px #0003;
+}
+.mind-switch input[role=switch]:checked::before {transform:translateX(18px)}
+@media (prefers-reduced-motion:no-preference) {
+  .mind-switch input[role=switch]::before {transition:transform .16s ease-out}
+}
+@media (forced-colors:active) {
+  .mind-switch input[role=switch] {appearance:auto}
+  .mind-switch input[role=switch]::before {display:none}
+}
+.mind .mind-checkin label {font-size:17px}
+.mind-meter {display:flex;gap:6px}
+.mind-meter i {flex:1;border-radius:6px;height:6px;background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.mind-meter .filled {background:var(--ink)}
+.mind-checkin strong,.mind-checkin summary {font-size:14px;color:var(--ink)}
+.mind-checkin summary {padding-bottom:5px}
+.mind-checkin ul {font-size:14px;padding-left:18px;line-height:1.5;margin:10px 0}
+.mind-tip {background:var(--bg-subtle);border-radius:16px;padding:12px}
+.mind-tip .btn {color:var(--ink);padding-inline:0;white-space:normal}
+.mind-survey {max-height:68dvh;overflow:auto}
+.mind-survey fieldset {border:none;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mind-survey fieldset label {display:flex;align-items:center;gap:6px;line-height:1.25;font-size:14px;min-height:44px}
+.mind-survey fieldset input[type=checkbox] {flex:none;accent-color:var(--ink)}
+.mind-survey fieldset .input-field {grid-column:1/-1}
+.mind-survey legend {font-weight:600;font-size:14px}
+
 .mind section a,.mind-survey button {color:var(--ink);font-weight:600}
 .mind-survey button {text-transform:capitalize}
 .mind textarea {min-height:85px;resize:vertical}

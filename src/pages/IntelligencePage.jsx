@@ -1,19 +1,18 @@
 import Library from '../learning/Library.jsx';
-import { saveUserPreferences } from '../utils/preferences.js';
+import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Download, Sparkles, SlidersHorizontal, BrainCircuit, ChartNoAxesColumnIncreasing } from 'lucide-react';
 import { currentOwner } from '../utils/identity.js';
-import { improvementProposals, readMind, remember, resetMind, semanticRequest, updateMind } from '../services/intelligence.js';
+import { surveyExamples, improvementProposals, readMind, remember, resetMind, semanticRequest, updateMind } from '../services/intelligence.js';
 import { useAuth } from '../context/authContextValue.js';
 import { Motion } from '../components/Motion.jsx';
 import '../styles/account.css';
 
 const switches = [
-  ['enabled','Personal memory','Save short scan summaries, chat answers, practice progress and learning preferences here. Relevant excerpts may be sent to Gemini. Avoid sensitive details.'],
-  ['learn','Learn from usage','Rank suggestions by modes used and measure chat and scan requests on this device.'],
-  ['vision','Camera suggestions','Offer relevant actions on a detected object. You choose when to switch.'],
-  ['surveys','Luminous Learn','Ask one question after every two completed scans. Answers stay in this browser.'],
+  ['enabled','Personal memory','Use saved scans, answers and notes for context. Relevant excerpts may go to Gemini. Avoid sensitive details.'],
+  ['learn','Learn from usage','Prioritize frequently used camera modes and track response times here.'],
+  ['vision','Camera suggestions','Suggest actions for recognized objects.'],
 ];
 
 export default function IntelligencePage(){
@@ -25,6 +24,7 @@ function Center({owner,guest,cloud}){
   const [state,setState] = useState(readMind);
   const {state:route} = useLocation();
   const [draft,setDraft] = useState(()=>({title:route?.subject?.slice(0,100)||'',text:''}));
+  const [style,setStyle] = useState(()=>loadUserPreferences().explanationStyle);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   function change(fn) {
@@ -70,21 +70,46 @@ function Center({owner,guest,cloud}){
       <Link to="/settings" className="account-icon" aria-label="Settings"><ArrowLeft/></Link>
       <h1>Intelligence Center</h1>
     </header>
+    <section className="account-glass mind-checkin">
+      <label className="mind-switch">
+        <span>Scan feedback<small>One question after every two successful scans</small></span>
+        <input type="checkbox" role="switch" checked={state.surveys} onChange={e=>change(s=>{s.surveys=e.target.checked;})}/>
+      </label>
+      {state.surveys && <>
+        <div className="mind-meter" aria-hidden="true"><i className={state.scanProgress?'filled':''}/><i/></div>
+        <strong>{state.scanProgress?'Next question after 1 more scan':'Next question after 2 scans'}</strong>
+        <details><summary>What will I be asked?</summary>
+          <small>Questions can vary by scan. Examples include</small>
+          <ul>{surveyExamples.map(q=><li key={q}>{q}</li>)}</ul>
+          <small>Answers stay in this browser. Report the same issue twice to get a suggested setting here. Only you can apply it.</small>
+        </details>
+      </>}
+      {improvementProposals(answers).map(({issue,count,label,value})=>
+        <div className="mind-tip" key={issue}><small>{issue} · reported {count} times</small>
+          <button className="btn" disabled={state.reasoning===value || style===value} onClick={()=>{
+            if (value==='verification' || value==='fast') change(s=>{s.reasoning=value;});
+            else {
+              saveUserPreferences({explanationStyle:value});
+              setStyle(loadUserPreferences().explanationStyle);
+            }
+          }}>{label}{(state.reasoning===value || style===value) && ' (active)'}</button>
+        </div>)}
+    </section>
     <section className="account-glass">
-      <h2><Sparkles className="feature-icon"/> Thinking</h2>
+      <h2><Sparkles className="feature-icon"/> Answer preferences</h2>
       <label>Scan and chat reasoning
         <select className="input-field" value={state.reasoning} onChange={e=>change(s=>{s.reasoning=e.target.value;})}>
           {Object.entries({auto:'Adaptive',instant:'Instant',fast:'Fast',balanced:'Balanced',deep:'Deep Think',research:'Research',verification:'Verification'}).map(([key,name])=>
             <option key={key} value={key}>{name}</option>)}
         </select>
       </label>
-      <small>Adaptive chooses effort for each request. Research can use Google Search. Verification checks claims and may still miss errors.</small>
+      <small>{{auto:'Adjusts effort to fit each request.',instant:'Quickly identifies the main subject.',fast:'Prioritizes speed and concise answers.',balanced:'Balances detail and response time.',deep:'Works through complex questions in more depth.',research:'Can use Google Search to check current information.',verification:'Checks claims against evidence and flags uncertainty.'}[state.reasoning]}</small>
       <Link to="/settings/personal">Interests and explanation style →</Link>
     </section>
     <section className="account-glass">
       <h2><SlidersHorizontal className="feature-icon" data-tone="blue"/> Personalization</h2>
       {switches.map(([key,title,help])=><label className="mind-switch" key={key}>
-        <span>{title}<small>{help}</small>{key==='surveys' && state.surveys && <small>{state.scanProgress} of 2 scans toward your next question</small>}</span>
+        <span>{title}<small>{help}</small></span>
         <input type="checkbox" role="switch" checked={state[key]} onChange={e=>change(s=>{
           s[key]=e.target.checked;
         })}/>
@@ -133,7 +158,7 @@ function Center({owner,guest,cloud}){
     </section>
     <section className="account-glass">
       <h2><ChartNoAxesColumnIncreasing className="feature-icon" data-tone="green"/> Learning activity</h2>
-      <small>Scan and chat requests measured while learning was enabled</small>
+      <small>{state.learn?'Tracking scan and chat requests on this device.':'Usage tracking is off. Feedback works independently.'}</small>
       <div className="mind-data">
         <span>Completed <b>{stats.success}</b></span><span>Failed <b>{stats.failed}</b></span>
         <span>Mean duration <b>{stats.success?Math.round(stats.ms/stats.success)+' ms':'—'}</b></span>
@@ -141,17 +166,11 @@ function Center({owner,guest,cloud}){
         <span>With memories <b>{stats.hits}</b></span><span>Yes responses <b>{votes.length?votes.filter(a=>a.answer==='yes').length+' / '+votes.length:'—'}</b></span>
       </div>
       {ratings.length>0 && <p>Average rating · {(ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)} / 5</p>}
-      {state.learn && improvementProposals(answers).map(({issue,count,label,value})=>
-        <div key={issue}><small>{issue} · reported {count} times</small>
-          <button className="btn" onClick={()=>{
-            if (value==='verification' || value==='fast') change(s=>{s.reasoning=value;});
-            else saveUserPreferences({explanationStyle:value});
-            setError('Preference updated.');
-          }}>{label}</button>
-        </div>)}
+      <details><summary>Saved feedback ({answers.length})</summary>
       {answers.map(row=><details key={row.time}><summary>{row.question}</summary><p>{row.answer} {row.rating?row.rating+"/5":""} {row.detail}</p><small>{row.issues?.join(", ")}</small>
         <button className="btn" onClick={()=>change(s=>{s.answers=s.answers.filter(a=>a.time!==row.time);})}>Delete</button>
       </details>)}
+      </details>
       <button className="btn" onClick={download}><Download size={16}/> Export data</button>
       <button className="btn" disabled={busy} onClick={async()=>{
         if(window.confirm('Delete local bookmarks, practice progress, memories, feedback, usage statistics and Intelligence Center preferences?')){
