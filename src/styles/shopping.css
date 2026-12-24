@@ -79,3 +79,9 @@
 .shop-progress {font-size:13px}
 .shop-skeleton {height:82px;margin-top:12px;border-radius:14px;background:linear-gradient(#48617a66 0 0) left top/85% 16px,linear-gradient(#48617a66 0 0) left center/60% 12px,linear-gradient(#48617a66 0 0) left bottom/95% 12px;background-repeat:no-repeat}
 @media(max-width:355px){.shop-glass{padding:12px}.shopping-scroll{padding-inline:9px}.shopping button{font-size:12px;padding:7px 10px}.shopping h1{font-size:16px}}
+
+.shop-direct{display:grid;gap:10px;overflow-wrap:anywhere}
+.shop-direct p{margin:0;font-size:14px}
+.shop-direct>div:not(.shop-row){display:flex;gap:7px;flex-wrap:wrap}
+.shop-direct a{display:inline-flex;align-items:center;min-height:42px;padding:8px 12px;border:1px solid #18b8b54a;background:#13c6ac16;color:var(--text-primary);border-radius:14px;text-decoration:none;font-size:14px}
+.shop-direct small{color:var(--text-secondary)}

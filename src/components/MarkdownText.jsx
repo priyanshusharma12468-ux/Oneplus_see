@@ -5,7 +5,7 @@ function renderInline(text) {
   if (!text) return null;
   // Match **bold**, `code`, or *italic* cleanly without raw markdown leaking
   const tokens = [];
-  const pattern = /(\$(?!\s)[^$\n]*?[^\s$]\$|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  const pattern = /(\$\$[^$\n]+\$\$|\\\([^\n]*?\\\)|\\\[[^\n]*?\\\]|\$(?!\s)[^$\n]*?[^\s$]\$|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   let lastIndex = 0;
   let match;
   let key = 0;
@@ -15,8 +15,12 @@ function renderInline(text) {
       tokens.push(<Fragment key={key++}>{text.slice(lastIndex, match.index)}</Fragment>);
     }
     const token = match[0];
-    if(token.startsWith('$')){
-      tokens.push(<Suspense key={key++} fallback={token}><MathText value={token.slice(1,-1)}/></Suspense>);
+    if(token.startsWith('$')||token.startsWith('\\')){
+      const paired=token.startsWith('$$')||token.startsWith('\\');
+      const value=token.slice(paired?2:1,paired?-2:-1).trim();
+      const display=token.startsWith('$$')||token.startsWith('\\[')||value.length>22&&/[=<>]|\\(?:frac|sum|int|implies|Rightarrow)/.test(value);
+      if(display&&/^[.,]/.test(text.slice(pattern.lastIndex)))pattern.lastIndex++;
+      tokens.push(<Suspense key={key++} fallback={token}><MathText value={value} display={display}/></Suspense>);
     }else if (token.startsWith('**') && token.endsWith('**')) {
       tokens.push(
         <strong key={key++} className="ai-inline-bold">
@@ -118,7 +122,7 @@ export function MarkdownText({ content }) {
       paraLines.push(cur);
       i += 1;
     }
-    blocks.push({ type: 'p', text: paraLines.join(' ') });
+    blocks.push({ type: 'p', text: paraLines.join('\n') });
   }
 
   return (
@@ -160,7 +164,7 @@ export function MarkdownText({ content }) {
         }
         return (
           <p key={idx} className="ai-prose-p">
-            {renderInline(block.text)}
+            {block.text.split('\n').map((line,j)=><Fragment key={j}>{j>0&&<br/>}{renderInline(line)}</Fragment>)}
           </p>
         );
       })}

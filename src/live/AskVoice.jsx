@@ -5,7 +5,7 @@ import './live.css';
 
 const LiveDialog=lazy(()=>import('./LiveDialog.jsx'));
 
-export default function AskVoice({onText,onOpen,disabled=false}){
+export default function AskVoice({onText,onCapture,dictationOnly=false,disabled=false}){
   const recognition=useRef(null);
   const [listening,setListening]=useState(false);
   const [notice,setNotice]=useState('');
@@ -30,7 +30,7 @@ export default function AskVoice({onText,onOpen,disabled=false}){
   function dictate(){
     if(recognition.current){recognition.current.stop();return;}
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!Speech){setNotice('Dictation is unavailable here. Try Live or your keyboard microphone.');return;}
+    if(!Speech){setNotice('Dictation is unavailable here. Try your keyboard microphone.');return;}
     setNotice('');
     const speech=new Speech();
     speech.lang=navigator.language;
@@ -55,13 +55,13 @@ export default function AskVoice({onText,onOpen,disabled=false}){
       <button type="button" disabled={disabled} aria-label={listening?'Stop dictation':'Dictate a question'} aria-pressed={listening} onClick={dictate}>
         {listening?<Square size={15} fill="currentColor"/>:<Mic size={18}/>}
       </button>
-      <button type="button" className="live-launch" aria-label="Start Luminous Live" disabled={disabled||listening} onClick={()=>{onOpen?.(true);setOpen(true);}}>
+      {!dictationOnly&&<button type="button" className="live-launch" aria-label="Start Luminous Live" disabled={disabled||listening} onClick={()=>{setOpen(true);}}>
         <AudioLines size={18}/><span>Live</span>
-      </button>
+      </button>}
     </div>
     {(notice||listening)&&createPortal(<div role="status" className="voice-notice">{notice||'Listening… Tap stop to finish.'}</div>,document.body)}
-    {open&&createPortal(<Suspense fallback={<button className="voice-notice" onClick={()=>{setOpen(false);onOpen?.(false);}}>Opening Live… Cancel</button>}>
-      <LiveDialog onExit={()=>{setOpen(false);onOpen?.(false);}}/>
+    {open&&createPortal(<Suspense fallback={<button className="voice-notice" onClick={()=>{setOpen(false);}}>Opening Live… Cancel</button>}>
+      <LiveDialog onCapture={onCapture} onExit={()=>{setOpen(false);}}/>
     </Suspense>,document.body)}
   </>;
 }

@@ -31,6 +31,7 @@ export async function shopping(req,res) {
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(54500)]);
   res.once('close',()=>controller.abort());
   res.set({'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no','Cache-Control':'private, no-store'});
+  const valid=[],reasons=new Set();
   const send=data=>{if(!res.destroyed)res.write(JSON.stringify(data)+'\n')};
   try {
     const provider=getAIProvider();
@@ -62,7 +63,6 @@ export async function shopping(req,res) {
       send({main:[],stretch:[],reasons:['No source-backed listings returned. Try an exact variant or check again later.']});
       return;
     }
-    const valid=[],reasons=new Set();
     const add=line=>{
       let json;
       try{json=JSON.parse(line)}catch{return}
@@ -92,7 +92,12 @@ export async function shopping(req,res) {
     if(!valid.length&&!reasons.size)reasons.add('Could not confirm exact variants and matching offers. Try a model number or simpler specification terms.');
     send({...rank(valid,r),reasons:[...reasons].slice(0,6),partial:false});
   }catch(e){
-    const limited=e.status===429||e.statusCode===429;
+    const limited=e.status===429||e.statusCode===429||e.code==='AI_RATE_LIMITED';
+    if(task==='research'&&!controller.signal.aborted){
+      const notice=limited?'Live price checks have reached their limit.':signal.aborted?'The live price check timed out.':'Live price checks are unavailable right now.';
+      send({...rank(valid,r),partial:false,incomplete:true,notice:notice+(valid.length?' Only confirmed matches are shown.':' Search stores directly or retry later.')});
+      return;
+    }
     send({error:limited?'Research limit reached. Try again later.':!config.isGeminiConfigured?'Gemini needs a server API key.':
       signal.aborted?'Research timed out. Narrow your search.':'Research could not be verified. Retry or simplify your requirements.'});
   }finally{

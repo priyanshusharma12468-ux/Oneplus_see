@@ -25,7 +25,7 @@ export default function Player({video}){
       const node=document.createElement('div');
       container.append(node);
       player=new YT.Player(node,{width:'100%',height:210,host:'https://www.youtube-nocookie.com',
-        videoId:video.id,playerVars:{autoplay:0,playsinline:1,origin:location.origin},
+        videoId:video.id,playerVars:{autoplay:1,playsinline:1,origin:location.origin},
         events:{onError:()=>setError(true),onReady:()=>clearTimeout(timer)}});
     }).catch(()=>{if(!disposed)setError(true);});
     return ()=>{disposed=true;clearTimeout(timer);player?.destroy();container.replaceChildren();};

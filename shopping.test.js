@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {comparisonScan,fields,track,loadShelf,storeShelf,shoppingMemory} from './src/shopping/service.js';
+import {retailerLinks,blank,comparisonScan,fields,track,loadShelf,storeShelf,shoppingMemory} from './src/shopping/service.js';
 import {setOwner} from './src/utils/identity.js';
 import {updateMind,remember} from './src/services/intelligence.js';
 
@@ -51,4 +51,17 @@ test('shopping data is isolated and history is discarded when global consent end
   assert.equal(loadShelf().history.length,0);
   assert.equal(shoppingMemory(loadShelf()).length,0);
   assert.equal(loadShelf().watch.length,1);
+});
+
+test('store searches preserve laptop specs, budget and regional pricing',()=>{
+  const input={...blank,category:'Acer & Co',max:70000,specs:[{name:'GPU',value:'RTX 3050'},{name:'RAM',value:'16 GB'}]};
+  const links=retailerLinks(input);
+  assert.equal(links.length,3);
+  const params=new URL(links[0].url).searchParams;
+  assert.equal(params.get('high-price'),'70000');
+  assert.equal(params.get('k'),'Acer & Co RTX 3050 16 GB');
+  const uk=retailerLinks({...input,min:500,region:'GB'});
+  assert.equal(new URL(uk[0].url).hostname,'www.amazon.co.uk');
+  assert.equal(new URL(uk[0].url).searchParams.get('low-price'),'500');
+  assert.equal(uk.some(x=>x.store==='Flipkart'),false);
 });

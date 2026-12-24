@@ -100,3 +100,25 @@ test('an ungrounded reply never becomes an offer',async t=>{
   const res=await send({task:'research',filters});
   assert.equal(JSON.parse(res.text.trim().split('\n').at(-1)).main.length,0);
 });
+
+test('quota errors finish the search without fabricated prices or a stuck request',async t=>{
+  mock(t,{generate:async()=>{throw Object.assign(new Error('quota'),{statusCode:429});}});
+  for(let i=0;i<2;i++){
+    const res=await send({task:'research',filters});
+    const last=JSON.parse(res.text.trim().split('\n').at(-1));
+    assert.equal(res.status,200);
+    assert.equal(last.incomplete,true);
+    assert.equal(last.partial,false);
+    assert.match(last.notice,/limit/);
+    assert.deepEqual(last.main,[]);
+  }
+});
+test('interrupted ranking keeps already verified matches',async t=>{
+  mock(t,{generate:async()=>({groundingSources:[{origin:'retrieved',url:records[0].url,support:records.map(o=>o.text)}]}),
+    async *shoppingStream(){yield JSON.stringify(raw)+'\n';throw new Error('interrupted');}});
+  const res=await send({task:'research',filters});
+  const last=JSON.parse(res.text.trim().split('\n').at(-1));
+  assert.equal(last.main[0].model,model);
+  assert.equal(last.partial,false);
+  assert.equal(last.incomplete,true);
+});

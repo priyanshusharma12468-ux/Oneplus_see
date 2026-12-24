@@ -11,9 +11,9 @@ export function metadata(parsed,question){
   const topic=short.safeParse(parsed.topic);
   const type=intent.safeParse(parsed.intent);
   return {intent:type.success?type.data:detectIntent(question),topic:topic.success?topic.data:'',
-    visual:parsed.visual===true,practice:parsed.practice===true};
+    interactive:parsed.interactive===true,visual:parsed.visual===true,practice:parsed.practice===true};
 }
-export const guide=' Return reply first. Include metadata fields intent (one of '+intents.join(', ')+'), topic (short public educational search phrase without personal identifiers, URLs or private details), practice (true only for a solved academic exercise), visual (true only for useful graphs, data or diagrams). Suggest 2-4 specific next questions excluding already asked ones.';
+export const guide=' Return reply first. Include boolean interactive (true only if an editable calculator, quiz, adjustable simulation, weighted comparison, plan, flashcards or dashboard will help. For these give a short direct answer and omit duplicate long lists, code and fictional data. Never claim a tool is already running). Include metadata fields intent (one of '+intents.join(', ')+'), topic (short public educational search phrase without personal identifiers, URLs or private details), practice (true only for a solved academic exercise), visual (true only for useful graphs, data or diagrams). Suggest 2-4 specific next questions excluding already asked ones.';
 const point=z.number().finite().min(-1e12).max(1e12);
 const series=z.object({name:short, values:z.array(point).min(1).max(120)});
 const visual=z.discriminatedUnion('kind',[

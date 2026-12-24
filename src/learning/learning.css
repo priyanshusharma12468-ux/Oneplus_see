@@ -11,14 +11,60 @@
 .learning [data-level=Moderate]{background:#ffad3238}
 .learning [data-level=Challenging]{background:#ad79fe38}
 .learning .learn-video {border-color:#ff494946}
-.learn-video summary::before {content:'▶ ';color:#e33140}
-.learn-rail,.learn-chips {display:flex;overflow-x:auto;scroll-snap-type:x proximity;max-width:100%}
+
+.learn-chips{display:grid;gap:6px;margin-top:10px}.learn-chips button{white-space:normal;overflow-wrap:anywhere;margin:0}
 .learn-chips button{flex:none;color:var(--aqua)}
-.learn-rail article{flex:0 0 96%;scroll-snap-align:start}
-.learning .learn-thumb {display:block;width:100%;padding:0;text-align:center;overflow:hidden}
+
+
 .learn-thumb img,.learn-rail iframe{border:0;width:100%;aspect-ratio:16/9;display:block}
 .learn-rail iframe{min-height:200px}
 .learn-plot {height:300px;background:#fff;border-radius:14px;margin:8px 0;touch-action:none}
 .learn-math {display:inline-block;vertical-align:middle;overflow:auto;max-width:100%;padding:3px}
 .ai-prose pre,.learn-table{overflow:auto;max-width:100%;padding:10px;background:var(--bg-subtle);border-radius:12px;white-space:pre}
 .learn-table :is(td,th){padding:6px;border-bottom:1px solid var(--border-subtle)}
+
+/* Study results */
+.learning .learn-video{padding:12px;border:1px solid var(--border-subtle);border-radius:20px;min-width:0}
+.learning .learn-video summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer}
+.learn-video summary::-webkit-details-marker{display:none}
+.learn-video>summary>span{display:grid;place-items:center;border-radius:7px;background:#df1833;width:26px;height:19px}
+.learn-video>summary>span svg,.learn-video .learn-thumb span svg{color:white}
+.learn-video>summary>svg{margin-left:auto;transition:transform .18s ease}
+.learn-video[open]>summary>svg{transform:rotate(180deg)}
+.video-filters,.video-links,.video-actions,.video-pending{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.video-filters{margin:10px 0}
+.learning .video-filters select{flex:1;min-width:0;margin:0;font-weight:550}
+.video-pending{min-height:90px;justify-content:center;color:var(--text-secondary)}
+.learn-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.learning .learn-rail article{margin:0;padding:0;overflow:hidden;border:1px solid var(--border-subtle);border-radius:17px;background:var(--bg-surface);box-shadow:0 3px 12px #0000000b}
+.learning .learn-thumb{display:grid;place-items:center;position:relative;aspect-ratio:16/9;background:linear-gradient(120deg,#1b2838,#463450);width:100%;border:none;border-radius:0;padding:0;margin:0;overflow:hidden;color:white}
+.learn-thumb img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%}
+.learn-thumb span,.learn-thumb time{position:absolute;background:#090c14c9;color:white}
+.learn-thumb span{display:grid;place-items:center;width:46px;height:36px;border-radius:13px;border:1px solid #ffffff6b}
+.learn-thumb time{bottom:8px;right:8px;padding:2px 6px;border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.video-info{display:grid;gap:5px;padding:12px}
+.video-info strong{font-size:15px;line-height:1.35}
+.video-info small{font-size:12px}
+.learning .video-actions :is(a,button,details),.learning .video-links :is(button,a){margin:0;gap:6px;justify-content:center}
+.learning .video-actions details{padding:0;border:none;background:transparent}
+.video-actions details[open]{flex-basis:100%}
+.video-actions summary{min-height:38px;justify-content:center;min-width:38px}
+.video-actions details[open] summary{justify-content:flex-end}
+.video-actions a{flex:1;text-decoration:none}
+.video-links{margin-top:12px}
+.learning .video-links :is(a,button){flex:auto;font-size:12px}
+.learning .practice-start{width:100%;justify-content:center;margin:0 0 6px;color:var(--text-primary);font-weight:600}
+.osee-answer,.ai-prose,.ai-prose :is(p,li,details,ol,ul){min-width:0;max-width:100%;box-sizing:border-box}
+.osee-answer .ai-prose,.ask-page .ai-prose{line-height:1.65;gap:14px;text-align:start;word-break:normal;overflow-wrap:anywhere}
+.osee-answer>div:first-child{align-items:flex-start;border-bottom:1px solid var(--border-subtle);padding-bottom:13px;margin-bottom:14px}
+.osee-answer>div:first-child svg{margin-top:3px}
+.ai-prose .ai-prose-steps{gap:14px;padding:12px 0 0}
+.ai-prose .ai-step-badge{flex:none;margin-top:2px;color:var(--text-primary);background:#8b85ef26;border-color:#8b85ef42}
+.ai-prose .ai-step-body{min-width:0;text-align:start}
+.ai-prose .learn-math{direction:ltr;max-width:100%;white-space:nowrap;overflow-x:auto;overflow-y:hidden;vertical-align:middle;scrollbar-width:thin}
+.ai-prose .learn-math .katex{font-size:1.04em;white-space:nowrap}
+.ai-prose .math-row{display:block;margin:8px 0;padding:12px;border-radius:12px;line-height:1.5;background:color-mix(in srgb,var(--text-primary) 5%,transparent);border:1px solid var(--border-subtle);box-sizing:border-box}
+.math-row .katex-display{width:max-content;margin:0;text-align:left}
+.math-row .katex-display>.katex{text-align:left}
+.ai-prose .katex .base{word-break:normal;overflow-wrap:normal}
+@media(max-width:410px){.osee-answer{margin-inline:10px;padding:14px}.learning .learn-video{padding:10px}.osee-answer .ai-prose{font-size:15px}}

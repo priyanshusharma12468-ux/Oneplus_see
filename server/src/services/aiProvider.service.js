@@ -205,7 +205,7 @@ export class GeminiAIProvider {
     image,
     images = [],
     history = [],
-    responseMimeType = 'application/json',
+    responseMimeType = 'application/json', responseSchema,
     temperature = 0.2,
     useSearchGrounding = false,
     includeEvidence = false,
@@ -252,10 +252,12 @@ export class GeminiAIProvider {
       generationConfig.tools = [{ googleSearch: {} }];
     } else if (responseMimeType) {
       generationConfig.responseMimeType = responseMimeType;
+      if(responseSchema)generationConfig.responseSchema=responseSchema;
     }
 
     const candidateModels = [
       model,
+      ...(shopping?this.backupModels:[]),
       config.GEMINI_MODEL_FALLBACK,
       ...this.backupModels,
     ].filter((name, index, arr) => Boolean(name) && arr.indexOf(name) === index);
@@ -267,14 +269,14 @@ export class GeminiAIProvider {
     for (let i = 0; i < candidateModels.length; i += 1) {
       responseModel = candidateModels[i];
       signal?.throwIfAborted();
-      const attemptTimeoutMs = learning ? 18000 : shopping ? 28000 : i === 0 ? 7500 : 10000;
+      const attemptTimeoutMs = learning ? 18000 : shopping ? (useSearchGrounding?18000:28000) : i === 0 ? 7500 : 10000;
       try {
         response = await generateWithTimeout(
           this.client,
           {
             model: responseModel,
             contents,
-            config: {...generationConfig,...generationLimits(responseModel, reasoning),...(shopping && {maxOutputTokens:5500})},
+            config: {...generationConfig,...generationLimits(responseModel, reasoning),...(shopping && {maxOutputTokens:5500}),...(responseSchema && {maxOutputTokens:6000})},
           },
           attemptTimeoutMs, signal, onText
         );

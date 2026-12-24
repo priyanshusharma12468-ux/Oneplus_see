@@ -7,7 +7,7 @@ import {readMind} from '../services/intelligence.js';
 import {useNotifications} from '../hooks/useNotifications.js';
 import {LuminousMark} from '../components/LuminousMark.jsx';
 import {Presence} from '../components/Motion.jsx';
-import {blank,markets,research,comparisonScan,loadShelf,storeShelf,shoppingMemory,recordChoice,forgetShopping,track} from '../shopping/service.js';
+import {blank,markets,retailerLinks,research,comparisonScan,loadShelf,storeShelf,shoppingMemory,recordChoice,forgetShopping,track} from '../shopping/service.js';
 import Filters from '../shopping/Filters.jsx';
 import Product from '../shopping/Product.jsx';
 import '../styles/shopping.css';
@@ -36,6 +36,7 @@ function Session({owner}){
   const [query,setQuery]=useState('');
   const [report,setReport]=useState(prior?.report||empty);
   const [status,setStatus]=useState('');
+  const [searched,setSearched]=useState(false);
   const [error,setError]=useState('');
   const [panel,setPanel]=useState('Search');
   const [chat,setChat]=useState(false);
@@ -62,7 +63,7 @@ function Session({owner}){
     try{storeShelf(next,owner)}catch{setError('Device storage full. Changes are only available until you leave.')}
   }
   function reset(filters){
-    setR(filters);setReport(empty);setSelected([]);setError('');setHidden([]);setFeedback(false);
+    setSearched(false);setR(filters);setReport(empty);setSelected([]);setError('');setHidden([]);setFeedback(false);
   }
   function open(filters){
     reset(filters);setPanel('Search');setChat(false);setLog([]);setQuery('');
@@ -104,7 +105,7 @@ function Session({owner}){
     const key=JSON.stringify([filters,shelf.rejected]);
     setError('');setPanel('Search');
     if(search){
-      reset(filters);setChat(false);
+      reset(filters);setSearched(true);setChat(false);
       requestAnimationFrame(()=>results.current?.scrollIntoView({block:'start'}));
       if(!refresh&&cache.current?.key===key&&timestamp()-cache.current.at<60000){
         setReport(cache.current.data);return;
@@ -120,6 +121,7 @@ function Session({owner}){
       const payload={task,message,filters,context,preferences:shoppingMemory(shelf),
         rejected:enabled?shelf.rejected:[],history:task==='ask'?log.slice(-6):[]};
       await research(payload,ctrl.signal,part=>{
+        if(ctrl.signal.aborted)return;
         if(part.stage){setStatus(part.stage);return}
         if(part.answer){
           setLog(old=>[...old,message,part.answer].slice(-12));
@@ -135,11 +137,17 @@ function Session({owner}){
         setReport(data);
       });
       if(search&&owner===currentOwner()&&!ctrl.signal.aborted){
-        cache.current={key,at:timestamp(),data};
+        if(data.incomplete)return;
+        if(data.main.length||data.stretch.length)cache.current={key,at:timestamp(),data};
         finish(data,filters);
       }
     }catch(e){
-      if(!ctrl.signal.aborted)setError(e.message||'Could not complete research.');
+      if(task==='parse'&&!ctrl.signal.aborted&&!filters.category.trim()&&message.trim().length<=180){
+        setR({...filters,category:message.trim()});
+        setError('Automatic filters unavailable. Check the product and budget below, then search directly.');
+        return;
+      }
+      if(!ctrl.signal.aborted)setError(e.name==='TimeoutError'?'The price check timed out. Try again or search a store directly.':e.message||'Could not complete research.');
     }finally{
       if(request.current===ctrl){request.current=null;setStatus('')}
     }
@@ -172,7 +180,7 @@ function Session({owner}){
     <nav>{['Search','Watchlist','History'].map(v=><button key={v} aria-pressed={panel===v} disabled={!!status} onClick={()=>setPanel(v)}>{v}</button>)}</nav>
     <div className="shopping-scroll" key={panel}>
       {panel==='Search'&&<>
-        {report.notice&&!report.main.length&&<p role="status">{report.notice}</p>}
+        {report.notice&&!searched&&<p role="status">{report.notice}</p>}
         <Filters r={r} change={patch=>reset({...r,...patch})} query={query} setQuery={setQuery}
           busy={!!status} run={()=>run()} parse={text=>run('parse',text)}/>
         <div ref={results} className="shop-results" aria-live="polite">
@@ -181,7 +189,15 @@ function Session({owner}){
             <button onClick={()=>{request.current?.abort();setError('Research canceled. Any early matches are provisional.')}} aria-label="Cancel research"><X size={17}/></button>
           </div>{!products.length&&<div className="shop-skeleton"/>}</div>}
           {error&&<p role="alert">{error}</p>}
-          {report.notice&&!!report.main.length&&<p>{report.notice}</p>}
+          {searched&&<section className="shop-glass shop-direct">
+            <div className="shop-row"><strong>Search stores</strong>
+              {!status&&!report.main.length&&<button onClick={()=>run('research','',r,true)}>Retry live search</button>}
+            </div>
+            <p>{r.category}{r.max?' · Up to '+format(r.max):''}</p>
+            <div>{retailerLinks(r).map(({store,url})=><a href={url} target="_blank" rel="noreferrer" key={store}>{store} ↗</a>)}</div>
+            <small>These links open store searches. Confirm the model and final price on the listing.</small>
+          </section>}
+          {report.notice&&searched&&<p role="status">{report.notice}</p>}
           {report.searchEntry&&<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" title="Google Search suggestions" referrerPolicy="no-referrer" srcDoc={report.searchEntry}/>}
           {!status&&report.main.length>0&&<small>Source checks use retailer records and Google citations. AI advice can be wrong. Confirm prices before purchase.</small>}
           {report.summary&&<div className="shop-glass shop-summary"><b>Budget insight</b><p>{report.summary}</p></div>}

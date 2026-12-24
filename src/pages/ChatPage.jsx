@@ -1,3 +1,5 @@
+import {lazy,Suspense} from 'react';
+import {requestedTool,revision,textOnly} from '../../shared/interfaceIntent.js';
 import AskVoice from '../live/AskVoice.jsx';
 import AnswerTools from '../learning/AnswerTools.jsx';
 import { StatusMark } from '../components/LuminousMark.jsx';
@@ -25,6 +27,8 @@ import { useImageUpload } from '../hooks/useImageUpload.js';
 import { scanService } from '../services/scanService.js';
 import { pageVariants } from '../utils/motion.js';
 
+const Comparison=lazy(()=>import('../learning/Comparison.jsx'));
+const Workbench=lazy(()=>import('../interfaces/Workbench.jsx'));
 const ideas = [ScanLine, AlignLeft, Lightbulb];
 const scanPrompts = ['What am I looking at?', 'Summarize the key details', 'What should I check next?'];
 const photoPrompts = ['What can you see in this photo?', 'How can I improve the lighting?', 'How should I frame a clearer shot?'];
@@ -63,6 +67,13 @@ export default function ChatPage() {
     initialScanId,
   });
 
+  const template=searchParams.get('tool');
+  const [library,setLibrary]=useState(false);
+  const last=messages.at(-1)?.role==='assistant'?messages.length-1:messages.length-2;
+  const reply=messages[last];
+  const question=messages[last-1]?.content||'';
+  const wantsTool=reply?.role==='assistant'&&!textOnly(question)&&(requestedTool(question)||reply.metadata?.learning?.interactive||
+    revision.test(question)&&messages.slice(0,last-1).some(m=>m.metadata?.learning?.interactive||m.role==='user'&&requestedTool(m.content)));
   const [noteError,setNoteError]=useState('');
   const [draft, setDraft] = useState(autoSend ? '' : initialQuestion);
   const [fetchedScan, setFetchedScan] = useState(null);
@@ -83,6 +94,7 @@ export default function ChatPage() {
 
   const attachedScan = attachedScanId && (fetchedScan?.scanId || fetchedScan?.id)===attachedScanId ? fetchedScan : null;
   const empty = !messages.length && !sending;
+  const starter=empty&&template;
   const unclear = /underexposed|blank image|too dark|unidentifiable/i.test(attachedScan?.title || '');
   const prompts = empty ? (unclear ? photoPrompts : attachedScanId ? scanPrompts : []) : suggestedQuestions;
   const suggestions = <div className="ask-ideas" aria-label="Suggested questions">
@@ -144,12 +156,14 @@ export default function ChatPage() {
 
   const renderHistoryList = (onPicked) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <button className="btn btn-secondary" onClick={()=>{setLibrary(true);onPicked?.();}}>Saved tools</button>
       <button
         type="button"
         className="btn btn-secondary"
         style={{ width: '100%', justifyContent: 'flex-start' }}
         onClick={() => {
           followLatest.current=true;
+          setLibrary(false);
           startNewChat(null);
           onPicked?.();
         }}
@@ -169,6 +183,7 @@ export default function ChatPage() {
             type="button"
             onClick={() => {
               followLatest.current=true;
+              setLibrary(false);
               loadConversationMessages(conv.id);
               onPicked?.();
             }}
@@ -197,7 +212,7 @@ export default function ChatPage() {
           <ArrowLeft size={20}/>
         </button>
         <h1><StatusMark state={error?'error':sending?'thinking':'idle'} detail={error||undefined}/>Ask Luminous</h1>
-        <AskVoice disabled={sending} onText={text=>setDraft(value=>(value+' '+text).trim().slice(0,4000))}/>
+        <AskVoice onCapture={(text,file)=>{followLatest.current=true;sendMessage(text,file);}} disabled={sending} onText={text=>setDraft(value=>(value+' '+text).trim().slice(0,4000))}/>
         <button aria-label="Chats" type="button" onClick={()=>setHistorySheetOpen(true)}><History size={17}/><span>Chats</span></button>
       </header>
       <div className="chat-layout">
@@ -226,13 +241,20 @@ export default function ChatPage() {
             onScroll={({currentTarget: el}) => {
               followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}>
-            {empty ? <div className="ask-start">
+            {empty&&!starter&&!library ? <div className="ask-start">
               <Welcome hasScan={attachedScanId} unclear={unclear}/>
               {prompts.length>0 && suggestions}
             </div> : messages.map(msg=><ChatMessage key={msg.id} message={msg}/>)}
 
+            {(starter||library||wantsTool)&&<div hidden={sending}><Suspense fallback={<small>Preparing tools…</small>}>
+              <Workbench key={activeConversationId||'new'} template={starter} library={library} onClose={()=>setLibrary(false)}
+                request={wantsTool?{id:reply.id,question,answer:reply.content}:null} onAsk={q=>sendMessage(q)}/>
+            </Suspense></div>}
+            {!sending&&wantsTool&&Array.isArray(attachedScan?.comparison?.metrics)&&<Suspense fallback={null}>
+              <Comparison metrics={attachedScan.comparison.metrics}/>
+            </Suspense>}
             {!sending && messages.at(-1)?.role==='assistant' && <AnswerTools key={messages.at(-1).id}
-              question={messages.at(-2)?.content||''} answer={messages.at(-1).content}
+              hasTool={wantsTool} question={messages.at(-2)?.content||''} answer={messages.at(-1).content}
               metadata={messages.at(-1).metadata?.learning} suggestions={messages.at(-1).metadata?.suggestedQuestions||suggestedQuestions}
               onAsk={q=>{followLatest.current=true;sendMessage(q);}}/>}
             {messages.at(-1)?.metadata?.productQuery && <SmartBuy key={messages.at(-1).id}

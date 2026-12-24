@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Mic,MicOff,Video,VideoOff,PhoneOff,AudioLines,X} from 'lucide-react';
 import {startLive} from './session.js';
 
-export default function LiveDialog({onExit}){
+export default function LiveDialog({onExit,onCapture}){
   const modal=useRef(null);
   const video=useRef(null);
   const session=useRef(null);
@@ -39,6 +39,20 @@ export default function LiveDialog({onExit}){
       });
     }catch{setState({error:'Live could not start on this device.'});}
   }
+  function sendFrame(){
+    const feed=video.current;
+    if(!feed.videoWidth||!state.video)return;
+    const canvas=document.createElement('canvas');
+    const factor=Math.min(1,1400/Math.max(feed.videoWidth,feed.videoHeight));
+    canvas.width=Math.round(feed.videoWidth*factor);
+    canvas.height=Math.round(feed.videoHeight*factor);
+    canvas.getContext('2d').drawImage(feed,0,0,canvas.width,canvas.height);
+    canvas.toBlob(blob=>{
+      if(!blob||!video.current||!session.current)return;
+      exit();
+      onCapture(question||'Explain this image and create an interactive tool if useful.',new File([blob],'live.jpg',{type:'image/jpeg'}));
+    },'image/jpeg',0.9);
+  }
   function exit(){session.current?.close();onExit();}
   return <dialog className="live-dialog" ref={modal} aria-label="Luminous Live" onCancel={exit}>
     <video muted playsInline autoPlay ref={video} hidden={!state.video}/>
@@ -65,6 +79,7 @@ export default function LiveDialog({onExit}){
           {state.suggestion&&<iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={state.suggestion}/>}
           {ready&&!question&&!answer&&<p>Ask a question about your surroundings.</p>}
         </div>
+        {onCapture&&ready&&state.video&&<button onClick={sendFrame}>Send frame and question to chat</button>}
         <footer>
           <button disabled={!ready} aria-pressed={!!muted} onClick={()=>session.current?.toggleMic()}>
             {muted?<MicOff/>:<Mic/>}{muted?'Unmute':'Mute'}

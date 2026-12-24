@@ -1,3 +1,4 @@
+import {storeSearches} from '../utils/smartBuy.js';
 import {getApiBaseUrl,identityHeaders} from '../services/apiClient.js';
 import {currentOwner,personalStorage,scoped} from '../utils/identity.js';
 import {readMind,updateMind,remember} from '../services/intelligence.js';
@@ -12,10 +13,26 @@ export function fields(category) {
   return names?names.split(',').map(name=>({name,value:''})):[];
 }
 
+export function retailerLinks(filters){
+  const {category,brands,must,specs,min,max,region}=filters;
+  const query=[category,...brands.slice(0,1),...must,...specs.map(s=>s.value)].map(s=>s.trim()).filter(Boolean).join(' ').slice(0,480);
+  if(!query||!Object.hasOwn(markets,region))return [];
+  const budget=[min&&'from '+markets[region]+' '+min,max&&'up to '+markets[region]+' '+max].filter(Boolean).join(' ');
+  if(region==='IN'&&!min)return storeSearches(query,max);
+  const domain={IN:'in',GB:'co.uk',US:'com',DE:'de',CA:'ca',AU:'com.au'}[region];
+  const amz=new URL('https://www.amazon.'+domain+'/s');
+  amz.searchParams.set('k',query);
+  if(min)amz.searchParams.set('low-price',min);
+  if(max)amz.searchParams.set('high-price',max);
+  const terms=encodeURIComponent([query,budget].filter(Boolean).join(' '));
+  return [{store:'Amazon',url:amz.href},...(region==='IN'?[{store:'Flipkart',url:'https://www.flipkart.com/search?q='+terms}]:[]),
+    {store:'Google Shopping',url:'https://www.google.com/search?tbm=shop&gl='+region+'&q='+terms}];
+}
+
 export async function research(payload,signal,receive) {
   const owner=currentOwner();
   const headers=await identityHeaders();
-  const res=await fetch(getApiBaseUrl()+'/api/smart-buy/research',{method:'POST',signal,
+  const res=await fetch(getApiBaseUrl()+'/api/smart-buy/research',{method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(58000)]),
     headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!res.ok){
     const error=await res.json().catch(()=>null);
@@ -31,6 +48,7 @@ export async function research(payload,signal,receive) {
       buffer+=decoder.decode(chunk.value,{stream:!chunk.done});
       const lines=buffer.split('\n');
       buffer=lines.pop();
+      if(chunk.done&&buffer.trim())lines.push(buffer);
       for(const line of lines){
         if(!line.trim())continue;
         const part=JSON.parse(line);

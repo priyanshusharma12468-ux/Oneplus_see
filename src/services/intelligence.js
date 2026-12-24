@@ -52,6 +52,7 @@ export function updateMind(change) {
 }
 
 export function resetMind() {
+  personalStorage().removeItem(scoped('luminous.tools.v1'));
   personalStorage().removeItem(key());
   clearShoppingHistory();
   return blank();

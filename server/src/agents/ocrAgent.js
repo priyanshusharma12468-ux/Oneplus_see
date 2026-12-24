@@ -35,7 +35,7 @@ export class OcrAgent extends BaseAgent {
     const response = await aiProvider.generate({
       model: this.model,
       systemInstruction: SYSTEM_INSTRUCTION + (context.mode==='auto'&&!context.prompt
-        ? ' If a single clearly legible academic problem is the primary subject, include problem and solution strings. Copy the problem faithfully. Give the final answer, formula, short worked steps and units. Use $...$ for math. Omit these fields if ambiguous or incomplete.'
+        ? ' If a single clearly legible academic problem is the primary subject, include problem and solution strings. Copy the problem faithfully. Lead with a short answer. Give concise numbered steps on separate lines, with one equation per step and units. Verify every condition. Omit guesses, abandoned calculations and scratch work. If inconsistent, state why rather than guessing. Use $...$ for math. Omit these fields if ambiguous or incomplete.'
         : '') + (context.translationTarget
         ? ' Also include a translatedText JSON string translating readable source text into ' +
           context.translationTarget + ' in its native script. Preserve line breaks, numbers and names. ' +

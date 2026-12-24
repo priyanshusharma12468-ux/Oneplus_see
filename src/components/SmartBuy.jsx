@@ -2,7 +2,7 @@ import {Link} from 'react-router-dom';
 import {currentOwner} from '../utils/identity.js';
 import { LuminousMark } from './LuminousMark.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { ShoppingBag, ExternalLink } from 'lucide-react';
+import { ShoppingBag, ExternalLink, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../services/apiClient.js';
 import {parseBudget,storeSearches} from '../utils/smartBuy.js';
 import '../styles/smartBuy.css';
@@ -50,7 +50,7 @@ function Stores({links}){
   </div>);
 }
 
-export default function SmartBuy({product,links,storesOnly,imageUrl}){
+export default function SmartBuy({product,links,storesOnly,imageUrl,compact=false}){
   const [model,setModel]=useState(String(product || '').slice(0,160));
   const [guide,setGuide]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -106,7 +106,13 @@ export default function SmartBuy({product,links,storesOnly,imageUrl}){
     }
     finally {setBusy(false);}
   }
-  if(storesOnly) return <Stores links={links}/>;
+  if(storesOnly) return <Stores links={links||stores}/>;
+  if(compact)return <>
+    <Link className="buy-launch" to="/shopping" state={{owner:currentOwner(),filters:{category:name}}}>
+      <ShoppingBag size={19}/>Smart Buy<ChevronRight size={18}/>
+    </Link>
+    <Stores links={stores}/>
+  </>;
   return <>
   <div className="smart-buy">
     <h3><ShoppingBag size={18}/>Smart Buy</h3>

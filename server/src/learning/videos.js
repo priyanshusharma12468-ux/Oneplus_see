@@ -48,7 +48,7 @@ async function discover(input,signal){
   if(!options.length)return [];
   const fallback=()=>options.slice(0,more?8:4).map(v=>({...v,category:'YouTube',reason:'Matched using video metadata'}));
   try {
-    const ranked=await rank(options,input,signal);
+    const ranked=await rank(options,input,AbortSignal.any([signal,AbortSignal.timeout(3000)]));
     return ranked.length?ranked:fallback();
   } catch(error) {
     if(signal.aborted)throw error;

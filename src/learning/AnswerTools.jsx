@@ -30,7 +30,7 @@ function useActivity(task,question,answer,revision){
   return response?.task===task&&response.revision===revision?response.result:null;
 }
 
-export default function AnswerTools({question,answer,metadata,onAsk,suggestions=[],active=true}){
+export default function AnswerTools({question,answer,metadata,onAsk,suggestions=[],active=true,hasTool=false}){
   const [check,setCheck]=useState(null);
   useEffect(()=>{
     let active=true;
@@ -42,9 +42,9 @@ export default function AnswerTools({question,answer,metadata,onAsk,suggestions=
   const topic=metadata?.topic?.slice(0,140)||question.split('\n')[0].slice(0,140);
   const [owner]=useState(currentOwner);
   const [saved,setSaved]=useState(()=>readMind().solutions?.some(x=>x.answer===answer));
-  const [task,start]=useState(active&&(metadata?.practice||(metadata?.practice===undefined&&academic(kind))||/\b(solve|calculate|practice|quiz|differentiate|integrate)\b/i.test(question))?'practice':'');
+  const [task,start]=useState('');
   const [revision,refresh]=useState(0);
-  const [plot,showPlot]=useState(active&&(metadata?.visual||kind==='data'||/\b(graph|plot|chart)\b/i.test(question)));
+  const [plot,showPlot]=useState(active&&!hasTool&&(metadata?.visual||kind==='data'||/\b(graph|plot|chart)\b/i.test(question)));
   const graph=useActivity(plot?'visual':'',question,answer,0);
   const practice=useActivity(task,question,answer,revision);
   const [notice,setNotice]=useState('');
@@ -69,6 +69,7 @@ export default function AnswerTools({question,answer,metadata,onAsk,suggestions=
     {plot&&<Suspense fallback={<small>Preparing graph…</small>}>
       {!graph?<small>Preparing visual…</small>:graph.visual?<Chart visual={graph.visual}/>:<small>No supported visual. Include the equation or labeled values.</small>}
     </Suspense>}
+    {!task&&!hasTool&&active&&(metadata?.practice||academic(kind))&&<button className="practice-start" onClick={()=>start('practice')}>Practice similar questions</button>}
     {task&&<section>
       <h3>{task==='mcq'?'Quick quiz':'Practice Similar Questions'}</h3>
       {!practice?<small>Checking exercises…</small>:practice.items?.length?
@@ -76,7 +77,7 @@ export default function AnswerTools({question,answer,metadata,onAsk,suggestions=
       <button onClick={()=>refresh(revision+1)} disabled={!practice}>Generate another set</button>
       <button onClick={()=>start('')}>Close</button>
     </section>}
-    {active&&topic.length>1&&usefulVideo(kind,question)&&<Videos topic={topic} owner={owner} onAsk={onAsk} explicit={/\b(youtube|videos?)\b/i.test(question)}/>}
+    {active&&topic.length>1&&usefulVideo(kind,question)&&<Videos key={topic} topic={topic} owner={owner} onAsk={onAsk} explicit={/\b(youtube|videos?)\b/i.test(question)}/>}
     {active&&<div className="learn-chips">{suggestions.slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}>{q}</button>)}</div>}
     <details><summary>Explore answer</summary>
       {['Shorter','More detail','Show an example','Step by step','Explain more simply',

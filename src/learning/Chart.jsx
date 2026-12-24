@@ -37,14 +37,20 @@ function options(v){
 }
 export default function Chart({visual:v}){
   const ref=useRef(null);
+  const instance=useRef(null);
   const [a,setA]=useState(1);
   const [failed,setFailed]=useState(false);
   const [overlay,setOverlay]=useState('curve');
   const graph=v.kind==='function';
   useEffect(()=>{
     const chart=charts.init(ref.current,null,{renderer:'svg'});
+    instance.current=chart;
     const observer=new ResizeObserver(()=>chart.resize());
     observer.observe(ref.current);
+    return ()=>{observer.disconnect();chart.dispose();instance.current=null;};
+  },[]);
+  useEffect(()=>{
+    const chart=instance.current;
     let active=true;
     async function draw(){
       const series=graph?await calculate('sample',v.functions,a,-20,20,overlay):null;
@@ -55,16 +61,16 @@ export default function Chart({visual:v}){
         {type:'inside',yAxisIndex:0}]}:options(v);
       chart.setOption({animation:false,textStyle:{color:'#485462'},legend:{type:'scroll',top:0},
         tooltip:{trigger:graph?'axis':'item',renderMode:'richText',confine:true,valueFormatter:n=>typeof n==='number'?Number(n.toPrecision(6)):n},
-        grid:{left:8,right:18,top:50,bottom:40,containLabel:true},...base});
+        grid:{left:8,right:18,top:50,bottom:40,containLabel:true},...base},{notMerge:true,lazyUpdate:true});
     }
     draw().catch(()=>{if(active)setFailed(true);});
-    return ()=>{active=false;observer.disconnect();chart.dispose();};
+    return ()=>{active=false;};
   },[v,graph,a,overlay]);
   return <figure><strong>{v.title}</strong>
     <div className="learn-plot" ref={ref} hidden={failed} role="img" aria-label={v.title}/>
     {failed?'This plot is unavailable.':graph?<><small>Calculated sample · x and y · pinch to zoom, drag to pan. Markers approximate crossings only.</small>
       <label>Show <select value={overlay} onChange={e=>setOverlay(e.target.value)}><option value="curve">Curve</option><option value="slope">Slope (approx.)</option><option value="area">Integral from 0 (approx.)</option></select></label>
       {v.functions.some(f=>/\ba\b/.test(f))&&<label>a = {a}<input type="range" min="-8" max="8" step=".25" value={a} onChange={e=>setA(+e.target.value)}/></label>}</>:
-      v.kind==='diagram'?<small>Conceptual illustration from this explanation</small>:<small>{v.x} · {v.unit} · {v.type==='histogram'?'Count by bin start · ':''}Source — your question</small>}
+      v.local?<small>Calculated from the current inputs</small>:v.kind==='diagram'?<small>Conceptual illustration from this explanation</small>:<small>{v.x} · {v.unit} · {v.type==='histogram'?'Count by bin start · ':''}Source — your question</small>}
   </figure>;
 }

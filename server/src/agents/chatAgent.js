@@ -1,3 +1,4 @@
+import {requestedTool} from '../../../shared/interfaceIntent.js';
 import {detectIntent} from '../../../shared/search.js';
 import {answerGuide} from '../../../shared/search.js';
 import {metadata,guide} from '../learning/engine.js';
@@ -49,12 +50,14 @@ export class ChatAgent extends BaseAgent {
 
     const research = context.strategy?.level === 'research' ||
       (detectIntent(message)==='specification' && !image && !scanContext && !/define|meaning|what is ram\?$/i.test(message));
+    const interactive=requestedTool(message);
     const response = await aiProvider.generate({
+      learning:interactive,
       signal:context.signal,
       onText:research?undefined:context.onText,
       model: context.strategy?.model || this.model,
       reasoning: context.strategy?.level,
-      systemInstruction: SYSTEM_INSTRUCTION + guide + answerGuide(message) + '\n' + (context.strategy?.instruction || ''),
+      systemInstruction: SYSTEM_INSTRUCTION + guide + (interactive?' The interface will be generated separately. Give a brief concept explanation in at most three sentences. Leave the actual exercise, tool and code to the renderer.':answerGuide(message)) + '\n' + (context.strategy?.instruction || ''),
       prompt: prompt + (context.strategy?.context || ''),
       useSearchGrounding: research,
       includeEvidence: true,

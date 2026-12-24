@@ -1054,7 +1054,7 @@ export default function ResultsPage() {
                   {/* Smart Buy and store searches */}
                   {quickBuyInfo && (
                     <section id="osee-quick-buy-card" className="osee-card">
-                      <SmartBuy key={currentScanKey} links={quickBuyInfo.links} storesOnly={categoryLower==='medicine'}
+                      <SmartBuy compact key={currentScanKey} links={quickBuyInfo.links} storesOnly={categoryLower==='medicine'}
                         product={quickBuyInfo.searchQuery || quickBuyInfo.productName || scan.title}
                         imageUrl={scan.imageUrl}/>
                     </section>

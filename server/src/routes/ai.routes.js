@@ -1,3 +1,4 @@
+import {interfaceRequest,interfaceController} from '../learning/interfaces.js';
 import {liveToken} from '../controllers/live.js';
 import {videos,videoInput} from '../learning/videos.js';
 import {learning,request} from '../learning/engine.js';
@@ -13,6 +14,7 @@ import { chatRequestSchema, conversationIdParamSchema } from '../schemas/chat.sc
 
 const router = Router();
 router.post('/live/token',authMiddleware,aiRateLimiter,liveToken);
+router.post('/learn/interface',authMiddleware,aiRateLimiter,validate(interfaceRequest),interfaceController);
 router.post('/learn',authMiddleware,aiRateLimiter,validate(request),learning);
 router.post('/learn/videos',authMiddleware,aiRateLimiter,validate(videoInput),videos);
 
