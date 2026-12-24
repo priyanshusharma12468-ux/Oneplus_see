@@ -1,29 +1,9 @@
-import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Bookmark} from 'lucide-react';
-import {currentOwner} from '../utils/identity.js';
 import {MarkdownText} from '../components/MarkdownText.jsx';
-import {apiFetch} from '../services/apiClient.js';
 import './learning.css';
-export default function Library({state,change,owner,cloud}){
-  const [status,setStatus]=useState('');
-  const [saving,setSaving]=useState(false);
+export default function Library({state,change}){
   const {solutions=[],videos=[],progress=[],format,videoLanguage,difficulty}=state;
-  async function backup(action){
-    if(owner!==currentOwner()||saving)return;
-    if(action==='save'&&!confirm('Replace your private Supabase backup with your saved answers, video IDs and learning preferences?'))return;
-    if(action==='load'&&!confirm('Replace local bookmarks and learning preferences with your backup?'))return;
-    if(action==='delete'&&!confirm('Delete your Supabase learning backup?'))return;
-    setSaving(true);
-    try{
-      const data=await apiFetch('/api/learn/library',{method:'POST',body:JSON.stringify({action,
-        library:action==='save'?{solutions,videos,format,videoLanguage,difficulty}:undefined})});
-      if(owner!==currentOwner())return;
-      if(action==='load'&&data.library)change(s=>Object.assign(s,{format:undefined,difficulty:undefined,videoLanguage:undefined},data.library));
-      setStatus(action==='load'&&!data.library?'No backup found.':'Done.');
-    }catch(e){setStatus(e.message);}
-    finally{setSaving(false);}
-  }
   return <section className="account-glass learning">
     <h2><Bookmark className="feature-icon" data-tone="blue"/> Study library</h2>
     <small>{solutions.length} answers · {videos.length} videos · {progress.filter(p=>p.status==='correct').length} correct in {progress.length} recent attempts</small>
@@ -35,7 +15,6 @@ export default function Library({state,change,owner,cloud}){
       <button onClick={()=>change(m=>{m.videos=m.videos.filter(x=>x!==id);})}>Remove</button></div>)}
     {progress.length>0&&<details><summary>Practice history</summary>{progress.map(p=><p key={p.time}>{p.title} · {p.question} · {p.status} {p.mistake!=='none'&&p.mistake}</p>)}
       <button onClick={()=>change(s=>{s.progress=[];delete s.difficulty;})}>Clear practice history</button></details>}
-    {cloud&&<details><summary>Private learning backup</summary><small>Manual only. Resetting this device leaves your cloud copy intact.</small>
-      {['save','load','delete'].map(action=><button key={action} disabled={saving} onClick={()=>backup(action)}>{action} backup</button>)}{status}</details>}
+    <small>Stored in this browser only. Clearing site data removes your library.</small>
   </section>;
 }

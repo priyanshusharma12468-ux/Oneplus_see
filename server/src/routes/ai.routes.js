@@ -1,4 +1,3 @@
-import {libraryInput,libraryController} from '../learning/library.js';
 import {videos,videoInput} from '../learning/videos.js';
 import {learning,request} from '../learning/engine.js';
 import { memoryController, memoryRequest } from '../controllers/memory.js';
@@ -12,7 +11,6 @@ import { agentStatusQuerySchema, runAgentsSchema } from '../schemas/agent.schema
 import { chatRequestSchema, conversationIdParamSchema } from '../schemas/chat.schema.js';
 
 const router = Router();
-router.post('/learn/library',authMiddleware,aiRateLimiter,validate(libraryInput),libraryController);
 router.post('/learn',authMiddleware,aiRateLimiter,validate(request),learning);
 router.post('/learn/videos',authMiddleware,aiRateLimiter,validate(videoInput),videos);
 

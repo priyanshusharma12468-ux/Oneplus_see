@@ -6,9 +6,9 @@ Chat clients can request application/x-ndjson to see partial replies. Only the f
 
 ## Setup
 
-Install dependencies from the root and server lockfiles. Use the existing Gemini configuration. Keep the shared directory alongside server and src when deploying. Configure YOUTUBE_API_KEY on the backend for discovery, restricted to YouTube Data API v3. Without it, the video panel offers a YouTube search link. Real video playback needs the YouTube iframe API to be allowed by the deployment's content security policy.
+Install dependencies from the root and server lockfiles. Use the existing Gemini configuration. Keep the shared directory alongside server and src when deploying. Configure YOUTUBE_API_KEY on the backend for discovery, restricted to YouTube Data API v3. Alternatively set GOOGLE_API_KEY in the backend environment. It supplies either missing service key. Enable the APIs needed by that key and keep it out of frontend variables. Without YouTube access, the video panel offers a YouTube search link. Real video playback needs the YouTube iframe API to be allowed by the deployment's content security policy.
 
-Apply [the learning library migration](../supabase/migrations/006_learning_library.sql) to the connected Supabase database to enable manual backup. Only authenticated Supabase users can save, restore or delete their private copy. Guest and device-only accounts use the existing local storage scope. Bookmarks are saved explicitly. Automatic learning progress and format preferences require Personal memory. Resetting local data does not delete a manual backup.
+The study library uses browser storage scoped to the current user. Bookmarks are saved explicitly. Automatic progress and format preferences require Personal memory. Clearing site data removes local saves.
 
 ## Limits and checks
 

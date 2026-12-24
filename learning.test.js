@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {expression,same,sample,arithmetic} from './src/learning/math.js';
 import {detectIntent,academic,usefulVideo} from './shared/search.js';
-import {candidates} from './server/src/learning/videos.js';
-import {libraryInput,libraryController} from './server/src/learning/library.js';
+import {candidates,videos} from './server/src/learning/videos.js';
+import {loadConfig,config} from './server/src/config/env.js';
 import {generate,checkedVisual} from './server/src/learning/engine.js';
 import {scanRequestBodySchema} from './server/src/schemas/scan.schema.js';
 import {OcrAgent} from './server/src/agents/ocrAgent.js';
@@ -64,9 +64,14 @@ test('YouTube selection excludes unavailable, restricted and wrong-language vide
   assert.deepEqual(candidates([{...v,id:'invalid'},{...v,status:{}},{...v,contentDetails:{...v.contentDetails,regionRestriction:{blocked:['IN']}}}],input),[]);
   assert.deepEqual(candidates([v],{...input,language:'en'}),[]);
 });
-test('learning backup disallows owner injection and guest access',async()=>{
-  assert.equal(libraryInput.safeParse({action:'load',owner_id:'someone'}).success,false);
-  await libraryController({}, {},error=>assert.equal(error.code,'ACCOUNT_REQUIRED'));
+test('shared server key fills missing keys without overriding dedicated ones',()=>{
+  const shared=loadConfig({GOOGLE_API_KEY:' shared ',GEMINI_API_KEY:'your-gemini-api-key'});
+  assert.equal(shared.GEMINI_API_KEY,'shared');
+  assert.equal(shared.YOUTUBE_API_KEY,'shared');
+  const dedicated=loadConfig({GOOGLE_API_KEY:'shared',GEMINI_API_KEY:'ai',YOUTUBE_API_KEY:'video'});
+  assert.equal(dedicated.GEMINI_API_KEY,'ai');
+  assert.equal(dedicated.YOUTUBE_API_KEY,'video');
+  assert.equal(loadConfig({GEMINI_API_KEY:'ai'}).YOUTUBE_API_KEY,'');
 });
 test('stream chat emits readable partials then stores validated answer metadata',async()=>{
   const provider=getAIProvider();
@@ -83,4 +88,30 @@ test('stream chat emits readable partials then stores validated answer metadata'
     assert.equal(parts[0].partial,'The answer');
     assert.equal(parts.at(-1).result.assistantMessage.metadata.learning.intent,'math');
   }finally{setAIProvider(provider);}
+});
+
+test('video discovery handles missing access and keeps validated results if ranking fails',async t=>{
+  const previous=config.YOUTUBE_API_KEY;
+  const provider=getAIProvider();
+  t.after(()=>{config.YOUTUBE_API_KEY=previous;setAIProvider(provider);});
+  const req={user:{id:'sample'},body:{topic:'Algebra',language:'en',level:'Easy'}};
+  let result;
+  const res={on(){},json(data){result=data;}};
+  config.YOUTUBE_API_KEY='';
+  await videos(req,res);
+  assert.equal(result.status,'unconfigured');
+  config.YOUTUBE_API_KEY='test-video-key';
+  const item={id:'abcdefghijk',snippet:{title:'Algebra',channelTitle:'Test',publishedAt:'2025-01-01'},
+    status:{privacyStatus:'public',uploadStatus:'processed',embeddable:true},contentDetails:{duration:'PT2M'}};
+  let denied=true;
+  t.mock.method(globalThis,'fetch',async(url,{headers})=>{
+    assert.ok(!url.includes('test-video-key')&&headers['X-Goog-Api-Key']==='test-video-key');
+    return {ok:!denied,json:async()=>({items:url.includes('/search?')?[{id:{videoId:item.id}}]:[item]})};
+  });
+  await videos(req,res);
+  assert.equal(result.status,'unavailable');
+  denied=false;
+  setAIProvider({generate:async()=>{throw Error('ranking unavailable');}});
+  await videos(req,res);
+  assert.equal(result.videos[0].id,item.id);
 });

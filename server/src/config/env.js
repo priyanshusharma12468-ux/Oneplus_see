@@ -16,7 +16,8 @@ const envSchema = z.object({
   SUPABASE_ANON_KEY: z.string().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
   SUPABASE_STORAGE_BUCKET: z.string().default('osee-scans'),
-  GEMINI_API_KEY: z.string().optional().default(''),
+  GOOGLE_API_KEY: z.string().trim().optional().default(''),
+  GEMINI_API_KEY: z.string().trim().optional().default(''),
   YOUTUBE_API_KEY: z.string().trim().optional().default(''),
   SERPAPI_API_KEY: z.string().trim().optional().default(''),
   SIMULATION_OPENAI_API_KEY: z.string().trim().default(''),
@@ -45,7 +46,7 @@ function isPlaceholder(value) {
   return (
     value.includes('your-project-ref') ||
     value.includes('your-supabase-') ||
-    value.includes('your-gemini-api-key') ||
+    /^your-(google|gemini|youtube)-api-key$/i.test(value) ||
     value.includes('your-serpapi-api-key')
   );
 }
@@ -58,6 +59,9 @@ export function loadConfig(source = process.env) {
       source.VITE_SUPABASE_ANON_KEY || source.VITE_SUPABASE_PUBLISHABLE_KEY,
     SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY || source.SUPABASE_SECRET_KEY,
   });
+  const sharedKey = isPlaceholder(parsed.GOOGLE_API_KEY) ? '' : parsed.GOOGLE_API_KEY;
+  if (isPlaceholder(parsed.GEMINI_API_KEY)) parsed.GEMINI_API_KEY = sharedKey;
+  if (isPlaceholder(parsed.YOUTUBE_API_KEY)) parsed.YOUTUBE_API_KEY = sharedKey;
   const corsOrigins = parsed.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);

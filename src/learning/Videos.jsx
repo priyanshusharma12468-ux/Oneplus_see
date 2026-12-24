@@ -13,6 +13,7 @@ export default function Videos({topic,owner,onAsk,explicit}){
   const [more,setMore]=useState(false);
   const [playing,play]=useState('');
   const [items,setItems]=useState(null);
+  const [status,setStatus]=useState();
   const [hidden,hide]=useState([]);
   const [open,setOpen]=useState(explicit);
   useEffect(()=>{
@@ -20,8 +21,8 @@ export default function Videos({topic,owner,onAsk,explicit}){
     const controller=new AbortController();
     const region=typeof Intl.Locale==='function'?new Intl.Locale(navigator.language).region:undefined;
     load('/videos',{topic,language,level,more,region},controller.signal)
-      .then(r=>{if(!controller.signal.aborted)setItems(r.videos);})
-      .catch(()=>{if(!controller.signal.aborted)setItems([]);});
+      .then(r=>{if(!controller.signal.aborted){setStatus(r.status);setItems(r.videos);}})
+      .catch(()=>{if(!controller.signal.aborted){setStatus('unavailable');setItems([]);}});
     return ()=>controller.abort();
   },[topic,language,level,more,open]);
   function change(setter,value){
@@ -36,6 +37,8 @@ export default function Videos({topic,owner,onAsk,explicit}){
       {Object.entries(names).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
     <select aria-label="Video difficulty" value={level} onChange={e=>change(setLevel,e.target.value)}>
       {['Easy','Moderate','Challenging'].map(x=><option key={x}>{x}</option>)}</select></div>
+    {items?.length===0&&<small role="status">{status==='unconfigured'?'Video recommendations are not configured. Use the YouTube search link below.':
+      status==='unavailable'?'Recommendations are temporarily unavailable. Try searching YouTube directly.':'No matching videos. Try another language or level.'}</small>}
     {!items?<small>Looking for videos…</small>:<div className="learn-rail">{items.filter(v=>!hidden.includes(v.id)).map(v=>{
       const saved=mind.videos?.includes(v.id);
       return <article key={v.id}>

@@ -164,6 +164,6 @@ function Center({owner,guest,cloud}){
         }
       }}>Reset personalization</button>
     </section>
-    <Library {...{state,change,owner,cloud}}/>
+    <Library {...{state,change}}/>
   </Motion>;
 }
