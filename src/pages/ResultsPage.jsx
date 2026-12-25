@@ -1,3 +1,4 @@
+import {AdaptiveAnswer,Sources} from '../interfaces/AdaptiveAnswer.jsx';
 import Comparison from '../learning/Comparison.jsx';
 import AnswerTools from '../learning/AnswerTools.jsx';
 import { ScanSurvey } from '../components/ScanSurvey.jsx';
@@ -265,6 +266,7 @@ export default function ResultsPage() {
   const [fetchError, setFetchError] = useState(null);
   const [collections, setCollections] = useState(() => loadScanCollections());
   const [prefs] = useState(() => loadUserPreferences());
+  const [expanded,setExpanded]=useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [copiedOcr, setCopiedOcr] = useState(false);
   const [copiedQr, setCopiedQr] = useState(false);
@@ -587,7 +589,7 @@ export default function ResultsPage() {
   return (
     <div className="osee-desktop-stage">
       <div className="osee-mobile-viewport">
-        <div className={answer ? "osee-result-scroll has-answer" : "osee-result-scroll"}>
+        <div className={answer ? "osee-result-scroll has-answer" : "osee-result-scroll"} data-peek={Boolean(scan.imageUrl&&!expanded&&!answer)}>
           {/* Top Backdrop Peek + Corner Thumbnail */}
           <div className="osee-result-backdrop">
             {scan.imageUrl && (
@@ -617,6 +619,10 @@ export default function ResultsPage() {
             animate={{ y: 0, opacity: 1, rotateX:0 }}
             transition={{ duration: 0.19, ease: MOTION_EASE }}
           >
+            {scan.imageUrl&&!answer&&<button className="response-handle" aria-expanded={expanded} onClick={event=>{
+              event.currentTarget.closest('.osee-result-scroll').scrollTop=0;
+              setExpanded(!expanded);
+            }}>{expanded?'Show photo':'Expand results'}</button>}
             {/* Header Row: Off | Category Mode Title | Share */}
             <header className="osee-sheet-header">
               <button
@@ -638,10 +644,14 @@ export default function ResultsPage() {
 
             {answer && <section className="osee-answer" aria-label="Answer to your question">
               <div><Sparkles size={17} aria-hidden="true"/><span dir="auto">{question}</span></div>
-              <div className="answer-highlight" data-short={answer.length < 85}><strong>Answer</strong><div dir="auto"><MarkdownText content={answer}/></div></div>
-              <AnswerTools key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
+              <AdaptiveAnswer highlight id={currentScanKey} question={question} answer={answer} output={scan.output}
+                sources={scan.sources} images={[scan.imageUrl,scan.secondImageUrl]}/>
+              <AnswerTools output={scan.output} responseId={currentScanKey} sources={scan.sources} key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
                 onAsk={q=>navigate('/chat?scanId='+encodeURIComponent(currentScanKey)+'&auto=1&q='+encodeURIComponent((q+' — '+question).slice(0,3900)))}/>
             </section>}
+
+            {!answer&&scan.output?.blocks?.length>0&&<AdaptiveAnswer id={currentScanKey} question={question||'Identify this'}
+              answer="" output={scan.output} images={[scan.imageUrl,scan.secondImageUrl]}/>}
 
             {/* Sticker Cutout Hero + Tilted Title Banner */}
             <section className="osee-sticker-hero">
@@ -1149,42 +1159,10 @@ export default function ResultsPage() {
 
               {!scan.autoTranslation && translationCard}
 
-              {/* Grounding Sources (if any) */}
-              {Array.isArray(scan.sources) && scan.sources.length > 0 && (
-                <section className="osee-card">
-                  <div className="osee-card-kicker"><BookOpen className="feature-icon" data-tone="blue"/> Sources & verification</div>
-                  <ul style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {scan.sources.map((src, idx) => (
-                      <li
-                        key={`${src.title}-${idx}`}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          fontSize: 13,
-                        }}
-                      >
-                        <span style={{ color: 'var(--text-primary)' }}>{src.title}</span>
-                        {src.url && (
-                          <a
-                            href={src.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ color: 'var(--accent-lens)', flexShrink: 0 }}
-                            aria-label={`Open ${src.title}`}
-                          >
-                            <ExternalLink size={14} />
-                          </a>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
+              {!answer && <Sources sources={scan.sources}/>}
 
               {/* Quick Follow-Up Questions */}
-              {Array.isArray(scan.suggestedQuestions) && scan.suggestedQuestions.length > 0 && (
+              {!answer && Array.isArray(scan.suggestedQuestions) && scan.suggestedQuestions.length > 0 && (
                 <section className="osee-card">
                   <div className="osee-card-kicker"><Sparkles className="feature-icon" data-tone="purple"/> Ask follow-up</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

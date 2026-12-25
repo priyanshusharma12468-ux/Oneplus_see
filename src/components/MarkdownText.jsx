@@ -1,4 +1,5 @@
 import { Fragment,lazy,Suspense } from 'react';
+import {CodeSample} from './CodeSample.jsx';
 const MathText=lazy(()=>import('../learning/MathText.jsx'));
 
 function renderInline(text) {
@@ -66,7 +67,7 @@ export function MarkdownText({ content }) {
       i++;
       while(i<lines.length&&!lines[i].trim().startsWith('```'))code.push(lines[i++]);
       i++;
-      blocks.push({type:'code',text:code.join('\n')});
+      blocks.push({type:'code',info:line.slice(3).trim(),text:code.join('\n')});
       continue;
     }
     if(line.startsWith('|') && /^\|[ :|-]+\|/.test(lines[i+1]||'')){
@@ -128,7 +129,7 @@ export function MarkdownText({ content }) {
   return (
     <div className="ai-prose">
       {blocks.map((block, idx) => {
-        if(block.type==='code')return <pre key={idx}><code>{block.text}</code></pre>;
+        if(block.type==='code')return <CodeSample key={idx} info={block.info} text={block.text}/>;
         if(block.type==='table')return <div className="learn-table" key={idx}><table><tbody>{block.rows.map((row,i)=>
           <tr key={i}>{row.map((value,j)=>i?<td key={j}>{renderInline(value)}</td>:<th key={j}>{value}</th>)}</tr>)}</tbody></table></div>;
         if (block.type === 'heading') {

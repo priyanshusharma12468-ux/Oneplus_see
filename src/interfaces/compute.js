@@ -1,6 +1,7 @@
 import {registry,validateState} from '../../shared/interfaces.js';
 
-export const fmt=v=>typeof v==='number'?Number(v.toPrecision(9)).toLocaleString(undefined,{maximumFractionDigits:8}):v;
+const numberFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:8});
+export const fmt=v=>typeof v==='number'?numberFormat.format(Number(v.toPrecision(9))):v;
 const sum=a=>a.reduce((s,n)=>s+n,0);
 const mean=a=>sum(a)/a.length;
 function requireValue(condition,msg){if(!condition)throw Error(msg);}

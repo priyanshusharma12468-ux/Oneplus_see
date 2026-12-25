@@ -89,9 +89,8 @@ export function validateState(tool,values,rows){
     if(tool==='plan'&&![0,1].includes(r[2]))throw Error('Check completion');
   }
 }
-const url=z.string().max(2048).url().refine(s=>{
-  const u=new URL(s);
-  return u.protocol==='https:'&&!u.username&&!u.password;
+export const url=z.string().max(2048).url().refine(s=>{
+  try {const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password;}catch{return false;}
 });
 export const specSchema=z.object({version:z.literal(1),id:z.string().uuid(),plan:planSchema,sources:z.array(url).max(4)}).strict();
 export function compile(raw){

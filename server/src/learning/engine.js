@@ -1,3 +1,5 @@
+import {checkedVisual} from '../../../shared/visual.js';
+export {checkedVisual};
 import {z} from 'zod';
 import {getAIProvider} from '../services/aiProvider.service.js';
 import {ApiError} from '../utils/apiError.js';
@@ -14,14 +16,6 @@ export function metadata(parsed,question){
     interactive:parsed.interactive===true,visual:parsed.visual===true,practice:parsed.practice===true};
 }
 export const guide=' Return reply first. Include boolean interactive (true only if an editable calculator, quiz, adjustable simulation, weighted comparison, plan, flashcards or dashboard will help. For these give a short direct answer and omit duplicate long lists, code and fictional data. Never claim a tool is already running). Include metadata fields intent (one of '+intents.join(', ')+'), topic (short public educational search phrase without personal identifiers, URLs or private details), practice (true only for a solved academic exercise), visual (true only for useful graphs, data or diagrams). Suggest 2-4 specific next questions excluding already asked ones.';
-const point=z.number().finite().min(-1e12).max(1e12);
-const series=z.object({name:short, values:z.array(point).min(1).max(120)});
-const visual=z.discriminatedUnion('kind',[
-  z.object({kind:z.literal('function'),functions:z.array(short).min(1).max(4),title:short}),
-  z.object({kind:z.literal('diagram'),title:short,nodes:z.array(short).min(2).max(14),edges:z.array(z.tuple([z.number().int().nonnegative(),z.number().int().nonnegative()])).max(24)}),
-  z.object({kind:z.literal('chart'),title:short,type:z.enum(['bar','line','area','pie','scatter','histogram','boxplot','radar']),x:short,unit:short,
-    labels:z.array(short).max(120),series:z.array(series).min(1).max(5)}),
-]);
 const exercise=z.object({level,question:line,hint:line,steps:z.array(line).min(1).max(8),answer:line,
   options:z.array(short).length(4).nullish(),calculation:short.nullish()});
 const grade=z.object({status:z.enum(['correct','partial','incorrect','uncertain']),mistake:z.enum(['calculation','concept','none','other']),feedback:line});
@@ -35,24 +29,6 @@ const shapes={
   check:'{status:"correct"|"partial"|"incorrect"|"uncertain",mistake:"calculation"|"concept"|"none"|"other",feedback:string} Independently solve and compare equivalent expressions, check domain, units and partial work. Explain first error with a revision hint. Do not disclose solution on mistakes.',
 };
 shapes.mcq=shapes.practice+' Include options: four distinct strings and exactly one correct answer equal to one option.';
-function supplied(text,n){
-  return (text.match(/-?\d+(?:\.\d+)?/g)||[]).some(v=>Number(v)===n);
-}
-export function checkedVisual(raw,q){
-  const v=visual.safeParse(raw);
-  if(!v.success)return null;
-  const data=v.data;
-  if(data.kind==='diagram' && data.edges.flat().some(i=>i>=data.nodes.length))return null;
-  if(data.kind==='chart'){
-    const {type,labels,series}=data;
-    if(series.some(s=>s.values.some(n=>!supplied(q,n))))return null;
-    if(!['histogram','boxplot'].includes(type)&&series.some(s=>s.values.length!==labels.length))return null;
-    if(type==='scatter'&&labels.some(l=>!Number.isFinite(+l)||!supplied(q,+l)))return null;
-    if(type==='pie'&&(series.length!==1||series[0].values.some(n=>n<0)||!series[0].values.some(Boolean)))return null;
-    if(type==='radar'&&series.some(s=>s.values.some(n=>n<0||n>100)))return null;
-  }
-  return data;
-}
 export async function generate(input,signal,provider=getAIProvider()){
   const call=async (instruction,data)=> {
     const response=await provider.generate({signal,learning:true,temperature:0.15,reasoning:'balanced',

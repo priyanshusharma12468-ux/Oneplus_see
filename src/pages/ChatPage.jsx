@@ -1,3 +1,4 @@
+import {concise} from '../../shared/output.js';
 import {lazy,Suspense} from 'react';
 import {requestedTool,revision,textOnly} from '../../shared/interfaceIntent.js';
 import AskVoice from '../live/AskVoice.jsx';
@@ -72,7 +73,7 @@ export default function ChatPage() {
   const last=messages.at(-1)?.role==='assistant'?messages.length-1:messages.length-2;
   const reply=messages[last];
   const question=messages[last-1]?.content||'';
-  const wantsTool=reply?.role==='assistant'&&!textOnly(question)&&(requestedTool(question)||reply.metadata?.learning?.interactive||
+  const wantsTool=reply?.role==='assistant'&&!concise(question)&&!textOnly(question)&&(requestedTool(question)||reply.metadata?.learning?.interactive||
     revision.test(question)&&messages.slice(0,last-1).some(m=>m.metadata?.learning?.interactive||m.role==='user'&&requestedTool(m.content)));
   const [noteError,setNoteError]=useState('');
   const [draft, setDraft] = useState(autoSend ? '' : initialQuestion);
@@ -244,7 +245,7 @@ export default function ChatPage() {
             {empty&&!starter&&!library ? <div className="ask-start">
               <Welcome hasScan={attachedScanId} unclear={unclear}/>
               {prompts.length>0 && suggestions}
-            </div> : messages.map(msg=><ChatMessage key={msg.id} message={msg}/>)}
+            </div> : messages.map((msg,i)=><ChatMessage key={msg.id} message={msg} question={messages[i-1]?.content} image={messages[i-1]?.imageUrl||attachedScan?.imageUrl}/>)}
 
             {(starter||library||wantsTool)&&<div hidden={sending}><Suspense fallback={<small>Preparing tools…</small>}>
               <Workbench key={activeConversationId||'new'} template={starter} library={library} onClose={()=>setLibrary(false)}
@@ -254,10 +255,10 @@ export default function ChatPage() {
               <Comparison metrics={attachedScan.comparison.metrics}/>
             </Suspense>}
             {!sending && messages.at(-1)?.role==='assistant' && <AnswerTools key={messages.at(-1).id}
-              hasTool={wantsTool} question={messages.at(-2)?.content||''} answer={messages.at(-1).content}
+              output={reply.metadata?.output} sources={reply.metadata?.sources} responseId={reply.id} hasTool={wantsTool} question={messages.at(-2)?.content||''} answer={messages.at(-1).content}
               metadata={messages.at(-1).metadata?.learning} suggestions={messages.at(-1).metadata?.suggestedQuestions||suggestedQuestions}
               onAsk={q=>{followLatest.current=true;sendMessage(q);}}/>}
-            {messages.at(-1)?.metadata?.productQuery && <SmartBuy key={messages.at(-1).id}
+            {!concise(question) && messages.at(-1)?.metadata?.productQuery && <SmartBuy key={messages.at(-1).id}
               product={messages.at(-1).metadata.productQuery}/>}
             {sending && <>{partial?<div className="ai-response-card" style={{whiteSpace:'pre-wrap'}}>{partial}</div>:<TypingIndicator />}
               <button className="btn" onClick={cancel}>Stop answer</button></>}

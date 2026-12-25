@@ -1,6 +1,6 @@
 import {Link} from 'react-router-dom';
 import {Bookmark} from 'lucide-react';
-import {MarkdownText} from '../components/MarkdownText.jsx';
+import {AdaptiveAnswer} from '../interfaces/AdaptiveAnswer.jsx';
 import './learning.css';
 export default function Library({state,change}){
   const {solutions=[],videos=[],progress=[],format,videoLanguage,difficulty}=state;
@@ -8,7 +8,7 @@ export default function Library({state,change}){
     <h2><Bookmark className="feature-icon" data-tone="blue"/> Study library</h2>
     <small>{solutions.length} answers · {videos.length} videos · {progress.filter(p=>p.status==='correct').length} correct in {progress.length} recent attempts</small>
     {state.enabled&&<small>{format||'Adaptive format'} · {difficulty||'Adaptive level'} · {videoLanguage||'Default video language'}</small>}
-    {solutions.map(s=><details key={s.time}><summary>{s.question}</summary><MarkdownText content={s.answer}/>
+    {solutions.map(s=><details key={s.time}><summary>{s.question}</summary><AdaptiveAnswer id={s.id} question={s.question} answer={s.answer} output={s.output} sources={s.sources}/>
       <Link to={'/chat?q='+encodeURIComponent(('Continue studying '+s.question+' — '+s.answer).slice(0,1500))}>Continue in chat</Link>
       <button onClick={()=>change(m=>{m.solutions=m.solutions.filter(x=>x.time!==s.time);})}>Remove</button></details>)}
     {videos.map((id,i)=><div key={id}><a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+id}>YouTube video {i+1}</a>

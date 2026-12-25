@@ -1,3 +1,4 @@
+import {encodeFrame} from '../performance/capture.js';
 import { LuminousMark } from './LuminousMark.jsx';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {currentOwner} from '../utils/identity.js';
@@ -24,14 +25,14 @@ const gpuReasons={
   GPU_CONNECTION:'Reconnecting to Kaggle.',
 };
 const views=['Front','Front right','Right','Back right','Back','Back left','Left','Front left','Top'];
-async function tile(file){
+async function tile(file,signal){
   const check=validateImageFile(file);
   if(!check.valid) throw new Error(check.error);
   const image=await createImageBitmap(file);
-  try{return frameTile(image,image.width,image.height);}
+  try{return frameTile(image,image.width,image.height,false,signal);}
   finally{image.close();}
 }
-function frameTile(image,width,height,cover=false){
+async function frameTile(image,width,height,cover,signal){
   const c=document.createElement('canvas');
   c.width=c.height=640;
   const ctx=c.getContext('2d');
@@ -40,7 +41,9 @@ function frameTile(image,width,height,cover=false){
   const scale=640/(cover?Math.min(width,height):Math.max(width,height));
   const w=width*scale,h=height*scale;
   ctx.drawImage(image,(640-w)/2,(640-h)/2,w,h);
-  return c.toDataURL('image/jpeg',.93);
+  const encoded=await encodeFrame(c,'tile',signal);
+  if(signal.aborted)return null;
+  return encoded || c.toDataURL('image/jpeg',.93);
 }
 
 function AngleCamera({photos,index,busy,save,upload,review,message}){
@@ -58,7 +61,7 @@ function AngleCamera({photos,index,busy,save,upload,review,message}){
   function shoot(){
     const video=videoRef.current;
     if(busy || flash || !video?.videoWidth || video.readyState<2)return;
-    save(()=>frameTile(video,video.videoWidth,video.videoHeight,true));
+    save(signal=>frameTile(video,video.videoWidth,video.videoHeight,true,signal));
     setFlash(true);
     triggerFeedback('shutter');
   }
@@ -132,10 +135,10 @@ export default function Scan360({file,onClose}){
   const count=photos.filter(Boolean).length;
   useEffect(()=>{
     let live=true;
-    if(file)tile(file).then(url=>{if(live){change(list=>list.map((p,i)=>i?p:url));select(1);}})
+    const controller=new AbortController();
+    if(file)tile(file,controller.signal).then(url=>{if(live){change(list=>list.map((p,i)=>i?p:url));select(1);}})
       .catch(()=>{if(live)say('Retake the front view.');})
       .finally(()=>{if(live)setInitializing(false);});
-    const controller=new AbortController();
     cached(['recent-glb'],()=>null).then(value=>{if(live)setLocal(Boolean(value));});
     apiFetch(path,{signal:controller.signal}).then(r=>{if(live){enable(r.available);setKaggle(r.kaggle);}}).catch(()=>{});
 
@@ -196,12 +199,16 @@ export default function Scan360({file,onClose}){
     const input=e.target.files[0];
     e.target.value='';
     if(!input)return;
-    save(()=>tile(input));
+    save(signal=>tile(input,signal));
   }
   async function save(read){
     work(true);say('');
     try{
-      const url=await read();
+      const controller=new AbortController();
+      request.current?.abort();
+      request.current=controller;
+      const url=await read(controller.signal);
+      if(controller.signal.aborted)return;
       if(photos.some((p,i)=>i!==index && p===url))throw new Error('Duplicate photo. Choose a different angle.');
       const next=photos.map((p,i)=>index===i?url:p);
       change(next);

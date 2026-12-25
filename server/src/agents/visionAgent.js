@@ -1,3 +1,4 @@
+import {planOutput,outputGuide,regionGuide} from '../../../shared/output.js';
 import {answerGuide} from '../../../shared/search.js';
 import { surveyQuestion } from '../orchestrator/adaptive.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
@@ -60,7 +61,7 @@ export class VisionAgent extends BaseAgent {
     const response = await aiProvider.generate({
       model: context.strategy?.model || this.model,
       reasoning: context.strategy?.level,
-      systemInstruction: SYSTEM_INSTRUCTION + (context.prompt?answerGuide(context.prompt):'') + '\n' + (context.strategy?.instruction || '') + (context.guidance || ''),
+      systemInstruction: SYSTEM_INSTRUCTION + regionGuide + (context.prompt?outputGuide(context.prompt):'') + (context.prompt?answerGuide(context.prompt):'') + '\n' + (context.strategy?.instruction || '') + (context.guidance || ''),
       prompt: promptText + (context.strategy?.context || ''),
       image: context.image,
       responseMimeType: 'application/json',
@@ -72,6 +73,7 @@ export class VisionAgent extends BaseAgent {
 
     return {
       data: {
+        output:context.prompt||parsed.output?planOutput(context.prompt||"Identify this",parsed.output,{photo:true,style:context.strategy?.style}):undefined,
         survey: surveyQuestion(context.strategy, parsed.survey),
         category,
         title: parsed.title || 'Visual Subject',

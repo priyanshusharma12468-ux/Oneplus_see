@@ -43,7 +43,7 @@ export function plan(text, mode, options = {}) {
   const intensive = ['research','deep','verification'].includes(level);
   const style = {simple:'Use plain language.',professional:'Use a professional tone.',technical:'Include precise technical details.'}[options.style];
   return {
-    level,
+    level,style:options.style,
     model: intensive ? config.GEMINI_MODEL_REASONING : config.GEMINI_MODEL_FAST,
     instruction: [
       instructions[level], style,

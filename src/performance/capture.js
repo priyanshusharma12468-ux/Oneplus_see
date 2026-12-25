@@ -1,17 +1,29 @@
-import {trackWorker} from './engine.js';
+import {transfer} from 'comlink';
+import {processing} from './workerManager.js';
 
-export async function encodeHDR(canvas){
-  if(!globalThis.OffscreenCanvas || !globalThis.createImageBitmap || !globalThis.Worker)return null;
-  let worker,bitmap,timer;
+const supported=()=>typeof Worker==='function' && typeof createImageBitmap==='function' &&
+  typeof OffscreenCanvas==='function' && typeof OffscreenCanvas.prototype.convertToBlob==='function';
+
+const uploads=new WeakMap();
+export function processUpload(file,mime,dimension,quality,signal){
+  if(!supported() || signal?.aborted)return null;
+  const existing=uploads.get(file);
+  if(existing && existing.signal===signal && existing.dimension===dimension && existing.quality===quality)
+    return existing.promise;
+  const promise=processing.run(api=>api.upload(file,mime,dimension,quality),signal).finally(()=>{
+    if(uploads.get(file)?.promise===promise)uploads.delete(file);
+  });
+  uploads.set(file,{promise,signal,dimension,quality});
+  return promise;
+}
+
+export async function encodeFrame(canvas,mode,signal){
+  if(!supported() || signal?.aborted)return null;
+  let bitmap;
   try{
     bitmap=await createImageBitmap(canvas);
-    worker=trackWorker(new Worker(new URL('./capture.worker.js',import.meta.url),{type:'module'}));
-    return await new Promise(resolve=>{
-      timer=setTimeout(()=>resolve(null),5000);
-      worker.onerror=()=>resolve(null);
-      worker.onmessage=e=>resolve(e.data);
-      worker.postMessage(bitmap,[bitmap]);
-    });
+    return await processing.run(api=>api.encode(transfer(bitmap,[bitmap]),mode),signal);
   }catch{return null;}
-  finally{clearTimeout(timer);bitmap?.close();worker?.terminate();}
+  finally{bitmap?.close();}
 }
+export const encodeHDR=(canvas,signal)=>encodeFrame(canvas,'hdr',signal);

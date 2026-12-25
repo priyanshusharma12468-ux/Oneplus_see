@@ -1,3 +1,4 @@
+import {planOutput,outputGuide,evidence,concise} from '../../../shared/output.js';
 import {requestedTool} from '../../../shared/interfaceIntent.js';
 import {detectIntent} from '../../../shared/search.js';
 import {answerGuide} from '../../../shared/search.js';
@@ -57,7 +58,7 @@ export class ChatAgent extends BaseAgent {
       onText:research?undefined:context.onText,
       model: context.strategy?.model || this.model,
       reasoning: context.strategy?.level,
-      systemInstruction: SYSTEM_INSTRUCTION + guide + (interactive?' The interface will be generated separately. Give a brief concept explanation in at most three sentences. Leave the actual exercise, tool and code to the renderer.':answerGuide(message)) + '\n' + (context.strategy?.instruction || ''),
+      systemInstruction: SYSTEM_INSTRUCTION + guide + (interactive?'':outputGuide(message)) + (interactive?' The interface will be generated separately. Give a brief concept explanation in at most three sentences. Leave the actual exercise, tool and code to the renderer.':answerGuide(message)) + '\n' + (context.strategy?.instruction || ''),
       prompt: prompt + (context.strategy?.context || ''),
       useSearchGrounding: research,
       includeEvidence: true,
@@ -68,18 +69,19 @@ export class ChatAgent extends BaseAgent {
     });
 
     const parsed = response.parsedJson || {};
-    const sources = research ? (response.groundingSources || []).filter(s => s.support?.length && /^https:\/\//.test(s.url)).slice(0,4) : [];
+    const sources = research ? evidence(response.groundingSources).filter(s => s.support?.length && /^https:\/\//.test(s.url)).slice(0,4) : [];
     const answer = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
     const content = answer || (!response.parsedJson && response.text) || 'Please clarify your question.';
     const reply = research && !sources.length
       ? 'I could not verify this with current sources. Could you share a reference or narrow the question?'
-      : (research ? content.replace(/https?:\/\/[^\s)]+/gi,'') : content) +
-        (sources.length ? '\n\n' + sources.map(source => source.url).join('\n') : '');
+      : (research ? content.replace(/https?:\/\/[^\s)]+/gi,'') : content);
     return {
       data: {
+        output:planOutput(message,research&&!sources.length?null:parsed.output,{photo:Boolean(image),style:context.strategy?.style}),
+        sources,
         learning:metadata(parsed,message),
         survey: surveyQuestion(context.strategy, parsed.survey),
-        productQuery: typeof parsed.productQuery==='string' ? parsed.productQuery.trim().slice(0,160) : '',
+        productQuery: !concise(message) && typeof parsed.productQuery==='string' ? parsed.productQuery.trim().slice(0,160) : '',
         reply,
         suggestedQuestions: Array.isArray(parsed.suggestedQuestions)
           ? [...new Set(parsed.suggestedQuestions.filter(q => typeof q === 'string' && q.trim() && q.length<=180 && !history.some(m=>m.content===q) && q!==message))].slice(0,4)

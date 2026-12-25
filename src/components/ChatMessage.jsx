@@ -1,10 +1,10 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { memo,useState } from 'react';
 import { chatMessageVariants } from '../utils/motion.js';
-import { MarkdownText } from './MarkdownText.jsx';
+import { AdaptiveAnswer } from '../interfaces/AdaptiveAnswer.jsx';
 
-export function ChatMessage({ message }) {
+export const ChatMessage=memo(function ChatMessage({message,question,image}) {
   const prefersReducedMotion = useReducedMotion();
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
@@ -70,7 +70,7 @@ export function ChatMessage({ message }) {
         </button>
       </div>
 
-      <MarkdownText content={message.content} />
+      <AdaptiveAnswer answer={message.content} question={question} images={[image]} id={message.id} output={message.metadata?.output} sources={message.metadata?.sources}/>
     </motion.div>
   );
-}
+});

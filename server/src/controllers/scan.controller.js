@@ -23,6 +23,7 @@ function formatInMemoryScan(record) {
     createdAt: record.createdAt,
     category: record.result?.category || 'general',
     title: record.result?.title || 'Scan',
+    output:record.result?.output,
     directAnswer: record.result?.directAnswer,
     summary: record.result?.summary || '',
     details: record.result?.details || [],

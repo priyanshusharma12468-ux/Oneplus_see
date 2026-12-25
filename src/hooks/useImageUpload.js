@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { optimizeImageForUpload, validateImageFile } from '../utils/imageOptimizer.js';
 
 export function useImageUpload({ onFileReady } = {}) {
+  const pending=useRef(null);
+  const cancelUpload=useCallback(()=>{
+    const job=pending.current;
+    pending.current=null;
+    job?.abort();
+    return Boolean(job);
+  },[]);
+  useEffect(()=>cancelUpload,[cancelUpload]);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [error, setError] = useState(null);
@@ -16,16 +24,18 @@ export function useImageUpload({ onFileReady } = {}) {
   }, [previewUrl]);
 
   const clearImage = useCallback(() => {
+    cancelUpload();
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
     }
     setFile(null);
     setPreviewUrl(null);
     setError(null);
-  }, [previewUrl]);
+  }, [previewUrl,cancelUpload]);
 
   const selectFile = useCallback(
     async (candidateFile) => {
+      cancelUpload();
       setError(null);
       const validation = validateImageFile(candidateFile);
       if (!validation.valid) {
@@ -33,7 +43,11 @@ export function useImageUpload({ onFileReady } = {}) {
         return null;
       }
 
-      const optimized = await optimizeImageForUpload(candidateFile);
+      const controller=new AbortController();
+      pending.current=controller;
+      const optimized = await optimizeImageForUpload(candidateFile,{signal:controller.signal});
+      if(pending.current===controller)pending.current=null;
+      if(controller.signal.aborted || !optimized)return null;
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl);
       }
@@ -42,7 +56,7 @@ export function useImageUpload({ onFileReady } = {}) {
       setPreviewUrl(nextUrl);
       return optimized;
     },
-    [previewUrl]
+    [previewUrl,cancelUpload]
   );
 
   const handleInputChange = useCallback(
@@ -90,6 +104,7 @@ export function useImageUpload({ onFileReady } = {}) {
     error,
     isDragging,
     selectFile,
+    cancelUpload,
     clearImage,
     handleInputChange,
     dragHandlers,

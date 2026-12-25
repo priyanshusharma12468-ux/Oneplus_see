@@ -104,7 +104,9 @@ function InternalCompare({ first, context, scene }) {
     setOther(null);
     setMessage('Identifying second photo…');
     try {
-      const result = await identify(await optimizeImageForUpload(file), controller.signal);
+      const optimized=await optimizeImageForUpload(file,{signal:controller.signal});
+      if(controller.signal.aborted)return;
+      const result = await identify(optimized, controller.signal);
       if (!controller.signal.aborted) { setOther(result); setMessage(''); }
     } catch {
       if (!controller.signal.aborted) setMessage('Could not match the second photo. Try a clearer view.');

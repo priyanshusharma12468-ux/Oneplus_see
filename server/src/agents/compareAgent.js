@@ -1,3 +1,4 @@
+import {planOutput,outputGuide} from '../../../shared/output.js';
 import { surveyQuestion } from '../orchestrator/adaptive.js';
 import { adaptComparison, criteria } from './comparisonProfiles.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
@@ -94,7 +95,7 @@ export class CompareAgent extends BaseAgent {
     const response = await aiProvider.generate({
       model: context.strategy?.model || this.model,
       reasoning: context.strategy?.level,
-      systemInstruction: COMPARE_INSTRUCTION + (context.guidance || '') + (context.strategy?.instruction || ''),
+      systemInstruction: COMPARE_INSTRUCTION + (context.prompt?outputGuide(context.prompt):'') + (context.guidance || '') + (context.strategy?.instruction || ''),
       prompt: promptText + (context.strategy?.context || ''),
       images,
       responseMimeType: 'application/json',
@@ -123,6 +124,7 @@ export class CompareAgent extends BaseAgent {
 
     return {
       data: {
+        output:context.prompt?planOutput(context.prompt,parsed.output,{photo:true,style:context.strategy?.style}):undefined,
         survey: surveyQuestion(context.strategy,parsed.survey),
         category,
         title:

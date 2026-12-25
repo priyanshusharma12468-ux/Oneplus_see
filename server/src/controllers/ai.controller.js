@@ -126,7 +126,7 @@ export const aiController = {
         res.write(JSON.stringify({partial})+'\n');
         last=partial;
       }
-      const { reply, learning, suggestedQuestions, productQuery, survey, reasoning, logEntry } = await orchestrator.runChat({
+      const { reply, output, sources, learning, suggestedQuestions, productQuery, survey, reasoning, logEntry } = await orchestrator.runChat({
         onText:streaming?onText:undefined,signal:controller.signal,
         intelligence:req.body.intelligence,
         userId,
@@ -145,7 +145,7 @@ export const aiController = {
         role: 'assistant',
         content: reply,
         attachment_scan_id: effectiveScanId || null,
-        metadata: { suggestedQuestions, productQuery, learning },
+        metadata: { suggestedQuestions, productQuery, learning, output, sources },
         created_at: new Date().toISOString(),
       };
 

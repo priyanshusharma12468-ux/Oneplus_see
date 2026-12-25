@@ -327,6 +327,7 @@ export class AIOrchestrator {
     }
 
     return {
+      output:res.data.output,sources:res.data.sources,
       learning:res.data.learning,
       reply: res.data.reply,
       survey: res.data.survey,
@@ -345,6 +346,7 @@ export class AIOrchestrator {
         scanId,
         category: SCAN_CATEGORIES.includes(comp.category) ? comp.category : 'product',
         title: comp.title || 'Item Comparison',
+        output:comp.output,
         directAnswer: comp.directAnswer,
         summary: comp.summary || 'Side-by-side comparison complete.',
         details: (comp.details || []).filter((item) => item && item.label && item.value),
@@ -473,6 +475,7 @@ export class AIOrchestrator {
       scanId,
       category,
       title,
+      output:strategy?.level==='research'?undefined:vision.output,
       directAnswer: strategy?.level === 'research'
         ? (research?.hasRetrievedSources ? research.verifiedSummary : 'I could not verify this with current sources. Please share a source or a more specific question.')
         : vision.directAnswer,

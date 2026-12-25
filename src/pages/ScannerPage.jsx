@@ -93,6 +93,7 @@ export default function ScannerPage() {
     stopCamera,
     switchCamera,
     capturePhoto,
+    cancelCapture,
   } = useCamera();
   const pinchFrame = useRef(null);
   useEffect(() => () => cancelAnimationFrame(pinchFrame.current), [cameraActive, applyZoom]);
@@ -175,6 +176,14 @@ export default function ScannerPage() {
     promptRef.current = prompt;
   }, [mode, compareLayout, prompt]);
 
+  const slotUploads=useRef({});
+  const cancelSlots=useCallback(()=>{
+    const jobs=Object.values(slotUploads.current);
+    slotUploads.current={};
+    for(const controller of jobs)controller.abort();
+    return jobs.length>0;
+  },[]);
+  useEffect(()=>cancelSlots,[cancelSlots]);
   const compareSlotsRef = useRef(compareSlots);
   useEffect(() => {
     compareSlotsRef.current = compareSlots;
@@ -189,13 +198,14 @@ export default function ScannerPage() {
   }, []);
 
   const clearCompareSlots = useCallback(() => {
+    cancelSlots();
     setCompareSlots((prev) => {
       if (prev.A.url) URL.revokeObjectURL(prev.A.url);
       if (prev.B.url) URL.revokeObjectURL(prev.B.url);
       return { A: { file: null, url: null }, B: { file: null, url: null } };
     });
     setActiveCompareSlot('A');
-  }, []);
+  }, [cancelSlots]);
 
   const assignCompareSlot = useCallback(async (slot, candidateFile) => {
     if (!candidateFile) return false;
@@ -204,7 +214,12 @@ export default function ScannerPage() {
       setAnalysisError(validation.error);
       return false;
     }
-    const optimized = await optimizeImageForUpload(candidateFile);
+    slotUploads.current[slot]?.abort();
+    const controller=new AbortController();
+    slotUploads.current[slot]=controller;
+    const optimized = await optimizeImageForUpload(candidateFile,{signal:controller.signal});
+    if(slotUploads.current[slot]===controller)delete slotUploads.current[slot];
+    if(controller.signal.aborted || !optimized)return false;
     const nextUrl = URL.createObjectURL(optimized);
     setAnalysisError('');
     setCompareSlots((prev) => {
@@ -318,6 +333,7 @@ export default function ScannerPage() {
     error: uploadError,
     isDragging,
     selectFile,
+    cancelUpload,
     clearImage,
     handleInputChange,
     dragHandlers,
@@ -472,6 +488,7 @@ export default function ScannerPage() {
   };
 
   function retake() {
+    cancelCapture();
     abortControllerRef.current?.abort();
     abortControllerRef.current=null;
     scanInFlightRef.current=false;
@@ -507,6 +524,12 @@ export default function ScannerPage() {
     setModeNotice({label:next.label});
     setToolsOpen(false);
     if (next.id===mode) return;
+    cancelCapture();
+    const uploading=cancelUpload();
+    const comparing=cancelSlots();
+    if((uploading || comparing) && !previewUrl && !cameraActive && !cameraStarting && initialPrefs.autoStartCamera){
+      startCamera(undefined,null,{immediate:true});
+    }
     modeUsed(next.id);
     if(next.id==='translate') setTranslationState('choose');
     setMode(next.id);
@@ -1325,8 +1348,7 @@ export default function ScannerPage() {
               onCancel={() => setCropperOpen(false)}
               onConfirmCrop={async (croppedFile) => {
                 setCropperOpen(false);
-                await selectFile(croppedFile);
-                await runAnalysisOnFile(croppedFile);
+                if(await selectFile(croppedFile))await runAnalysisOnFile(croppedFile);
               }}
             />
           )}

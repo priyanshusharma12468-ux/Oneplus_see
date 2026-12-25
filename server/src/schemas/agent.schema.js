@@ -1,3 +1,4 @@
+import {outputEnvelope} from '../../../shared/output.js';
 import { z } from 'zod';
 import { AGENT_NAMES, SCAN_CATEGORIES } from '../config/constants.js';
 
@@ -32,6 +33,7 @@ export const structuredAnalysisSchema = z.object({
   title: z.string().min(1),
   summary: z.string().min(1),
   directAnswer: z.string().optional(),
+  output:outputEnvelope.optional().catch(undefined),
   details: z.array(
     z.object({
       label: z.string().min(1),
@@ -47,7 +49,8 @@ export const structuredAnalysisSchema = z.object({
     z.object({
       title: z.string(),
       url: z.string().url().optional(),
-      origin: z.enum(['retrieved', 'model']).default('retrieved'),
+      origin: z.enum(['retrieved', 'model']).default('model'),
+      support:z.array(z.string()).optional().catch(undefined),
     })
   ),
   exercise:z.object({question:z.string(),answer:z.string()}).optional(),

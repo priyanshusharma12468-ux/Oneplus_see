@@ -1,3 +1,5 @@
+import {readMind,updateMind} from '../services/intelligence.js';
+import {currentOwner} from '../utils/identity.js';
 import {useEffect,useRef,useState} from 'react';
 import * as charts from 'echarts/core';
 import {LineChart,BarChart,PieChart,ScatterChart,BoxplotChart,RadarChart,GraphChart} from 'echarts/charts';
@@ -10,7 +12,7 @@ function options(v){
     label:{show:true,position:'bottom',width:90,overflow:'break'},roam:true,edgeSymbol:['none','arrow'],
     data:v.nodes.map((name,i)=>({id:String(i),name})),links:v.edges.map(([source,target])=>({source,target}))}]};
   const {type,labels,series}=v;
-  if(type==='pie')return {series:[{type,radius:'51%',data:labels.map((name,i)=>({name,value:series[0].values[i]}))}]};
+  if(type==='pie'||type==='doughnut')return {series:[{type:'pie',radius:type==='pie'?'51%':['30%','55%'],data:labels.map((name,i)=>({name,value:series[0].values[i]}))}]};
   if(type==='radar')return {radar:{radius:'52%',indicator:labels.map(name=>({name,max:100}))},series:[{type,data:series.map(s=>({name:s.name,value:s.values}))}]};
   let ticks=labels;
   let plots=series.map(({name,values})=>({name,type:type==='area'?'line':type,areaStyle:type==='area'?{}:undefined,
@@ -35,12 +37,20 @@ function options(v){
   }
   return {xAxis:type==='scatter'?{type:'value'}:{type:'category',data:ticks},yAxis:{type:'value'},series:plots};
 }
-export default function Chart({visual:v}){
+export default function Chart({visual:v,stateKey}){
   const ref=useRef(null);
   const instance=useRef(null);
-  const [a,setA]=useState(1);
+  const [owner]=useState(currentOwner);
+  const [initial]=useState(()=>stateKey&&v.kind==='function'?readMind().plots?.find(p=>p.id===stateKey):null);
+  const [a,setA]=useState(initial?.a??1);
   const [failed,setFailed]=useState(false);
-  const [overlay,setOverlay]=useState('curve');
+  const [overlay,setOverlay]=useState(initial?.overlay||'curve');
+  function save(value,mode){
+    if(!stateKey||owner!==currentOwner())return;
+    try{updateMind(s=>{
+      s.plots=[{id:stateKey,time:Date.now(),a:value,overlay:mode},...(s.plots||[]).filter(p=>p.id!==stateKey)].slice(0,30);
+    });}catch{/* Controls still work with storage disabled. */}
+  }
   const graph=v.kind==='function';
   useEffect(()=>{
     const chart=charts.init(ref.current,null,{renderer:'svg'});
@@ -69,8 +79,8 @@ export default function Chart({visual:v}){
   return <figure><strong>{v.title}</strong>
     <div className="learn-plot" ref={ref} hidden={failed} role="img" aria-label={v.title}/>
     {failed?'This plot is unavailable.':graph?<><small>Calculated sample · x and y · pinch to zoom, drag to pan. Markers approximate crossings only.</small>
-      <label>Show <select value={overlay} onChange={e=>setOverlay(e.target.value)}><option value="curve">Curve</option><option value="slope">Slope (approx.)</option><option value="area">Integral from 0 (approx.)</option></select></label>
-      {v.functions.some(f=>/\ba\b/.test(f))&&<label>a = {a}<input type="range" min="-8" max="8" step=".25" value={a} onChange={e=>setA(+e.target.value)}/></label>}</>:
+      <label>Show <select value={overlay} onChange={e=>{setOverlay(e.target.value);save(a,e.target.value);}}><option value="curve">Curve</option><option value="slope">Slope (approx.)</option><option value="area">Integral from 0 (approx.)</option></select></label>
+      {v.functions.some(f=>/\ba\b/.test(f))&&<label>a = {a}<input type="range" min="-8" max="8" step=".25" value={a} onChange={e=>setA(+e.target.value)} onBlur={e=>save(+e.target.value,overlay)} onPointerUp={e=>save(+e.currentTarget.value,overlay)}/></label>}</>:
       v.local?<small>Calculated from the current inputs</small>:v.kind==='diagram'?<small>Conceptual illustration from this explanation</small>:<small>{v.x} · {v.unit} · {v.type==='histogram'?'Count by bin start · ':''}Source — your question</small>}
   </figure>;
 }

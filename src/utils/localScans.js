@@ -48,7 +48,7 @@ function cacheEntry(scan) {
     id: sid,
     scanId: sid,
     category: scan.category || 'general',
-    prompt:scan.prompt, directAnswer:scan.directAnswer, comparison:scan.comparison,
+    output:scan.output, prompt:scan.prompt, directAnswer:scan.directAnswer, comparison:scan.comparison,
     title: scan.title || 'Scan',
     summary: scan.summary || '',
     details: Array.isArray(scan.details) ? scan.details : [],

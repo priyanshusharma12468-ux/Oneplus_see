@@ -22,7 +22,7 @@ export function readMind() {
       delete state.pending;
       personalStorage().setItem(key(),JSON.stringify(state));
     }
-    for (const list of ['items','answers','progress',...(state.choices?['choices']:[])]) {
+    for (const list of ['items','answers','progress',...['choices','checks','plots'].filter(k=>Array.isArray(state[k]))]) {
       const kept = state[list].filter(row => row.time > cutoff);
       if (kept.length !== state[list].length) {
         state[list] = kept;

@@ -46,7 +46,10 @@ export function useCamera() {
   const zoomRef = useRef(1);
   const hardwareZoomRef = useRef(false);
 
+  const capture=useRef(null);
+  const cancelCapture=useCallback(()=>capture.current?.abort(),[]);
   const stopCamera = useCallback(() => {
+    capture.current?.abort();
     resume.current=false;
     attemptIdRef.current += 1;
     if (streamRef.current) {
@@ -340,7 +343,11 @@ export function useCamera() {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
-    const processed=hdr ? await encodeHDR(canvas) : null;
+    capture.current?.abort();
+    const controller=new AbortController();
+    capture.current=controller;
+    const processed=hdr ? await encodeHDR(canvas,controller.signal) : null;
+    if(controller.signal.aborted)return null;
     if (hdr && !processed) {
       const frame = ctx.getImageData(0,0,w,h);
       toneMap(frame.data);
@@ -350,7 +357,7 @@ export function useCamera() {
     const blob = processed || await new Promise((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', 0.92)
     );
-    if (!blob) return null;
+    if (controller.signal.aborted || !blob) return null;
 
     const file = new File([blob], `luminous-capture-${Date.now()}.jpg`, {
       type: 'image/jpeg',
@@ -393,5 +400,6 @@ export function useCamera() {
     stopCamera,
     switchCamera,
     capturePhoto,
+    cancelCapture,
   };
 }
