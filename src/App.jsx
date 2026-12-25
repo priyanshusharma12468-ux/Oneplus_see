@@ -1,3 +1,4 @@
+import Offer from './guide/Offer.jsx';
 import {resume,destination} from './personal/activity.js';
 import './personal/personal.css';
 import { installMotion } from './performance/animation.js';
@@ -23,6 +24,7 @@ function ResumeGuard({children}){
   return valid?children:<Navigate replace to="/home"/>;
 }
 
+const Guide=lazy(()=>import('./guide/Guide.jsx'));
 const Home=lazy(()=>import('./personal/Home.jsx'));
 const ShoppingPage = lazy(()=>import('./pages/ShoppingPage.jsx'));
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
@@ -76,6 +78,7 @@ export default function App() {
           <BrowserRouter>
             <Suspense fallback={<PageFallback />}>
               <ResumeGuard><Routes>
+                <Route path="/guide/:course?/:step?" element={<Guide/>}/>
                 <Route path="/shopping" element={<ShoppingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
@@ -99,6 +102,7 @@ export default function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes></ResumeGuard>
             </Suspense>
+            <Offer/>
             <ToastContainer />
           </BrowserRouter>
         </ThemeProvider>

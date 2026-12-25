@@ -1,3 +1,4 @@
+import {Hint} from '../guide/Offer.jsx';
 import {useEffect,useState} from 'react';
 import {Calculator,GraduationCap,Orbit,ArrowDown,ArrowUp,Box,Camera,Check,ChevronRight,Columns2,Heart,History,Languages,MessageCircle,Settings,ShoppingBag,Star,User,X,Wrench,Bookmark,SlidersHorizontal} from 'lucide-react';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
@@ -12,13 +13,13 @@ function Icon({id}){
   const Glyph=icons[id];
   return <Glyph aria-hidden="true" className="feature-icon" data-tone={shortcuts[id]?.[2]||'blue'}/>;
 }
-function Grid({ids,preview=false}){
+export function Grid({ids,preview=false,onTry}){
   return <div className="quick-grid">{ids.map(id=>{
     const content=<><Icon id={id}/>{shortcuts[id][0]}</>;
-    return preview?<span key={id}>{content}</span>:<Link to={shortcuts[id][1]} key={id}>{content}</Link>;
+    return onTry?<button data-tour={id} key={id} onClick={()=>onTry(id)}>{content}</button>:preview?<span key={id}>{content}</span>:<Link to={shortcuts[id][1]} key={id}>{content}</Link>;
   })}</div>;
 }
-export function Editor({ids,close,save}){
+export function Editor({ids,close,save,demo}){
   const [list,set]=useState(ids);
   function move(from,to){
     if(from<0||from>=list.length||to<0||to>=list.length)return;
@@ -27,7 +28,7 @@ export function Editor({ids,close,save}){
   return <dialog ref={el=>{if(el&&!el.open)el.showModal()}} className="personal-editor" onCancel={close}>
     <div className="personal-row"><h2>Edit shortcuts</h2><button onClick={close}>Cancel</button></div>
     <Grid ids={list.slice(0,4)} preview/>
-    <p>Drag to reorder or use the arrows.</p>
+    {demo?<p>Sample only · drag or use the arrows.</p>:<Hint id="edit">Drag to reorder or use the arrows.</Hint>}
     {list.map((id,i)=><div className="personal-row" draggable key={id}
       onDragStart={e=>e.dataTransfer.setData('text/plain',String(i))}
       onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain');if(/^\d+$/.test(from))move(+from,i)}}>
@@ -38,7 +39,7 @@ export function Editor({ids,close,save}){
     </div>)}
     <h3>Available</h3>
     {Object.keys(shortcuts).filter(id=>!list.includes(id)).map(id=><button key={id} onClick={()=>set([...list,id])}>+ {shortcuts[id][0]}</button>)}
-    <div className="personal-row editor-footer"><button onClick={()=>set(defaults)}>Reset</button><button className="personal-primary" onClick={()=>save(list)}>Save changes</button></div>
+    <div className="personal-row editor-footer"><button onClick={()=>set(defaults)}>Reset</button><button className="personal-primary" onClick={()=>save(list)}>{demo?'Preview order':'Save changes'}</button></div>
   </dialog>;
 }
 
@@ -47,9 +48,9 @@ function priority({at,data}){
   if(data.draft||data.question||data.selected?.length||data.values)return at+300000;
   return data.saved?at+60000:at;
 }
-function Continuation({rows,remove}){
+export function Continuation({rows,remove,onTry}){
   const [more,expand]=useState(false);
-  const [scans]=useState(loadLocalScans);
+  const [scans]=useState(()=>onTry?[]:loadLocalScans());
   if(!rows.length)return null;
   return <section><h2>Continue where you left off</h2>
     {[...rows].sort((a,b)=>priority(b)-priority(a)).slice(0,more?20:3).map(row=>{
@@ -57,12 +58,12 @@ function Continuation({rows,remove}){
       const img=d.scan&&scans.find(s=>s.id===d.scan)?.imageUrl;
       const status=d.draft||d.question||d.query?'Draft':d.selected?.length?d.selected.length+'/2 selected':d.filters?.max?'Max '+d.filters.max.toLocaleString():d.saved?'Saved':'';
       return <div className="personal-row resume-card" key={row.id}>
-        <Link to={destination(row)} aria-label={'Continue '+row.title}>
+        <Link onClick={onTry?e=>{e.preventDefault();onTry(row)}:undefined} to={onTry?'#':destination(row)} aria-label={'Continue '+row.title}>
           {img?.startsWith('data:image/')?<img alt="" loading="lazy" src={img}/>:<Icon id={d.kind}/>}
           <span><strong>{row.title}</strong><small>{shortcuts[d.kind]?.[0]||'Scan result'} · {new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} {status}</small></span>
           <ChevronRight size={16}/>
         </Link>
-        <button aria-label={'Dismiss '+row.title} onClick={()=>remove(row.id)}><X size={17}/></button>
+        {remove&&<button aria-label={'Dismiss '+row.title} onClick={()=>remove(row.id)}><X size={17}/></button>}
       </div>;
     })}
     {rows.length>3&&<button onClick={()=>expand(!more)}>{more?'Show less':'View more'}</button>}

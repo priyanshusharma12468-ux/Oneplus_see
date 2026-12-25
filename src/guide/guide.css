@@ -1,0 +1,115 @@
+.guide{
+  --paper:#fbfcff;--ink:#141930;--muted:#49516e;--line:#7789be44;--tint:#eef1fc;--pane:#ffffffdf;
+  color:var(--ink);background:radial-gradient(ellipse at top left,#47dbff32,transparent 48%),radial-gradient(ellipse at bottom right,#ac7aff3b,transparent 55%),var(--paper);
+  font-family:inherit;line-height:1.45;color-scheme:light
+}
+[data-theme=dark] .guide{--paper:#080a12;--ink:#f1f3ff;--muted:#c2cae4;--tint:#202639;--pane:#171c2bf5;color-scheme:dark}
+.guide :is(h1,h2,h3,p){margin:0;letter-spacing:-.025em}
+.guide h1{font-size:1.75rem;line-height:1.12;letter-spacing:-.045em}
+.guide h2{font-size:1.18rem;line-height:1.2}
+.guide p{color:var(--muted);font-size:.97rem}
+.guide small{font-size:.78rem;color:var(--muted);font-weight:600}
+.guide :is(button,a,select,input){font:inherit;color:inherit}
+.guide :is(button,a,select,input){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:42px;background:var(--tint);border:1px solid var(--line);border-radius:16px;padding:8px 12px;font-size:.9rem;font-weight:600;text-decoration:none;cursor:pointer}
+.guide :is(input,select){font-size:1rem;max-width:100%;font-weight:400}
+.guide :is(button,a):active{transform:scale(.97)}
+.guide :focus-visible{outline:3px solid #459cf4;outline-offset:2px}
+.guide :is(.primary,[aria-pressed=true]){background:linear-gradient(115deg,#304ac8,#7138c5);color:white;box-shadow:inset 0 1px 2px #ffffff69,0 5px 15px #4b37b425}
+.guide-welcome{width:min(390px,92vw);max-height:92dvh;overflow:auto;border:1px solid var(--line);border-radius:34px;margin:auto;padding:32px 24px 20px;text-align:center;box-shadow:0 25px 100px #05091b54}
+.guide-welcome::backdrop{background:#050b23b3}
+.guide-orb{display:grid;place-items:center;width:126px;height:126px;border-radius:50%;margin:0 auto 14px;position:relative;background:radial-gradient(circle at 35% 20%,#83fbff44,#c881ff25 65%,transparent);animation:guide-logo .74s ease-out both}
+.guide-orb:before{content:"";position:absolute;inset:0;border:1px solid #5faaff88;border-radius:50%;animation:guide-wave 1.1s ease-out 2 both}
+.guide-welcome small{letter-spacing:.14em;color:var(--muted)}
+.guide-welcome h1{margin:10px 0}
+.guide-welcome p{margin-bottom:24px;animation:guide-in .32s ease-out}
+.guide-welcome button{width:100%;border-radius:22px;min-height:48px}
+.guide-welcome button:last-child{background:transparent;border:0;margin-top:5px}
+.guide-center,.guide-stage{position:fixed;inset:0;margin:auto;width:min(100%,540px);height:100dvh;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.guide-center>*{flex:none}
+.guide-center>a{min-height:50px}
+.guide-center>a:first-child{align-self:flex-start}
+.guide-center .guide-row{justify-content:flex-start;background:var(--pane);gap:12px}
+.guide-row svg:first-child,.guide-description svg:first-child{color:#8283fa}
+.guide-row svg:last-child{margin-left:auto}
+.guide-finish{text-align:center;justify-content:center}
+.guide-finish .guide-orb>svg{position:absolute;right:0;bottom:0;border-radius:50%;background:#097957;color:white;width:38px;height:38px;padding:6px;animation:guide-logo .55s .2s both}
+.guide-stage{bottom:auto;overflow:hidden;gap:12px;padding: max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom))}
+.guide-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.guide-stage>header,.guide-description>.guide-line:first-child,.guide-nav{flex-wrap:nowrap}
+.guide-stage>header small,.guide-description small,.guide-nav button:first-child{margin-left:auto}
+.guide-stage>header,.guide-card{position:relative;z-index:2147483646}
+.guide-stage>header{flex:none}
+.guide-nav button:first-child{margin-left:0;margin-right:auto}
+.guide-nav .primary{min-width:35%}
+.guide-scene{display:grid;align-items:center;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:8px}
+.guide-scene .quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.guide-scene .quick-grid>*{display:flex;flex-direction:column;align-items:center;gap:7px;justify-content:center;min-height:72px;border:1px solid var(--line);background:var(--pane);padding:14px 4px;border-radius:20px}
+.guide-scene [data-tour]{position:relative}
+.guide-sample,.guide-card{border:1px solid var(--line);border-radius:24px;background:var(--pane);padding:16px;box-shadow:0 12px 34px #304a8514;overflow:auto;overscroll-behavior:contain}
+.guide-sample{max-height:100%;display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere}
+.guide-sample>*{flex:none;min-width:0;max-width:100%}
+.guide-sample article{padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--tint)}
+.guide-sample :is(.gi-panel,.shop-product,.history-card){color:var(--ink);margin:0}
+.guide-sample label,.guide-pair{display:grid;align-items:center;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.guide-sample input{width:100%;accent-color:#6354dc}
+.guide-sample form input{flex:1}
+.guide-sample .osee-shutter-ring{position:relative;inset:auto;align-self:center;width:62px;height:62px;border-radius:50%;background:white;color:#151b31;box-shadow:0 0 0 3px #339ae7}
+.guide-camera{background:#131839;border-radius:20px;position:relative;overflow:hidden}
+.guide-camera svg{width:100%;height:min(23vh,190px)}
+.guide-camera i{position:absolute;inset:6%;border:2px solid #80e6ff;border-radius:14px;animation:guide-logo .45s ease-out}
+.guide-camera i:after{content:"";height:2px;position:absolute;width:100%;background:#5fefff;box-shadow:0 0 12px #43faff;animation:guide-sweep 1s ease both}
+.guide-camera b{position:absolute;bottom:8%;left:10%;background:#07112be6;color:white;padding:5px 12px;border-radius:18px}
+.guide-touch{position:absolute;pointer-events:none;top:48%;left:48%;width:26px;height:26px;border-radius:50%;background:#60bfff66;border:2px solid #92dcff;opacity:0}
+.guide-card{flex:none;max-height:46%;background:var(--paper);border-radius:26px;padding:16px}
+.guide-description,.guide-reveal{animation:guide-in .25s ease-out both}
+.guide-description p{margin:8px 0}
+.guide-description h2{outline:0;flex:1}
+.guide-voice :is(button,select){font-size:.79rem;min-height:36px;padding:5px 8px}
+.guide-voice select{width:72px}
+.guide-nav{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.guide-card summary{color:var(--muted);font-size:.82rem;text-align:center;padding-top:8px;cursor:pointer}
+.guide-type{animation:guide-type .7s ease-out}
+.guide-stage [data-tour].driver-active-element{outline:2px solid #779bf8;animation:guide-ring .9s ease 2}
+@media(min-width:840px),(orientation:landscape) and (max-height:540px){
+.guide-stage{width:min(100%,980px);display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:20px}
+.guide-stage>header{grid-column:span 2}
+.guide-card{align-self:center;max-height:100%}
+.guide-scene{height:100%}
+}
+@media(max-height:580px){.guide-stage{gap:4px;padding:5px 10px}.guide-stage>header{display:none}.guide-card{padding:9px}.guide-voice{gap:3px}.guide-scene .quick-grid{overflow:auto;max-height:100%}}
+@keyframes guide-logo{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes guide-wave{from{transform:scale(.85);opacity:.8}to{transform:scale(1.25);opacity:0}}
+@keyframes guide-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes guide-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes guide-sweep{from{top:0}to{top:100%;opacity:0}}
+@keyframes guide-ring{0%,100%{outline-color:#779bf8}50%{outline-color:#c281ff}}
+@media(prefers-reduced-motion:reduce){.guide *{animation:none!important;transition:none!important}}
+.guide[data-simple=true] *{animation:none!important}
+
+body.driver-active .driver-overlay{clip-path:var(--tour-bounds,none)}
+.guide .guide-description h2:focus{outline:none}
+.guide-scene{background:linear-gradient(125deg,#8de8ff18,#dbceff35);border-radius:26px}
+.guide-scene .quick-grid{padding:6px}
+.guide-stage .guide-voice{gap:4px}
+.guide-stage .guide-voice button{min-height:40px}
+.guide-stage .guide-line button{flex-shrink:0}
+.guide-stage .guide-sample .guide-line{gap:5px}
+.guide-stage .guide-sample .guide-line button{padding:8px 9px}
+.guide-sample form.guide-line{flex-wrap:nowrap}
+.guide-sample .resume-card a{width:100%;text-align:left;justify-content:start}
+.guide-sample .resume-card span{display:grid;gap:3px}
+.guide-sample .resume-card{padding:0}
+.guide-sample .resume-card svg:last-child{flex:none}
+.guide-sample .guide-pair article{padding:10px}
+.guide-sample [aria-pressed=true] svg{color:white}
+@media(max-width:360px){.guide-stage{padding-inline:9px}.guide-card{padding:11px}.guide-stage .guide-voice select{width:56px}}
+
+.guide-board{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px;background:#123351;border-radius:10px;margin-bottom:16px}.guide-board button:first-child{grid-column:span 2}.guide-board button:nth-child(2){border-radius:50%;aspect-ratio:1}.guide-sample article h2{margin:12px 0}.guide-sample progress{width:100%}
+
+.guide-scene{background:radial-gradient(circle at 15% 20%,#57cde566,transparent 48%),radial-gradient(circle at 88% 70%,#9864fa66,transparent 57%),radial-gradient(#7c8acb44 .8px,transparent 1px);background-size:auto,auto,15px 15px}
+.guide-description svg:first-child{color:#586ad8}
+[data-theme=dark] .guide-description svg:first-child{color:#a3b2ff}
+.guide-stage .guide-card{background:linear-gradient(135deg,#8cb2ff12,transparent 50%),var(--paper)}
+.guide-stage .guide-description{animation-delay:.12s}
+.guide-stage .guide-sample{animation:guide-in .23s ease both}
+.guide-stage .guide-sample.driver-active-element{animation:guide-ring 1.1s ease 2}

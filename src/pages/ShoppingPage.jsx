@@ -1,3 +1,4 @@
+import {Hint} from '../guide/Offer.jsx';
 import {dismiss} from '../personal/activity.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {url as safeUrl} from '../../shared/interfaces.js';
@@ -245,6 +246,7 @@ function Session({owner}){
     </header>
     <nav>{['Search','Watchlist','History'].map(v=><button key={v} aria-pressed={panel===v} disabled={!!status} onClick={()=>setPanel(v)}>{v}</button>)}</nav>
     <div className="shopping-scroll" key={panel}>
+      {!status&&panel==='Search'&&!searched&&<Hint id="budget">Set a maximum budget before researching. <Link to="/guide/buy/buy">Try a sample</Link></Hint>}
       {panel==='Search'&&<>
         {error&&!searched&&<p role="alert">{error}</p>}
         {status&&taskType!=='research'&&!chat&&<div className="shop-row" role="status"><LuminousMark size={24} state="thinking"/>{status}<button onClick={()=>request.current?.abort()}>Cancel</button></div>}

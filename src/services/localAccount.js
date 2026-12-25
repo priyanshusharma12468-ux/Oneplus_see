@@ -14,6 +14,7 @@ function session(record, token) {
     user: {
       id: 'local:' + record.salt,
       isLocal: true,
+      created_at: record.createdAt,
       app_metadata: { luminous_id: record.username },
       user_metadata: { full_name: record.name },
     },
@@ -57,7 +58,7 @@ export async function localLogin(mode, {username, password, fullName}) {
   const verifier = await derive('verify:');
   if (!signup && verifier !== saved.verifier) throw new Error(invalid);
   const token = await derive('guest:');
-  const record = saved ?? {username, name, salt, verifier};
+  const record = saved ?? {username, name, salt, verifier, createdAt:new Date().toISOString()};
   if (signup) {
     if (storage(() => localStorage.getItem(key)) !== null) throw new Error(taken);
     storage(() => localStorage.setItem(key, JSON.stringify(record)));

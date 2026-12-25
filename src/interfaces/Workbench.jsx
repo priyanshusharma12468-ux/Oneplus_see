@@ -1,3 +1,4 @@
+import {Hint} from '../guide/Offer.jsx';
 import {dismiss} from '../personal/activity.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {Component,Suspense,useState,useRef,useEffect,useMemo} from 'react';
@@ -30,7 +31,7 @@ class SafeBlock extends Component{
   static getDerivedStateFromError(){return {failed:true};}
   render(){return this.state.failed?<small>This component could not be displayed.</small>:this.props.children;}
 }
-function Panel({state,apply,save,history,restore,revise,busy,onAsk}){
+export function Panel({demo,state,apply,save,history,restore,revise,busy,onAsk}){
   const {spec,values,rows,step}=state;
   const plan=spec.plan;
   const {definition,bindings}=useMemo(()=>compile(spec),[spec]);
@@ -73,7 +74,7 @@ function Panel({state,apply,save,history,restore,revise,busy,onAsk}){
   const props={...state,plan,definition,output,update,playing:playing&&step<length-1,toggle,changeChart};
   const body=<section className="gi-panel learning">
     <header><div><small>Interactive · {history.length+1}</small><h3>{plan.title}</h3></div>
-      <button aria-label={wide?'Collapse':'Expand'} onClick={()=>expand(!wide)}>{wide?<Minimize/>:<Expand/>}</button>
+      {!demo&&<button aria-label={wide?'Collapse':'Expand'} onClick={()=>expand(!wide)}>{wide?<Minimize/>:<Expand/>}</button>}
     </header>
     {compact?<button onClick={()=>update({spec:{...spec,plan:{...plan,compact:false}}})}>Show controls</button>:<p>{plan.description}</p>}
     {definition.columns||Object.keys(values).length?<small>Check the starting values. Unspecified inputs are examples.</small>:null}
@@ -86,6 +87,7 @@ function Panel({state,apply,save,history,restore,revise,busy,onAsk}){
         return <div key={type} className={'gi-block gi-'+type}><SafeBlock><Suspense fallback={<small>Drawing…</small>}><Block {...props}/></Suspense></SafeBlock></div>;
       })}
     </div>
+    {!demo&&<>
     {spec.sources.map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer">Source {i+1} · {new URL(url).hostname}</a>)}
     <div className="gi-rail">
       <button disabled={!!output.error} onClick={()=>save(state)}><Bookmark/>Save</button>
@@ -118,6 +120,7 @@ function Panel({state,apply,save,history,restore,revise,busy,onAsk}){
     </form>
     <small>Changes use Gemini. Local input adjustments stay on this device.</small>
     <div className="gi-rail">{plan.suggestions.map((q,i)=><button key={i} onClick={()=>revision.test(q)?revise(q):onAsk(q)}>{q}</button>)}</div>
+    </>}
   </section>;
   return wide?createPortal(<dialog aria-label={plan.title} ref={panel} className="gi-host gi-wide" onCancel={()=>expand(false)}>{body}</dialog>,document.body):body;
 }
@@ -212,6 +215,7 @@ export default function Workbench({request,template,onAsk,library=false,onClose}
         <button onClick={()=>{if(confirm('Remove this saved tool?')){setSaved(saveTool(owner,entry.spec.id));setRemoved(entry.spec.id);dismiss('tools:'+entry.spec.id);}}}>Remove</button></div>)}</div>}
     {busy&&<div className="gi-rail" role="status"><LuminousMark state="processing"/>Preparing your tool…<button onClick={stop}>Cancel</button></div>}
     {status&&<p role="status">{status}</p>}
+    {state&&!busy&&<Hint id="tools">Change an input to recalculate. Save a copy to reuse your setup.</Hint>}
     {state&&<Panel key={state.spec.id} {...{state,apply,save,history,restore,busy,onAsk}} revise={text=>change({id,text})}/>}
   </div>;
 }

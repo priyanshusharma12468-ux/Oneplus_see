@@ -1,3 +1,4 @@
+import {QuestionInput} from '../components/GuideControls.jsx';
 import {loadUserPreferences} from '../utils/preferences.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {dismiss,activityId} from '../personal/activity.js';
@@ -372,7 +373,7 @@ export default function ChatPage() {
             <label htmlFor="chat-message-input" className="sr-only">
               Message Luminous AI
             </label>
-            <input
+            <QuestionInput
               id="chat-message-input"
               type="text"
               enterKeyHint="send"

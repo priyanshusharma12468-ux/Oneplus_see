@@ -15,7 +15,7 @@ import { pageVariants } from '../utils/motion.js';
 
 const scanComparison = item => Boolean(item.comparison || item.scanMode==='compare' || item.mode==='compare');
 
-function HistoryCard({ children, style, onClick, ...props }) {
+export function HistoryCard({ children, style, onClick, ...props }) {
   const Card = onClick ? motion.button : motion.div;
   const reduced = useReducedMotion();
   const x = useMotionValue(0);

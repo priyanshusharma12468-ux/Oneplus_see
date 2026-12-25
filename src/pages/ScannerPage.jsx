@@ -1,3 +1,4 @@
+import {Shutter} from '../components/GuideControls.jsx';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import AskVoice from '../live/AskVoice.jsx';
 import { cameraState } from '../logo/AIStateController.js';
@@ -1291,10 +1292,7 @@ export default function ScannerPage() {
               )}
             </button>
 
-            <button
-              type="button"
-              data-feedback="custom"
-              className="osee-shutter-ring"
+            <Shutter
               onClick={handleShutterPress}
               disabled={analyzing}
               aria-label={
@@ -1324,7 +1322,7 @@ export default function ScannerPage() {
                   </span>
                 ) : null}
               </span>
-            </button>
+            </Shutter>
 
             <button
               type="button"

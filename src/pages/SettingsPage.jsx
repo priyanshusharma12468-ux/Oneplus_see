@@ -1,3 +1,4 @@
+import {BookOpen} from 'lucide-react';
 import Personalization from '../personal/Personalization.jsx';
 import { useAnimation } from '../hooks/useAnimation.js';
 import {StorageSettings} from '../components/StorageSettings.jsx';
@@ -176,6 +177,9 @@ export default function SettingsPage(){
                 <ChevronRight/>
               </Link>;
             })}
+            {ids.includes('custom')&&<Link className="account-row" data-tone="blue" to="/guide">
+              <span className="account-badge"><BookOpen/></span><span className="account-copy"><strong>Help &amp; tutorials</strong><small>Learn Luminous with interactive samples</small></span><ChevronRight/>
+            </Link>}
             {ids.includes('personal')&&<Link className="account-row" data-tone="pink" to="/profile/intelligence">
               <span className="account-badge"><BrainCircuit/></span>
               <span className="account-copy"><strong>Intelligence Center</strong><small>Memory, reasoning and feedback</small></span>

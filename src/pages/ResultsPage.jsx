@@ -1,3 +1,4 @@
+import {Hint} from '../guide/Offer.jsx';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {AdaptiveAnswer,Sources} from '../interfaces/AdaptiveAnswer.jsx';
 import Comparison from '../learning/Comparison.jsx';
@@ -594,6 +595,7 @@ export default function ResultsPage() {
     <div className="osee-desktop-stage">
       <div className="osee-mobile-viewport">
         <div className={answer ? "osee-result-scroll has-answer" : "osee-result-scroll"} data-peek={Boolean(scan.imageUrl&&!expanded&&!answer)}>
+          {isSaved&&<Hint id="saved">Open History → Saved to revisit your bookmarks.</Hint>}
           {/* Top Backdrop Peek + Corner Thumbnail */}
           <div className="osee-result-backdrop">
             {scan.imageUrl && (
