@@ -1,0 +1,71 @@
+.personal-home.nova.osee-app-frame{
+  --floor:#000;--fg:#fff;--soft:#cbd0db;--surface:linear-gradient(115deg,#1b2228,#0d1217 72%,#151b21);--rim:#ffffff30;
+  padding:0;color:var(--fg);background:var(--floor);display:block;container-type:inline-size
+}
+[data-theme=light] .personal-home.nova.osee-app-frame{
+  --floor:#fafbff;--fg:#10162a;--soft:#47516b;--surface:linear-gradient(110deg,#fff,#edf1fc);--rim:#233e702e
+}
+.nova-scroll{height:100%;overflow:auto;overscroll-behavior:contain;padding:calc(var(--safe-top,0px) + 5cqw) 4.4cqw calc(var(--safe-bottom,0px) + 32px);scrollbar-width:none}
+.nova .nova-scroll>header.personal-row{
+  padding:0 1cqw;gap:2.6cqw;background:none;border:0;box-shadow:none;backdrop-filter:none;
+  font-size:clamp(1.15rem,5.45cqw,1.7rem);letter-spacing:-.04em
+}
+.nova header .luminous-mark{margin-inline:-5px;flex:none}
+.nova .nova-scroll header a,.nova .nova-scroll>section>.personal-row button{
+  background:var(--surface);border:1px solid var(--rim);color:inherit;box-shadow:inset 0 1px 2px #ffffff12;
+  border-radius:14px;min-width:40px;min-height:40px
+}
+.nova .nova-scroll header a svg{width:21px;height:21px}
+.home-hero{position:relative;isolation:isolate;text-align:center;margin:4.5cqw -4.4cqw 0;padding:4.5cqw 2cqw 6.6cqw}
+.home-hero .home-arc{position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:visible;pointer-events:none}
+.home-star{display:grid;place-items:center;position:relative;margin:auto;width:fit-content}
+.home-star::before{content:'';position:absolute;inset:-36%;background:radial-gradient(ellipse,#1a7dff66,#5e34fb33 36%,transparent 68%);z-index:-1}
+.home-star .luminous-mark{filter:drop-shadow(0 0 8px #673ffe80);animation:nova-float 5s ease-in-out infinite}
+@keyframes nova-float{0%,100%{transform:translateY(1px) rotate(-3deg)}50%{transform:translateY(-3px) rotate(4deg) scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.home-star .luminous-mark{animation:none}}
+:is([data-user-motion=Reduced],[data-user-motion=Minimal],[data-performance=saver]) .home-star .luminous-mark{animation:none}
+.home-hero h1{font-size:clamp(1.35rem,6.75cqw,2.2rem);font-weight:740;line-height:1.18;letter-spacing:-.024em;margin:.3cqw 0 1.65cqw}
+.home-hero p{font-size:clamp(.82rem,3.4cqw,1.06rem);letter-spacing:-.018em;color:#e1e3f1;margin:0;line-height:1.45}
+[data-theme=light] .home-hero p{color:var(--fg)}
+[data-theme=light] .home-arc{opacity:.43}
+.home-find{position:relative;margin-bottom:7.5cqw}
+.home-find label{display:flex;align-items:center;gap:3cqw;min-height:max(48px,12cqw);border-radius:50px;background:var(--surface);padding:0 4cqw;border:1.5px solid color-mix(in srgb,var(--fg) 42%,transparent);box-shadow:inset 0 1px 3px #ffffff10}
+.home-find label:focus-within{outline:2px solid #729eff;outline-offset:2px}
+.home-find label svg{flex:none;width:5.6cqw;height:5.6cqw}
+.home-find input[type=search]{flex:1;min-width:0;width:100%;padding:0;color:inherit;outline:none;border:0;box-shadow:none;background:none;font:inherit;font-size:16px}
+.home-find input::placeholder{font-size:clamp(.76rem,3.38cqw,1rem);color:var(--soft);opacity:1}
+.home-matches{margin-top:8px;padding:5px 14px;background:var(--surface);border:1px solid var(--rim);border-radius:20px}
+.home-matches a{display:flex;gap:12px;align-items:center;min-height:46px}
+.home-matches svg{width:20px;color:#7494fd}
+.nova .nova-scroll>section h2{font-size:clamp(1.16rem,5cqw,1.55rem);font-weight:700}
+.nova .nova-scroll>section>.personal-row button{min-height:32px;padding:4px 10px;font-size:.8rem}
+.nova .quick-grid{gap:1.9cqw;margin:4cqw 0 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.nova .quick-grid a{--rgb:126 68 224;min-height:max(76px,21cqw);padding:8px 1px;gap:2.25cqw;
+  color:white;font-size:clamp(.65rem,3.02cqw,.98rem);line-height:1.2;letter-spacing:-.016em;font-weight:620;
+  border-radius:5cqw;border:1px solid rgb(var(--rgb)/.7);background:linear-gradient(150deg,rgb(var(--rgb)/.68),rgb(var(--rgb)/.2)),#080b10;
+  box-shadow:inset 0 1px 2px #ffffff1c;transition:transform .18s ease}
+.nova .quick-grid a:active{transform:scale(.95)}
+.nova .quick-grid [data-color=blue]{--rgb:0 142 243}
+.nova .quick-grid [data-color=green]{--rgb:0 159 123}
+.nova .quick-grid [data-color=purple]{--rgb:129 57 137}
+.nova .quick-grid [data-color=pink]{--rgb:202 43 112}
+.nova .quick-grid a svg{width:7cqw;height:7cqw}
+.nova .nova-scroll .home-strip{width:100%;display:flex;justify-content:start;align-items:center;text-align:left;gap:3.4cqw;padding:3.35cqw 3cqw 3.35cqw 5cqw;border-radius:4.4cqw;background:var(--surface);border:1px solid var(--rim);color:inherit;margin-top:5.8cqw;box-shadow:inset 0 1px 2px #ffffff0c}
+.home-strip>svg:first-child{width:6.7cqw;height:auto;flex:none}
+.home-strip span{flex:1;min-width:0;position:relative;padding-left:3.4cqw;line-height:1.35}
+.home-strip span:before{content:'';position:absolute;left:0;top:8%;bottom:8%;width:1px;background:currentColor;opacity:.4}
+.home-strip strong{font-size:clamp(.86rem,3.85cqw,1.18rem);letter-spacing:-.025em;font-weight:680}
+.home-strip small{display:block;font-size:clamp(.75rem,3.23cqw,.96rem);color:var(--soft);letter-spacing:-.01em;font-weight:400;margin-top:2px}
+.home-strip svg:last-child{width:5cqw;flex:none;transition:transform .2s}
+.home-strip[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.nova .nova-scroll a.home-friend{width:calc(100% + 2.6cqw);margin:5.5cqw -1.3cqw 0;border-radius:4.7cqw;padding:3.7cqw 3cqw 3.7cqw 4cqw;gap:4cqw;border:1px solid transparent;background:linear-gradient(115deg,#1e2136,#121217) padding-box,linear-gradient(120deg,#5b588c,#aa89ef,#775688) border-box}
+[data-theme=light] .nova .nova-scroll a.home-friend{background:linear-gradient(115deg,#ecebff,#fff) padding-box,linear-gradient(120deg,#a49aff,#e6a2f6) border-box}
+.nova .home-friend svg:first-child{width:16cqw}
+.home-friend span{padding-left:4cqw}
+.home-friend strong{font-size:clamp(1.1rem,4.78cqw,1.45rem)}
+.home-friend em{font-style:normal;color:transparent;background:linear-gradient(100deg,#689cff,#eb74ff,#ff767c);background-clip:text}
+[data-theme=light] .home-friend em{background-image:linear-gradient(100deg,#2d58bf,#9821b1,#bd2654)}
+#home-recent>section>h2{display:none}
+#home-recent p{font-size:.94rem}
+#home-recent p a{color:var(--accent-lens)}
+@container(max-width:345px){.nova .quick-grid{grid-template-columns:repeat(2,1fr)}}
