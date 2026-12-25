@@ -1,0 +1,50 @@
+.shortcut-sheet{
+  --edge:#ffffff19;--muted:#bdc0c9;--glass:linear-gradient(130deg,#ffffff0b,#ffffff04),#181b21;--blue:#63aaff;
+  position:fixed;inset:auto 0 0;margin:auto;background:radial-gradient(ellipse at 53% -15%,#24293660,transparent 64%),linear-gradient(#12151b,#0c0f14);color:#fafbfd;
+  width:min(100%,500px);max-width:none;max-height:96dvh;border:1px solid var(--edge);border-bottom:0;
+  border-radius:26px 26px 0 0;padding:10px min(4.7vw,23px) max(24px,env(safe-area-inset-bottom));
+  box-shadow:0 -14px 55px #0003,inset 0 1px 1px var(--edge);overflow:hidden;container-type:inline-size;
+}
+.shortcut-sheet[open]{display:flex;flex-direction:column;animation:shortcut-open .25s cubic-bezier(.2,.8,.3,1)}
+.shortcut-sheet::backdrop{background:rgba(0,2,8,.76)}
+[data-theme=light] .shortcut-sheet{--edge:#17213b22;--muted:#50596b;--glass:linear-gradient(120deg,#fff,#f6f8ff);--blue:#1264c0;background:linear-gradient(145deg,#e6f4ff,#fff 45%,#f0edff);color:#101928}
+.shortcut-grip{width:36px;height:5px;background:#878b95;border-radius:10px;margin:0 auto 11px;flex:none}
+.shortcut-sheet :is(h2,h3,p){margin:0;letter-spacing:-.025em;line-height:1.3}
+.shortcut-sheet h2{font-size:clamp(1.17rem,5cqw,1.52rem)}
+.shortcut-sheet h3{font-size:clamp(.96rem,3.8cqw,1.16rem)}
+.shortcut-sheet p,.shortcut-more span{font-size:clamp(.83rem,3.25cqw,.97rem);color:var(--muted);font-weight:400}
+.shortcut-sheet p{margin-top:3px}
+.shortcut-sheet button{display:flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;font-weight:600;font-size:clamp(.75rem,2.93cqw,.9rem);letter-spacing:-.02em;line-height:1.2;min-width:0;min-height:40px;color:inherit;background:var(--glass);border:1px solid var(--edge);box-shadow:inset 0 1px 2px #ffffff06;padding:0;border-radius:12px}
+.shortcut-sheet button:focus-visible,.shortcut-sheet button.drop,.shortcut-sheet button[aria-expanded=true]{outline:2px solid var(--blue);outline-offset:1px}
+.shortcut-sheet button:disabled{opacity:.45}
+.shortcut-head,.shortcut-caption,.shortcut-manage{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.shortcut-head button{width:40px;flex:none;border-radius:50%;background:var(--edge);border:0;align-self:flex-start}
+.shortcut-head{margin-bottom:12px}
+.shortcut-scroll{overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 3px 8px;margin-inline:-3px}
+.shortcut-caption button{background:none;color:var(--blue);border-color:currentColor;min-height:30px;padding:4px 10px;border-radius:10px}
+.shortcut-current,.shortcut-options{display:grid;gap:1.65cqw;grid-template-columns:repeat(4,minmax(0,1fr))}
+.shortcut-current{margin:12px -2px 0;padding:7px;border-radius:18px;border:1px solid var(--edge);background:#899aba06}
+.shortcut-sheet [data-shade]{--icon:#619eff;--tile:#286ad4}
+.shortcut-sheet [data-shade=violet]{--icon:#c683ff;--tile:#6536bd}
+.shortcut-sheet [data-shade=green]{--icon:#46dba8;--tile:#008264}
+.shortcut-sheet [data-shade=purple]{--icon:#c569ff;--tile:#9439ac}
+.shortcut-sheet [data-shade=pink]{--icon:#ff679b;--tile:#c8376c}
+.shortcut-current button{position:relative;flex-direction:column;gap:8px;padding:7px 1px;min-height:20cqw;border-radius:14px;touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab;overflow-wrap:anywhere}
+.shortcut-current button.moving{z-index:3;cursor:grabbing;box-shadow:0 12px 26px #0005}
+.shortcut-current button>span{display:grid;place-items:center;width:clamp(32px,9cqw,44px);aspect-ratio:1;border-radius:30%;color:white;background:linear-gradient(142deg,#ffffff29,transparent 52%,#0002),var(--tile);box-shadow:inset 0 1px 2px #ffffff50,0 4px 12px #0002}
+.shortcut-current span svg{width:62%;height:62%}
+.shortcut-current button>svg{position:absolute;right:0;top:23%;width:4.2cqw;height:4.2cqw;color:var(--muted);stroke-width:3}
+.shortcut-manage{margin-top:9px}
+.shortcut-manage button{gap:4px;flex:1}
+.shortcut-manage svg{width:15px}
+.shortcut-sheet h3.shortcut-more{border-top:1px solid var(--edge);padding:14px 0 12px;margin-top:16px}
+.shortcut-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.shortcut-options button{justify-content:start;gap:2.25cqw;text-align:left;padding:7px 2.15cqw 7px 3cqw}
+.shortcut-options svg{width:5cqw;height:5cqw;flex:none;color:var(--icon)}
+[data-theme=light] .shortcut-options svg:first-child{color:var(--tile)}
+.shortcut-options svg:last-child{margin-left:auto;color:var(--muted);width:4.5cqw}
+.shortcut-sheet .shortcut-save{margin-top:20px;min-height:max(48px,11.5cqw);border-radius:40px;background:#65aaff;color:#050f1e;font-size:clamp(1rem,3.95cqw,1.2rem);font-weight:700;flex:none}
+@keyframes shortcut-open{from{opacity:0;transform:translateY(42px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.shortcut-sheet[open]{animation:none}}
+@media(min-width:600px){.shortcut-sheet{inset:0;border-radius:26px}}
+@container(max-width:310px){.shortcut-current{grid-template-columns:repeat(2,minmax(0,1fr))}.shortcut-options{grid-template-columns:1fr}}

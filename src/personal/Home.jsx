@@ -1,10 +1,11 @@
-import {Hint} from '../guide/Offer.jsx';
+import {Editor} from './ShortcutEditor.jsx';
+export {Editor};
 import {useEffect,useState} from 'react';
 import './home.css';
-import {Sparkles,Search,Folder,Calculator,GraduationCap,Orbit,ArrowDown,ArrowUp,Box,Camera,Check,ChevronRight,Columns2,Heart,History,Languages,MessageCircle,Settings,ShoppingBag,Star,User,X,Wrench,Bookmark,SlidersHorizontal} from 'lucide-react';
+import {Sparkles,Search,Folder,Calculator,GraduationCap,Orbit,Box,Camera,ChevronRight,Columns2,Heart,History,Languages,MessageCircle,Settings,ShoppingBag,Star,User,X,Wrench,Bookmark,SlidersHorizontal} from 'lucide-react';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {LuminousMark} from '../components/LuminousMark.jsx';
-import {shortcuts,defaults} from '../../shared/personal.js';
+import {shortcuts} from '../../shared/personal.js';
 import {loadUserPreferences,saveUserPreferences} from '../utils/preferences.js';
 import {loadLocalScans} from '../utils/localScans.js';
 import {recent,dismiss,destination,suggested} from './activity.js';
@@ -21,30 +22,6 @@ export function Grid({ids,preview=false,onTry,home=false}){
     return onTry?<button data-tour={id} key={id} onClick={()=>onTry(id)}>{content}</button>:preview?<span key={id}>{content}</span>:<Link to={shortcuts[id][1]} key={id}>{content}</Link>;
   })}</div>;
 }
-export function Editor({ids,close,save,demo}){
-  const [list,set]=useState(ids);
-  function move(from,to){
-    if(from<0||from>=list.length||to<0||to>=list.length)return;
-    const next=[...list];next.splice(to,0,...next.splice(from,1));set(next);
-  }
-  return <dialog ref={el=>{if(el&&!el.open)el.showModal()}} className="personal-editor" onCancel={close}>
-    <div className="personal-row"><h2>Edit shortcuts</h2><button onClick={close}>Cancel</button></div>
-    <Grid ids={list.slice(0,4)} preview/>
-    {demo?<p>Sample only · drag or use the arrows.</p>:<Hint id="edit">Drag to reorder or use the arrows.</Hint>}
-    {list.map((id,i)=><div className="personal-row" draggable key={id}
-      onDragStart={e=>e.dataTransfer.setData('text/plain',String(i))}
-      onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain');if(/^\d+$/.test(from))move(+from,i)}}>
-      <Check size={16}/><b>{shortcuts[id][0]}</b>
-      <button aria-label={'Move '+shortcuts[id][0]+' up'} disabled={!i} onClick={()=>move(i,i-1)}><ArrowUp/></button>
-      <button aria-label={'Move '+shortcuts[id][0]+' down'} disabled={i===list.length-1} onClick={()=>move(i,i+1)}><ArrowDown/></button>
-      <button aria-label={'Remove '+shortcuts[id][0]} disabled={list.length===1} onClick={()=>set(list.filter(k=>k!==id))}><X/></button>
-    </div>)}
-    <h3>Available</h3>
-    {Object.keys(shortcuts).filter(id=>!list.includes(id)).map(id=><button key={id} onClick={()=>set([...list,id])}>+ {shortcuts[id][0]}</button>)}
-    <div className="personal-row editor-footer"><button onClick={()=>set(defaults)}>Reset</button><button className="personal-primary" onClick={()=>save(list)}>{demo?'Preview order':'Save changes'}</button></div>
-  </dialog>;
-}
-
 // Keep startup chronological but surface unfinished tasks among nearby activities.
 function priority({at,data}){
   if(data.draft||data.question||data.selected?.length||data.values)return at+300000;

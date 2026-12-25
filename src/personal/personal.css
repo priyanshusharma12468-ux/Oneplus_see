@@ -26,10 +26,10 @@
 .personal-home a,.personal-panel a{color:inherit;text-decoration:none}
 .personal-row,.personal-search,.resume-card a{display:flex;align-items:center;gap:8px;min-width:0}
 .personal-row>:is(h2,b),.resume-card a,.resume-card span,.personal-search svg:last-child{flex:1}
-.personal-home h2,.personal-panel h2,.personal-editor h2{font-size:1.07rem;letter-spacing:-.025em;margin:0}
+.personal-home h2,.personal-panel h2{font-size:1.07rem;letter-spacing:-.025em;margin:0}
 .personal-search{min-height:64px;font-size:1.1rem;font-weight:650;background:linear-gradient(115deg,#6987ef24,#8893ef12),var(--glass);padding:14px;border:1px solid var(--glass-edge);border-radius:22px}
 .personal-search svg:last-child{margin-left:auto;flex:none}
-.personal-home header a,.personal-home button,.personal-editor button,.personal-panel button:not(.account-row){
+.personal-home header a,.personal-home button,.personal-panel button:not(.account-row){
   min-height:44px;min-width:44px;color:var(--accent-lens);background:transparent;border:none;display:inline-flex;justify-content:center;align-items:center;gap:6px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;padding:6px;border-radius:18px}
 .personal-home header a{color:inherit}
 .quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:8px}
@@ -41,19 +41,14 @@
 .resume-card strong,.resume-card small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .resume-card small{font-size:.76rem;margin-top:4px;color:var(--text-secondary)}
 .personal-panel{display:grid;gap:20px}
-.personal-panel p,.personal-editor p{color:var(--text-secondary);line-height:1.5;font-size:.88rem}
+.personal-panel p{color:var(--text-secondary);line-height:1.5;font-size:.88rem}
 .personal-panel label.personal-row{justify-content:space-between;padding:12px 14px}
 .personal-panel select{color:inherit;background:var(--bg-subtle);max-width:60%;border:1px solid var(--border-subtle);min-height:44px;border-radius:14px;padding:6px;font:inherit}
 .accent-dot{display:block;width:22px;height:22px;border-radius:50%;background:var(--accent-lens)}
 .personal-preview{padding:18px;animation:personal-show .25s ease-out}
 .personal-preview strong{font-size:1.16rem}
 @keyframes personal-show{from{opacity:.5;transform:translateY(6px)}}
-.personal-editor{width:min(95vw,460px);max-height:85dvh;border:1px solid var(--glass-edge);margin:auto;background:var(--bg-surface);color:var(--text-primary);border-radius:24px;padding:14px;overflow:auto;overscroll-behavior:contain;animation:personal-show .2s ease-out}
-.personal-editor::backdrop{background:#080d1b88}
-.personal-editor .personal-row{gap:3px}
-.personal-editor button:disabled{opacity:.35}
-.editor-footer{position:sticky;bottom:-14px;justify-content:space-between;background:var(--bg-surface);padding:10px}
-:is(.personal-panel,.personal-editor) button.personal-primary{background:var(--accent-lens);color:var(--bg-surface);padding:10px 16px}
-@media(max-width:350px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.personal-editor .personal-row b{font-size:.78rem}}
+.personal-panel button.personal-primary{background:var(--accent-lens);color:var(--bg-surface);padding:10px 16px}
+@media(max-width:350px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .guide-tip{display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:.88rem;background:var(--glass);color:inherit;border:1px solid var(--glass-edge);border-radius:16px;margin-bottom:10px}.guide-tip button{margin-left:auto;flex:none;min-height:40px;font-weight:600}
