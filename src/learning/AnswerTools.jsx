@@ -1,6 +1,6 @@
 import {loadUserPreferences} from '../utils/preferences.js';
 import {concise,readOutput,evidence} from '../../shared/output.js';
-import {ArrowUpRight,GraduationCap} from 'lucide-react';
+import {ArrowUpRight,GraduationCap,Sparkles,Lightbulb,ListPlus,Bookmark,Share2,ChartLine,Brain,ArrowRight} from 'lucide-react';
 import {lazy,Suspense,useState,useEffect} from 'react';
 import {academic,detectIntent,usefulVideo} from '../../shared/search.js';
 import {currentOwner} from '../utils/identity.js';
@@ -83,12 +83,17 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
       setSaved(next.solutions.some(x=>x.answer===answer));
     }catch{setNotice('Could not save on this device.');}
   }
+  const extra=[...new Set([
+    ...(prefs.related?plan?.actions||[]:[]),...(!quick?['Shorter']:[]),
+    ...(kind==='specification'?['Full specifications']:[]),
+    ...(academic(kind)?['Another method','Try a harder problem']:[])
+  ])].filter(q=>!['Simplify','Show an example','More detail'].includes(q));
   return <div className="learning">
     {check&&<small>Numerical check · {check.input} ≈ {Number(check.value.toPrecision(12))}</small>}
     {plot&&<Suspense fallback={<small>Preparing graph…</small>}>
       {!graph?<small>Preparing visual…</small>:graph.visual?<Chart visual={graph.visual}/>:<small>No supported visual. Include the equation or labeled values.</small>}
     </Suspense>}
-    {prefs.practice&&!quick&&!task&&!hasTool&&active&&(metadata?.practice||academic(kind))&&<button className="practice-start" onClick={()=>start('practice')}><GraduationCap size={19}/>Practice similar questions</button>}
+    {prefs.practice&&!quick&&!task&&!hasTool&&active&&study&&<button className="practice-start" onClick={()=>start('practice')}><GraduationCap size={19}/>Practice similar questions</button>}
     {task&&<section>
       <h3>{task==='mcq'?'Quick quiz':'Practice Similar Questions'}</h3>
       {!practice?<small>Checking exercises…</small>:practice.items?.length?
@@ -98,15 +103,21 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
     </section>}
     {!restoring&&active&&(prefs.videos||/youtube|video/i.test(question))&&!quick&&topic.length>1&&usefulVideo(kind,question)&&<Videos key={topic} topic={topic} owner={owner} onAsk={onAsk} explicit={/\b(youtube|videos?)\b/i.test(question)}/>}
     {prefs.followups&&active&&!quick&&suggestions.length>0&&<div className="learn-chips"><h3>Ask a follow-up</h3>{suggestions.slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}><span dir="auto">{q}</span><ArrowUpRight size={16} aria-hidden="true"/></button>)}</div>}
-    <details><summary>Explore answer</summary>
-      {[...new Set([...(prefs.related?plan?.actions||[]:[]),'More detail',...(quick?[]:['Shorter','Explain more simply']),
-        ...(kind==='specification'?['Full specifications']:[]),...(academic(kind)?['Another method','Try a harder problem']:[])])].slice(0,5).map(q=>
-        <button key={q} onClick={()=>ask(q)}>{q}</button>)}
-      {study&&<><button onClick={()=>start('practice')}>Practice</button><button onClick={()=>start('mcq')}>Quick quiz</button></>}
-      {canPlot&&<button onClick={()=>showPlot(!plot)}>{plot?'Hide visual':'Visualize'}</button>}
-      <button onClick={save}>{saved?'Remove bookmark':'Save answer'}</button>
-      <button onClick={async()=>{try{if(navigator.share)await navigator.share({text:answer});else{await navigator.clipboard.writeText(answer);setNotice('Copied');}}catch{setNotice('Sharing cancelled.');}}}>Share</button>
-      <small>{notice}</small>
-    </details>
+    <div className="answer-actions" role="group" aria-label="Answer actions">
+      <div className="answer-cards">
+        <button type="button" onClick={()=>ask('Explain more simply')}><Sparkles aria-hidden="true"/>Simplify</button>
+        {prefs.examples&&<button type="button" className="answer-example" onClick={()=>ask('Show an example')}><Lightbulb aria-hidden="true"/>Show an example</button>}
+        <button type="button" onClick={()=>ask('More detail')}><ListPlus aria-hidden="true"/>More detail</button>
+        {canPlot&&<button type="button" aria-pressed={plot} onClick={()=>showPlot(!plot)}><ChartLine aria-hidden="true"/>{plot?'Hide visual':'Visualize'}</button>}
+        {study&&prefs.practice&&(quick||hasTool)&&<button type="button" onClick={()=>start('practice')}><GraduationCap aria-hidden="true"/>Practice</button>}
+        {study&&prefs.practice&&<button type="button" onClick={()=>start('mcq')}><Brain aria-hidden="true"/>Quick quiz</button>}
+        {extra.map(q=><button type="button" key={q} onClick={()=>ask(q)}><ArrowRight aria-hidden="true"/>{q}</button>)}
+      </div>
+      <div className="answer-utilities">
+        <button type="button" aria-label={saved?'Remove bookmark':'Save answer'} aria-pressed={!!saved} onClick={save}><Bookmark fill={saved?'currentColor':'none'}/></button>
+        <button type="button" aria-label="Share" onClick={async()=>{try{if(navigator.share)await navigator.share({text:answer});else{await navigator.clipboard.writeText(answer);setNotice('Copied');}}catch{setNotice('Sharing cancelled.');}}}><Share2/></button>
+      </div>
+    </div>
+    {notice&&<small role="status">{notice}</small>}
   </div>;
 }

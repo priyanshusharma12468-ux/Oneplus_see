@@ -90,5 +90,26 @@
 }
 .learn-chips button svg {flex:none;color:var(--text-secondary)}
 .learn-chips button:active {background:var(--bg-subtle)}
-.osee-answer .learning>details:last-child {background:transparent;border:none;padding:4px 0}
-.osee-answer .learning>details:last-child summary {padding:10px 0;color:var(--text-secondary);font-size:14px}
+
+.learning .answer-actions{display:flex;align-items:center;gap:6px;min-width:0;margin-top:12px;container-type:inline-size}
+.learning .answer-cards,.learning .answer-utilities{display:flex;gap:6px;align-items:center}
+.learning .answer-cards{min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;padding:3px 0}
+.learning .answer-actions button{flex:none;justify-content:center;gap:6px;min-height:42px;margin:0;padding:8px 11px;font-size:.81rem;font-weight:600;line-height:1.25;border-radius:14px;cursor:pointer;color:var(--text-primary);scroll-snap-align:start;transition:transform .16s ease}
+.learning .answer-cards button{--tone:#438af9;background:linear-gradient(125deg,color-mix(in srgb,var(--tone) 15%,transparent),color-mix(in srgb,var(--tone) 5%,transparent)),var(--bg-surface);border-color:color-mix(in srgb,var(--tone) 35%,transparent)}
+.learning .answer-cards button:first-child{--tone:#9963ff}
+.learning .answer-cards button.answer-example{--tone:#eea224}
+.learning .answer-cards svg{color:color-mix(in srgb,var(--tone) 82%,var(--text-primary))}
+.learning .answer-actions svg{flex:none;width:17px;height:17px}
+.learning .answer-utilities{margin-left:auto;gap:2px}
+.learning .answer-utilities button{width:40px;padding:0;background:transparent;border-color:transparent;color:var(--text-secondary)}
+.learning .answer-utilities button[aria-pressed=true]{color:var(--accent-lens)}
+.learning .answer-actions button:focus-visible{outline:2px solid var(--accent-lens);outline-offset:-2px}
+.learning .answer-actions button:active{transform:scale(.96)}
+@container(max-width:330px){
+  .learning .answer-actions .answer-cards button{padding:6px;gap:4px;font-size:.76rem;width:calc(56% - 3px);text-align:center;min-height:46px}
+  .learning .answer-actions .answer-cards button:first-child{width:calc(44% - 3px);white-space:nowrap;padding-inline:3px}
+  .learning .answer-actions .answer-utilities button{width:34px}
+  .learning .answer-actions .answer-cards svg{width:15px;height:15px}
+}
+
+@container(max-width:250px){.learning .answer-actions .answer-cards button{flex-direction:column;min-height:62px;padding:3px}}
