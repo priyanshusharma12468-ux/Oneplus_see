@@ -49,7 +49,7 @@ function extractGroundingSources(response, includeEvidence) {
   if (!Array.isArray(chunks)) return [];
   const seen = new Set();
   const sources = [];
-  for (const [index,chunk] of chunks.entries()) {
+  for (const chunk of chunks) {
     const web = chunk?.web;
     if (web?.uri && !seen.has(web.uri)) {
       seen.add(web.uri);
@@ -58,7 +58,7 @@ function extractGroundingSources(response, includeEvidence) {
         url: web.uri,
         origin: 'retrieved',
         ...(includeEvidence && {support: (metadata.groundingSupports || [])
-          .filter(item=>item.groundingChunkIndices?.includes(index))
+          .filter(item=>item.groundingChunkIndices?.some(i=>chunks[i]?.web?.uri===web.uri))
           .map(item=>item.segment?.text).filter(Boolean)}),
       });
     }

@@ -63,7 +63,7 @@ function clearShoppingHistory(){
   const shopping=scoped('luminous.shopping.v1');
   const saved=personalStorage().getItem(shopping);
   if(saved){
-    try{const {watch,alerts}=JSON.parse(saved);personalStorage().setItem(shopping,JSON.stringify({watch,alerts}))}
+    try{const {watch,alerts,saved:reports}=JSON.parse(saved);personalStorage().setItem(shopping,JSON.stringify({watch,alerts,saved:reports}))}
     catch{personalStorage().removeItem(shopping)}
   }
 }

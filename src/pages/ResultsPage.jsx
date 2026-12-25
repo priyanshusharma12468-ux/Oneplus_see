@@ -680,7 +680,7 @@ export default function ResultsPage() {
                 {typeof scan.confidence === 'number' && scan.confidence < .65 && (
                   <p>Identification is uncertain. Try a clearer photo of the label or another angle.</p>
                 )}
-                <button type="button" className="btn btn-ghost" onClick={()=>navigate('/profile/intelligence',{state:{subject:scan.title}})}>Correct identification</button>
+                {!scan.shoppingProducts&&<button type="button" className="btn btn-ghost" onClick={()=>navigate('/profile/intelligence',{state:{subject:scan.title}})}>Correct identification</button>}
               </div>
 
               {scan.isSample && (
@@ -1159,7 +1159,7 @@ export default function ResultsPage() {
 
               {!scan.autoTranslation && translationCard}
 
-              {!answer && <Sources sources={scan.sources}/>}
+              {!answer && (scan.shoppingProducts?scan.shoppingProducts.map(p=><section key={p.key}><h4>{p.model}</h4><Sources sources={scan.sources.filter(s=>s.title.startsWith(p.model+' · '))}/></section>):<Sources sources={scan.sources}/>)}
 
               {/* Quick Follow-Up Questions */}
               {!answer && Array.isArray(scan.suggestedQuestions) && scan.suggestedQuestions.length > 0 && (

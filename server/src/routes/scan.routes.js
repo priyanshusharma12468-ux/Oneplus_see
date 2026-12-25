@@ -15,7 +15,7 @@ import { listScansQuerySchema, scanIdParamSchema, scanRequestBodySchema } from '
 
 const router = Router();
 
-router.post('/smart-buy/research', publicAiRateLimiter, authMiddleware, shopping);
+router.post('/smart-buy/research', publicAiRateLimiter, authMiddleware, optionalUploadImageMiddleware, shopping);
 router.post('/smart-buy', publicAiRateLimiter, optionalUploadImageMiddleware, smartBuy);
 router.post('/camera-translate', publicAiRateLimiter, optionalUploadImageMiddleware, translate);
 router.get('/simulation/provider', editorInfo);

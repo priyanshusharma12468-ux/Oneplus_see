@@ -5,7 +5,7 @@ import {createApp} from '../src/app.js';
 import {config} from '../src/config/env.js';
 import {setAIProvider,getAIProvider} from '../src/services/aiProvider.service.js';
 import {requirements,amounts,rank,verify,secureUrl} from '../src/shopping/rank.js';
-import {storeRecords,evidence} from '../src/shopping/market.js';
+import {storeRecords,evidence,previewOffers} from '../src/shopping/market.js';
 
 const filters=requirements.parse({category:'laptops',max:70000,must:['OLED'],specs:[{name:'RAM',value:'16 GB'}]});
 const model='Example Model Z1';
@@ -121,4 +121,43 @@ test('interrupted ranking keeps already verified matches',async t=>{
   assert.equal(last.main[0].model,model);
   assert.equal(last.partial,false);
   assert.equal(last.incomplete,true);
+});
+
+test('variant, brand, exclusions and listing path guard against false matches',()=>{
+  assert.ok(!check({},{onlyBrand:'Other'}));
+  assert.ok(!check({},{without:['OLED']}));
+  for(const suffix of [' Pro',' 32GB',' Blue',' with 512GB storage']){
+    assert.ok(!check({}, {},[{...records[0],text:model+suffix+' from Shop costs ₹69,999.'},...records.slice(1)]));
+  }
+  assert.ok(!check({}, {},[{...records[0],url:'https://shop.example/search?q=model'},...records.slice(1)]));
+  assert.ok(!check({}, {},[records[0],{...records[1],text:model+' has 16GB storage and 4GB RAM with OLED.'}]));
+  assert.deepEqual(amounts('1.299,99 €','DE'),[1299.99]);
+  assert.equal(storeRecords({stores:[{title:model,name:'Shop',link:'https://shop.example/s?q=tv',price:'₹50',extracted_price:50}]},'IN').length,0);
+});
+test('strict natural language price limits survive extraction',async t=>{
+  mock(t,{generate:async()=>({parsedJson:{answer:'Checking laptop',filters:{category:'laptop',max:95000}}})});
+  const response=await send({task:'parse',filters:{},message:'Find a laptop under ₹80,000 for AI development'});
+  const row=JSON.parse(response.text.trim().split('\n').at(-1));
+  assert.equal(row.filters.max,79999.99);
+  assert.ok(row.filters.specs.some(x=>x.name==='RAM'));
+});
+test('a photo goes to extraction, never directly to seller research',async t=>{
+  let seen=false;
+  mock(t,{generate:async o=>{seen=o.image?.mimeType==='image/png';return {parsedJson:{answer:'Check the label',filters:{category:model}}}}});
+  const res=await request(app).post('/api/smart-buy/research').set('X-Luminous-Guest','e'.repeat(64))
+    .field('payload',JSON.stringify({task:'parse',filters:{},message:'Identify this label'}))
+    .attach('image',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a90AAAAASUVORK5CYII=','base64'),'label.png');
+  assert.equal(res.status,200);
+  assert.ok(seen);
+  assert.equal(JSON.parse(res.text.trim().split('\n').at(-1)).filters.category,model);
+});
+
+test('early retailer previews need a specific query, in-range price and matching configuration',()=>{
+  const r=requirements.parse({...filters,category:model});
+  const rows=storeRecords({stores:[{name:'Shop',title:model+' OLED 16GB RAM',link:'https://shop.example/item',extracted_price:69999,price:'₹69,999'}]},'IN');
+  assert.equal(previewOffers(rows,r).length,1);
+  assert.equal(previewOffers(rows,filters).length,0);
+  assert.equal(previewOffers(rows,{...r,max:50000,flexible:true}).length,0);
+  assert.equal(previewOffers(rows,{...r,specs:[{name:'RAM',value:'32 GB'}]}).length,0);
+  assert.equal(previewOffers(rows,r,[model]).length,0);
 });

@@ -184,6 +184,7 @@ export default function LibraryPage() {
           placeholder="Search your scans…" aria-label="Search scan history"/></label>
       </header>
       <div className="archive-filters">
+        <button onClick={()=>navigate('/shopping?saved=1')}>Shopping</button>
         {['all','saved','translate','compare','inside','liked','important'].map(id=>{
           const box=HISTORY_BOXES.find(b=>b.id===id);
           const Icon=box?.icon || (id==='translate'?Languages:Box);
