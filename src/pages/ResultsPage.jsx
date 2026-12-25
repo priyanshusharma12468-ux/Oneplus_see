@@ -1,3 +1,4 @@
+import {useActivity,useResume} from '../personal/useActivity.js';
 import {AdaptiveAnswer,Sources} from '../interfaces/AdaptiveAnswer.jsx';
 import Comparison from '../learning/Comparison.jsx';
 import AnswerTools from '../learning/AnswerTools.jsx';
@@ -266,7 +267,8 @@ export default function ResultsPage() {
   const [fetchError, setFetchError] = useState(null);
   const [collections, setCollections] = useState(() => loadScanCollections());
   const [prefs] = useState(() => loadUserPreferences());
-  const [expanded,setExpanded]=useState(false);
+  const resumeRow=useResume('results');
+  const [expanded,setExpanded]=useState(resumeRow?.data.expanded||false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [copiedOcr, setCopiedOcr] = useState(false);
   const [copiedQr, setCopiedQr] = useState(false);
@@ -282,6 +284,8 @@ export default function ResultsPage() {
   const [exportingPdf, setExportingPdf] = useState(false);
 
   const scan = initialScan || fetchedScan;
+  useActivity('results',scan&&!scan.isSample&&!scan.shoppingProducts?{kind:'results',scan:scan.scanId||scan.id,expanded}:null,
+    scan?.title||'Scan result','.osee-result-scroll',resumeRow,Boolean(scan));
   const currentScanKey = scan?.scanId || scan?.id || id || 'default';
   const isSaved = collections.saved.includes(currentScanKey);
   const isLiked = collections.liked.includes(currentScanKey);
@@ -646,7 +650,7 @@ export default function ResultsPage() {
               <div><Sparkles size={17} aria-hidden="true"/><span dir="auto">{question}</span></div>
               <AdaptiveAnswer highlight id={currentScanKey} question={question} answer={answer} output={scan.output}
                 sources={scan.sources} images={[scan.imageUrl,scan.secondImageUrl]}/>
-              <AnswerTools output={scan.output} responseId={currentScanKey} sources={scan.sources} key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
+              <AnswerTools restoring={Boolean(resumeRow)} output={scan.output} responseId={currentScanKey} sources={scan.sources} key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
                 onAsk={q=>navigate('/chat?scanId='+encodeURIComponent(currentScanKey)+'&auto=1&q='+encodeURIComponent((q+' — '+question).slice(0,3900)))}/>
             </section>}
 

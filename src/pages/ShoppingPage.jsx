@@ -1,3 +1,5 @@
+import {dismiss} from '../personal/activity.js';
+import {useActivity,useResume} from '../personal/useActivity.js';
 import {url as safeUrl} from '../../shared/interfaces.js';
 import {fields,rank,refine,localRequest,budgetFrom} from '../../shared/shopping.js';
 import {useEffect,useRef,useState} from 'react';
@@ -31,24 +33,43 @@ function Session({owner}){
   const location=useLocation();
   const [prior]=useState(()=>returnState?.owner===owner&&returnState.key===location.key&&returnState.until>timestamp()?returnState:null);
   useEffect(()=>{returnState=null},[]);
-  const seed=prior?.r||(location.state?.owner===owner?location.state.filters:null);
+  const resumeRow=useResume('shopping');
+  const restored=resumeRow?.data;
+  const seed=restored?.filters||prior?.r||(location.state?.owner===owner?location.state.filters:null);
   const {notify}=useNotifications();
   const [shelf,setShelf]=useState(loadShelf);
   const [r,setR]=useState(()=>({...blank,...seed,specs:fields(seed?.category||'',seed?.specs)}));
-  const [query,setQuery]=useState('');
-  const [report,setReport]=useState(prior?.report||empty);
+  const [query,setQuery]=useState(restored?.query||'');
+  const [snapshot]=useState(()=>{
+    if(!restored)return null;
+    const saved=shelf.saved.find(s=>s.at===restored.reportAt);
+    if(saved)return saved;
+    const main=shelf.watch.filter(item=>item.region===r.region&&restored.selected.includes(item.product.key)).map(item=>item.product);
+    return main.length?{report:{main}}:null;
+  });
+  const [reportAt,setReportAt]=useState(snapshot?.at);
+  const [report,setReport]=useState(snapshot?{...empty,...snapshot.report,notice:'Saved prices · refresh to check current offers.'}:prior?.report||empty);
   const [status,setStatus]=useState('');
   const [taskType,setTaskType]=useState('');
-  const [searched,setSearched]=useState(Boolean(prior));
+  const [searched,setSearched]=useState(Boolean(prior||snapshot));
   const [error,setError]=useState('');
-  const [panel,setPanel]=useState(location.search==='?saved=1'?'Watchlist':'Search');
+  const [panel,setPanel]=useState(restored?.panel||(location.search==='?saved=1'?'Watchlist':'Search'));
   const [limit,setLimit]=useState(3);
-  const [chat,setChat]=useState(false);
+  const [chat,setChat]=useState(restored?.chat||false);
   const [log,setLog]=useState(prior?.log||[]);
-  const [question,setQuestion]=useState('');
-  const [selected,setSelected]=useState([]);
+  const [question,setQuestion]=useState(restored?.question||'');
+  const [selected,setSelected]=useState(()=>restored?.selected.filter(key=>[...report.main,...report.stretch].some(p=>p.key===key))||[]);
   const [hidden,setHidden]=useState(prior?.hidden||[]);
-  const [collection,setCollection]=useState('');
+  const [collection,setCollection]=useState(restored?.collection||'');
+  const hasWork=Boolean(query||question||panel!=='Search'||Object.entries(blank).some(([k,v])=>Array.isArray(v)?r[k]?.length:r[k]!==v));
+  const hadWork=useRef(Boolean(restored));
+  useEffect(()=>{
+    if(!hasWork&&hadWork.current&&owner===currentOwner())dismiss('shopping:current');
+    hadWork.current=hasWork;
+  },[hasWork,owner]);
+  useActivity('shopping',hasWork?{
+    kind:'shopping',filters:r,query,question,panel,collection,selected,reportAt,chat
+  }:null,r.category||'Shopping '+panel,'.shopping-scroll',resumeRow);
   const [feedback,setFeedback]=useState(false);
   const request=useRef(null);
   const results=useRef(null);
@@ -67,7 +88,7 @@ function Session({owner}){
     try{storeShelf(next,owner)}catch{setError('Device storage full. Changes are only available until you leave.')}
   }
   function reset(filters){
-    setLimit(3);setSearched(false);setR({...blank,...filters});setReport(empty);setSelected([]);setError('');setHidden([]);setFeedback(false);
+    setReportAt(undefined);setLimit(3);setSearched(false);setR({...blank,...filters});setReport(empty);setSelected([]);setError('');setHidden([]);setFeedback(false);
   }
   function open(filters){
     reset(filters);setPanel('Search');setChat(false);setLog([]);setQuery('');
@@ -90,11 +111,12 @@ function Session({owner}){
   function saveReport(){
     const snapshot={filters:r,at:timestamp(),report:{main:report.main.filter(p=>!hidden.includes(p.key)),stretch:report.stretch.filter(p=>!hidden.includes(p.key)),reasons:[],summary:hidden.length?'':report.summary}};
     if(shelf.saved.length>=10){setError('Remove a saved report before saving another.');return}
-    update({...shelf,saved:[snapshot,...shelf.saved]});
+    update({...shelf,saved:[snapshot,...shelf.saved]});setReportAt(snapshot.at);
     setCollection('');setPanel('Watchlist');
   }
   function reopen(filters,data,at){
     open(filters);
+    if(typeof at==="number")setReportAt(at);
     setSearched(true);
     setReport({...empty,...data,notice:'Saved prices from '+new Date(at).toLocaleString()+'. Refresh to check current offers.'});
   }
@@ -301,7 +323,7 @@ function Session({owner}){
           <Link to="/profile/intelligence">Enable memory in Intelligence Center first →</Link>}
         <p>With permission, filters from the past seven days, saved choices and feedback help tailor research. Turning this off clears shopping history and feedback. Explicit bookmarks stay on this device.</p>
         {shelf.history.map((f,i)=><button key={i} className="shop-glass shop-row" onClick={()=>{const filters={...f};delete filters.at;open(filters)}}>{f.category}<small>{f.max?money(f.region,f.max):f.region} · Reopen</small></button>)}
-        <button onClick={()=>{forgetShopping();update({...shelf,history:[],rejected:[]});setLog([]);setQuestion('');setQuery('');reset(blank);cache.current=null}}>Delete history and feedback</button>
+        <button onClick={()=>{forgetShopping();dismiss('shopping:current');update({...shelf,history:[],rejected:[]});setLog([]);setQuestion('');setQuery('');reset(blank);cache.current=null}}>Delete history and feedback</button>
       </>}
     </div>
     {panel==='Search'&&<div className="shop-actions">

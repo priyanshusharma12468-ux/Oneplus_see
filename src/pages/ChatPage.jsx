@@ -1,3 +1,6 @@
+import {loadUserPreferences} from '../utils/preferences.js';
+import {useActivity,useResume} from '../personal/useActivity.js';
+import {dismiss,activityId} from '../personal/activity.js';
 import {concise} from '../../shared/output.js';
 import {lazy,Suspense} from 'react';
 import {requestedTool,revision,textOnly} from '../../shared/interfaceIntent.js';
@@ -69,18 +72,29 @@ export default function ChatPage() {
   });
 
   const template=searchParams.get('tool');
-  const [library,setLibrary]=useState(false);
+  const row=useResume('chat');
+  const [restoring,setRestoring]=useState(Boolean(row));
+  const [prefs]=useState(loadUserPreferences);
+  useEffect(()=>{if(sending)queueMicrotask(()=>setRestoring(false))},[sending]);
+  const [library,setLibrary]=useState(searchParams.has('library'));
   const last=messages.at(-1)?.role==='assistant'?messages.length-1:messages.length-2;
   const reply=messages[last];
   const question=messages[last-1]?.content||'';
-  const wantsTool=reply?.role==='assistant'&&!concise(question)&&!textOnly(question)&&(requestedTool(question)||reply.metadata?.learning?.interactive||
+  const wantsTool=reply?.role==='assistant'&&!concise(question)&&!textOnly(question)&&(requestedTool(question)||(prefs.examples&&reply.metadata?.learning?.interactive)||
     revision.test(question)&&messages.slice(0,last-1).some(m=>m.metadata?.learning?.interactive||m.role==='user'&&requestedTool(m.content)));
   const [noteError,setNoteError]=useState('');
-  const [draft, setDraft] = useState(autoSend ? '' : initialQuestion);
+  const [draft, setDraft] = useState(autoSend?'':row?.data.draft||initialQuestion);
   const [fetchedScan, setFetchedScan] = useState(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
   const chatMessagesRef = useRef(null);
-  const followLatest = useRef(true);
+  const followLatest = useRef(!row);
+  const activity={kind:'chat',conversation:activeConversationId||undefined,scan:attachedScanId||undefined,draft};
+  useActivity('chat',activeConversationId||draft?activity:null,activeConversationId?conversations.find(c=>c.id===activeConversationId)?.title||'AI conversation':'Unsent question',
+    '.chat-messages',row,!sending&&(!activeConversationId||Boolean(messages.length)));
+  useEffect(()=>{
+    if(row&&/not found|expired|deleted/i.test(error||'')&&!messages.length)dismiss(row.id);
+    if(!draft&&!activeConversationId&&!sending&&!library&&row?.data.draft&&!row.data.conversation)dismiss(row.id);
+  },[row,error,messages.length,draft,activeConversationId,sending,library]);
   const fileInputRef = useRef(null);
   const autoSentRef = useRef(false);
 
@@ -149,10 +163,10 @@ export default function ChatPage() {
     const text = draft;
     const photoFile = attachedFile;
     const photoUrl = attachedPreviewUrl;
-    setDraft('');
     clearAttachedImage();
     followLatest.current = true;
-    await sendMessage(text, photoFile, photoUrl);
+    const sent=await sendMessage(text, photoFile, photoUrl);
+    if(sent){setDraft(value=>value===text?'':value);dismiss(activityId(activity));}
   };
 
   const renderHistoryList = (onPicked) => (
@@ -165,7 +179,7 @@ export default function ChatPage() {
         onClick={() => {
           followLatest.current=true;
           setLibrary(false);
-          startNewChat(null);
+          setRestoring(false);setDraft('');startNewChat(null);
           onPicked?.();
         }}
       >
@@ -185,7 +199,7 @@ export default function ChatPage() {
             onClick={() => {
               followLatest.current=true;
               setLibrary(false);
-              loadConversationMessages(conv.id);
+              setRestoring(true);setDraft('');loadConversationMessages(conv.id);
               onPicked?.();
             }}
             className={`sidebar-link ${activeConversationId === conv.id ? 'active' : ''}`}
@@ -249,12 +263,12 @@ export default function ChatPage() {
 
             {(starter||library||wantsTool)&&<div hidden={sending}><Suspense fallback={<small>Preparing tools…</small>}>
               <Workbench key={activeConversationId||'new'} template={starter} library={library} onClose={()=>setLibrary(false)}
-                request={wantsTool?{id:reply.id,question,answer:reply.content}:null} onAsk={q=>sendMessage(q)}/>
+                request={wantsTool&&!restoring?{id:reply.id,question,answer:reply.content}:null} onAsk={q=>sendMessage(q)}/>
             </Suspense></div>}
             {!sending&&wantsTool&&Array.isArray(attachedScan?.comparison?.metrics)&&<Suspense fallback={null}>
               <Comparison metrics={attachedScan.comparison.metrics}/>
             </Suspense>}
-            {!sending && messages.at(-1)?.role==='assistant' && <AnswerTools key={messages.at(-1).id}
+            {!sending && messages.at(-1)?.role==='assistant' && <AnswerTools restoring={restoring} key={messages.at(-1).id}
               output={reply.metadata?.output} sources={reply.metadata?.sources} responseId={reply.id} hasTool={wantsTool} question={messages.at(-2)?.content||''} answer={messages.at(-1).content}
               metadata={messages.at(-1).metadata?.learning} suggestions={messages.at(-1).metadata?.suggestedQuestions||suggestedQuestions}
               onAsk={q=>{followLatest.current=true;sendMessage(q);}}/>}
@@ -364,7 +378,7 @@ export default function ChatPage() {
               enterKeyHint="send"
               placeholder={attachedFile ? 'Ask about this photo...' : empty ? 'Ask Luminous…' : 'Ask a follow-up…'}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={e=>{setDraft(e.target.value);if(!e.target.value&&!activeConversationId)dismiss(activityId(activity));}}
               disabled={sending}
             />
             <button

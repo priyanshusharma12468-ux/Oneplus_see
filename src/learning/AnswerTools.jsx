@@ -1,3 +1,4 @@
+import {loadUserPreferences} from '../utils/preferences.js';
 import {concise,readOutput,evidence} from '../../shared/output.js';
 import {ArrowUpRight,GraduationCap} from 'lucide-react';
 import {lazy,Suspense,useState,useEffect} from 'react';
@@ -32,7 +33,7 @@ function useActivity(task,question,answer,revision){
   return response?.task===task&&response.revision===revision?response.result:null;
 }
 
-export default function AnswerTools({question,answer,metadata,output,sources,responseId,onAsk,suggestions=[],active=true,hasTool=false}){
+export default function AnswerTools({restoring=false,question,answer,metadata,output,sources,responseId,onAsk,suggestions=[],active=true,hasTool=false}){
   const [check,setCheck]=useState(null);
   useEffect(()=>{
     let active=true;
@@ -40,6 +41,7 @@ export default function AnswerTools({question,answer,metadata,output,sources,res
       calculate('arithmetic',question).then(value=>{if(active)setCheck(value);});
     return ()=>{active=false;};
   },[question]);
+  const [prefs]=useState(loadUserPreferences);
   const plan=readOutput(output,question,true);
   const quick=concise(question)||plan?.depth==='quick';
   const kind=plan?.intent||metadata?.intent||detectIntent(question);
@@ -51,7 +53,7 @@ export default function AnswerTools({question,answer,metadata,output,sources,res
   const [saved,setSaved]=useState(()=>readMind().solutions?.some(x=>x.answer===answer));
   const [task,start]=useState('');
   const [revision,refresh]=useState(0);
-  const [plot,showPlot]=useState(active&&!quick&&canPlot&&(metadata?.visual||/\b(graph|plot|chart)\b/i.test(question)));
+  const [plot,showPlot]=useState(!restoring&&active&&!quick&&canPlot&&((prefs.visuals!=='Text first'&&metadata?.visual)||/\b(graph|plot|chart)\b/i.test(question)));
   const graph=useActivity(plot?'visual':'',question,answer,0);
   const practice=useActivity(task,question,answer,revision);
   const [notice,setNotice]=useState('');
@@ -86,7 +88,7 @@ export default function AnswerTools({question,answer,metadata,output,sources,res
     {plot&&<Suspense fallback={<small>Preparing graph…</small>}>
       {!graph?<small>Preparing visual…</small>:graph.visual?<Chart visual={graph.visual}/>:<small>No supported visual. Include the equation or labeled values.</small>}
     </Suspense>}
-    {!quick&&!task&&!hasTool&&active&&(metadata?.practice||academic(kind))&&<button className="practice-start" onClick={()=>start('practice')}><GraduationCap size={19}/>Practice similar questions</button>}
+    {prefs.practice&&!quick&&!task&&!hasTool&&active&&(metadata?.practice||academic(kind))&&<button className="practice-start" onClick={()=>start('practice')}><GraduationCap size={19}/>Practice similar questions</button>}
     {task&&<section>
       <h3>{task==='mcq'?'Quick quiz':'Practice Similar Questions'}</h3>
       {!practice?<small>Checking exercises…</small>:practice.items?.length?
@@ -94,10 +96,10 @@ export default function AnswerTools({question,answer,metadata,output,sources,res
       <button onClick={()=>refresh(revision+1)} disabled={!practice}>Generate another set</button>
       <button onClick={()=>start('')}>Close</button>
     </section>}
-    {active&&!quick&&topic.length>1&&usefulVideo(kind,question)&&<Videos key={topic} topic={topic} owner={owner} onAsk={onAsk} explicit={/\b(youtube|videos?)\b/i.test(question)}/>}
-    {active&&!quick&&suggestions.length>0&&<div className="learn-chips"><h3>Ask a follow-up</h3>{suggestions.slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}><span dir="auto">{q}</span><ArrowUpRight size={16} aria-hidden="true"/></button>)}</div>}
+    {!restoring&&active&&(prefs.videos||/youtube|video/i.test(question))&&!quick&&topic.length>1&&usefulVideo(kind,question)&&<Videos key={topic} topic={topic} owner={owner} onAsk={onAsk} explicit={/\b(youtube|videos?)\b/i.test(question)}/>}
+    {prefs.followups&&active&&!quick&&suggestions.length>0&&<div className="learn-chips"><h3>Ask a follow-up</h3>{suggestions.slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}><span dir="auto">{q}</span><ArrowUpRight size={16} aria-hidden="true"/></button>)}</div>}
     <details><summary>Explore answer</summary>
-      {[...new Set([...(plan?.actions||[]),'More detail',...(quick?[]:['Shorter','Explain more simply']),
+      {[...new Set([...(prefs.related?plan?.actions||[]:[]),'More detail',...(quick?[]:['Shorter','Explain more simply']),
         ...(kind==='specification'?['Full specifications']:[]),...(academic(kind)?['Another method','Try a harder problem']:[])])].slice(0,5).map(q=>
         <button key={q} onClick={()=>ask(q)}>{q}</button>)}
       {study&&<><button onClick={()=>start('practice')}>Practice</button><button onClick={()=>start('mcq')}>Quick quiz</button></>}

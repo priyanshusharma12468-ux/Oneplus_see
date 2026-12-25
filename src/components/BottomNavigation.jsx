@@ -3,7 +3,7 @@ import { Clock, ScanLine, Settings, User } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Scan', icon: ScanLine, tone:'blue', end: true },
+  { to: '/scan', label: 'Scan', icon: ScanLine, tone:'blue', end: true },
   { to: '/history', label: 'History', icon: Clock, tone:'violet' },
   { to: '/profile', label: 'Profile', icon: User, tone:'green' },
   { to: '/settings', label: 'Settings', icon: Settings, tone:'pink' },

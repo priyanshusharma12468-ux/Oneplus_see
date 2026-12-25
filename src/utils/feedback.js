@@ -106,6 +106,7 @@ export function triggerFeedback(type = 'tap', { force = false } = {}) {
   }
 
   const prefs = force ? {} : loadUserPreferences();
+  if((type==='shutter'&&!prefs.shutterFeedback)||(type==='success'&&!prefs.successFeedback)||(['tap','toggle'].includes(type)&&!prefs.buttonFeedback)){if(!force)return;}
   if (prefs.hapticsEnabled !== false) triggerHaptic(type, true);
   if (prefs.soundEffectsEnabled !== false) playFeedbackSound(type, true);
 }

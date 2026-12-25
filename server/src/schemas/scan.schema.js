@@ -9,7 +9,7 @@ const interests={
   Engineering:'components, design and mechanical tradeoffs',
 };
 const styles={simple:'Use everyday words and explain jargon.',professional:'Use a clear professional overview.',
-  technical:'Give precise technical detail with relevant units.',auto:'Adapt vocabulary and depth to the subject.'};
+  academic:'Explain with formal definitions, evidence and assumptions.',technical:'Give precise technical detail with relevant units.',auto:'Adapt vocabulary and depth to the subject.'};
 export function explanationGuidance({interests:choices=[],explanationStyle='auto'}){
   const focus=choices.map(key=>interests[key]).join('; ');
   return '\n'+styles[explanationStyle]+(focus?' Prioritize relevant details on '+focus+'.':'')+

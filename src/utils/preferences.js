@@ -1,8 +1,10 @@
-import { scoped, personalStorage } from '../utils/identity.js';
+import {personalDefaults,sanitize} from '../../shared/personal.js';
+import { currentOwner, scoped, personalStorage } from '../utils/identity.js';
 const PREFS_KEY = 'osee_user_preferences';
 
 export const DEFAULT_USER_PREFS = {
   displayName: '',
+  cloudSync:false,
   interests: [],
   explanationStyle: 'auto',
   performance: 'balanced',
@@ -20,7 +22,7 @@ export const DEFAULT_USER_PREFS = {
   glanceLevel: 'ultra',
   hapticsEnabled: true,
   soundEffectsEnabled: true,
-  responseDetailLevel: 'concise',
+  ...personalDefaults,
   defaultTranslateLanguage: 'Hindi',
 };
 
@@ -34,6 +36,11 @@ export function performanceProfile(){
 export function applyPreferenceEffects(prefs) {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.glance = prefs.glanceEffectEnabled ? 'on' : 'off';
+    const root=document.documentElement;
+    for(const key of ['accent','typeScale','motion','glass'])root.dataset['user'+key[0].toUpperCase()+key.slice(1)]=prefs[key];
+    const dark=prefs.theme==='dark'||(prefs.theme==='system'&&globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    root.dataset.theme=dark?'dark':'light';
+    document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',dark?'#000000':'#ffffff');
     configure(prefs);
   }
 }
@@ -46,6 +53,7 @@ export function loadUserPreferences() {
     return {
       ...DEFAULT_USER_PREFS,
       ...(parsed && typeof parsed === 'object' ? parsed : {}),
+      ...personalDefaults,...sanitize(parsed),
       ...(['simulate','nutrition'].includes(parsed?.defaultMode) ? {defaultMode:'auto'} : {}),
     };
   } catch {
@@ -53,15 +61,25 @@ export function loadUserPreferences() {
   }
 }
 
-export function saveUserPreferences(patch) {
+export function saveUserPreferences(patch,remote=false) {
   const next = {
     ...loadUserPreferences(),
     ...patch,
+    ...sanitize(patch),
   };
   try {
     personalStorage().setItem(scoped(PREFS_KEY), JSON.stringify(next));
   } catch {
     // Ignore storage failures
+  }
+  if(!remote&&typeof window!=='undefined')window.dispatchEvent?.(new Event('luminous-local-preferences'));
+  if(patch.restoreDrafts===false||patch.restoreActivity===false){
+    const owner=currentOwner();
+    import('../personal/activity.js').then(module=>{
+      if(owner!==currentOwner())return;
+      if(!loadUserPreferences().restoreActivity)module.clearActivities();
+      else if(!loadUserPreferences().restoreDrafts)module.clearDrafts();
+    });
   }
   applyPreferenceEffects(next);
   if (typeof window !== 'undefined') {
@@ -71,15 +89,5 @@ export function saveUserPreferences(patch) {
 }
 
 export function resetUserPreferences() {
-  const next = { ...DEFAULT_USER_PREFS, displayName: loadUserPreferences().displayName };
-  try {
-    personalStorage().setItem(scoped(PREFS_KEY), JSON.stringify(next));
-  } catch {
-    // Ignore storage failures
-  }
-  applyPreferenceEffects(next);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('osee-prefs-changed', { detail: next }));
-  }
-  return next;
+  return saveUserPreferences({...DEFAULT_USER_PREFS,displayName:loadUserPreferences().displayName});
 }

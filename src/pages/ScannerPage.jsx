@@ -1,3 +1,4 @@
+import {useActivity,useResume} from '../personal/useActivity.js';
 import AskVoice from '../live/AskVoice.jsx';
 import { cameraState } from '../logo/AIStateController.js';
 import { LuminousMark, StatusMark } from '../components/LuminousMark.jsx';
@@ -26,7 +27,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
@@ -62,6 +63,7 @@ const primaryModes = OSEE_MODES.filter(({id}) => ['auto', 'compare', 'inside'].i
 export default function ScannerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const reloading=useLocation().key==='default' && performance.getEntriesByType?.('navigation')[0]?.type==='reload';
   const [initialPrefs] = useState(() => loadUserPreferences());
   const motionLevel = useAnimationPerformance();
   const prefersReducedMotion = motionLevel === 'reduced' || motionLevel === 'performance';
@@ -118,7 +120,8 @@ export default function ScannerPage() {
   const [translationTarget,setTranslationTarget] = useState(initialPrefs.defaultTranslateLanguage);
   const [translationPrefill, setTranslationPrefill] = useState(null);
   const [exploring, setExploring] = useState(['inside','translate'].includes(mode) && searchParams.has('saved'));
-  const [compareLayout, setCompareLayout] = useState('single');
+  const resumeRow=useResume('compare');
+  const [compareLayout, setCompareLayout] = useState(resumeRow?.data.mode||'single');
   const [compareSlots, setCompareSlots] = useState({
     A: { file: null, url: null },
     B: { file: null, url: null },
@@ -126,8 +129,9 @@ export default function ScannerPage() {
   const [activeCompareSlot, setActiveCompareSlot] = useState('A');
   const compareSlotInputRef = useRef(null);
   const uploadTargetSlotRef = useRef('A');
-  const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
-  const [showPromptBar, setShowPromptBar] = useState(Boolean(searchParams.get('prompt')));
+  const [prompt, setPrompt] = useState(resumeRow?.data.draft||searchParams.get('prompt') || '');
+  useActivity(mode,mode==='compare'?{kind:'compare',mode:compareLayout,draft:prompt}:null,'Camera comparison',null,resumeRow);
+  const [showPromptBar, setShowPromptBar] = useState(Boolean(resumeRow?.data.draft||searchParams.get('prompt')));
   const [toolsOpen, setToolsOpen] = useState(false);
   const [bright, setBright] = useState(false);
   const hdrOn = cameraActive && bright;
@@ -362,13 +366,13 @@ export default function ScannerPage() {
     } else if (searchParams.get('upload') === '1') {
       fileInputRef.current?.click();
     } else if (
-      initialPrefs.autoStartCamera &&
+      !reloading && !searchParams.has('idle') && initialPrefs.autoStartCamera &&
       navigator?.mediaDevices?.getUserMedia
     ) {
       startCamera();
     }
     return stopCamera;
-  }, [searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera]);
+  }, [reloading, searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera]);
 
   const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
   const bothCompareSlotsReady = Boolean(compareSlots.A.file && compareSlots.B.file);
@@ -734,6 +738,7 @@ export default function ScannerPage() {
             className="osee-cam-popover osee-cam-popover--right camera-shortcuts"
           >
             {() => <>
+              <button className="osee-cam-popover-item" data-tool="home" onClick={()=>navigate('/home')}>Home</button>
               <button className="osee-cam-popover-item" data-tool="profile" onClick={()=>navigate('/profile')}><User size={16}/> Profile</button>
               <button
                 type="button"

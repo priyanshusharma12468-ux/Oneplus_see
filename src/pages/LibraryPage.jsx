@@ -1,3 +1,4 @@
+import {useActivity,useResume} from '../personal/useActivity.js';
 import {currentOwner} from '../utils/identity.js';
 import '../styles/account.css';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
@@ -100,7 +101,9 @@ export default function LibraryPage() {
   const initialTab = searchParams.get('tab');
   const activeBox = HISTORY_BOXES.some(box=>box.id===initialTab) ? initialTab : 'all';
   const [shown,setShown]=useState(24);
-  const [search, setSearch] = useState('');
+  const row=useResume('history');
+  const [search,setSearch]=useState(row?.data.query||'');
+  useActivity('history',{kind:'history',tab:activeBox,query:search},activeBox==='all'?'Scan history':activeBox+' collection','.osee-app-scroll',row,!loading);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -209,7 +212,7 @@ export default function LibraryPage() {
             activeBox !== 'all' && scans.length > 0 ? (
               <ScanButton onClick={() => handleSelectBox('all')}>Show All History</ScanButton>
             ) : (
-              <ScanButton onClick={() => navigate('/')}>Open Scan</ScanButton>
+              <ScanButton onClick={() => navigate('/scan')}>Open Scan</ScanButton>
             )
           }
         />

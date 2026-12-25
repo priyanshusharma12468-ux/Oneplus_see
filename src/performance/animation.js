@@ -8,7 +8,8 @@ let ceiling = 2;
 let started, sample, retry, previous, slow = 0, healthy = 0;
 
 export function animationQuality() {
-  if (media?.matches) return 'reduced';
+  if (media?.matches || globalThis.document?.documentElement?.dataset?.userMotion==='Minimal') return 'reduced';
+  if(globalThis.document?.documentElement?.dataset?.userMotion==='Reduced')return 'performance';
   const tier = quality() === profiles.high ? 2 : quality() === profiles.saver ? 0 : 1;
   return levels[Math.min(tier, ceiling)];
 }
@@ -144,6 +145,7 @@ export function installMotion() {
   restore();
   visibility();
   document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('osee-prefs-changed', change);
   media?.addEventListener?.('change', change);
   document.addEventListener('pointerdown', down, {passive:true, capture:true});
   document.addEventListener('pointerup', release, true);
@@ -158,6 +160,7 @@ export function installMotion() {
     for (const animation of running) animation.cancel();
     running.clear();
     document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('osee-prefs-changed', change);
     media?.removeEventListener?.('change', change);
     document.removeEventListener('pointerdown', down, true);
     document.removeEventListener('pointerup', release, true);

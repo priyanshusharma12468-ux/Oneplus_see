@@ -1,44 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ThemeContext } from './themeContextValue.js';
+import {useLayoutEffect,useMemo,useState} from 'react';
+import {ThemeContext} from './themeContextValue.js';
+import {loadUserPreferences,saveUserPreferences,applyPreferenceEffects} from '../utils/preferences.js';
+import {useAuth} from './authContextValue.js';
+import {useEffect} from 'react';
 
-const STORAGE_KEY = 'osee_theme_preference';
-
-export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY) || 'light';
-    } catch {
-      return 'light';
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage failures
-    }
-
-    const applyTheme = () => {
-      const resolved =
-        theme === 'system'
-          ? window.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light'
-          : theme;
-      document.documentElement.setAttribute('data-theme', resolved);
-    };
-
-    applyTheme();
-
-    if (theme === 'system') {
-      const media = window.matchMedia('(prefers-color-scheme: dark)');
-      media.addEventListener('change', applyTheme);
-      return () => media.removeEventListener('change', applyTheme);
-    }
-    return undefined;
-  }, [theme]);
-
-  const value = useMemo(() => ({ theme, setTheme }), [theme]);
+export function ThemeProvider({children}){
+  const {user}=useAuth();
+  const [theme,set]=useState(()=>loadUserPreferences().theme);
+  useLayoutEffect(()=>{
+    const media=matchMedia('(prefers-color-scheme: dark)');
+    function refresh(){const p=loadUserPreferences();set(p.theme);applyPreferenceEffects(p)}
+    function onChange(e){set(e.detail.theme)}
+    refresh();
+    media.addEventListener('change',refresh);
+    window.addEventListener('osee-prefs-changed',onChange);
+    return ()=>{window.removeEventListener('osee-prefs-changed',onChange);media.removeEventListener('change',refresh)};
+  },[]);
+  useEffect(()=>{
+    if(!user||user.isLocal)return;
+    let stop,done=false;
+    import('../personal/sync.js').then(m=>{if(!done)stop=m.startSync(user.id)});
+    return ()=>{done=true;stop?.()};
+  },[user]);
+  const value=useMemo(()=>({theme,setTheme:theme=>saveUserPreferences({theme})}),[theme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -1,3 +1,5 @@
+import {dismiss} from '../personal/activity.js';
+import {useActivity,useResume} from '../personal/useActivity.js';
 import {Component,Suspense,useState,useRef,useEffect,useMemo} from 'react';
 import {Bookmark,Copy,Expand,RotateCcw,Undo2,Minimize,Share2,Download} from 'lucide-react';
 import {createPortal} from 'react-dom';
@@ -123,7 +125,18 @@ function Panel({state,apply,save,history,restore,revise,busy,onAsk}){
 export default function Workbench({request,template,onAsk,library=false,onClose}){
   const [owner]=useState(currentOwner);
   const [saved,setSaved]=useState(readTools);
-  const [state,set]=useState(()=>template?starter(template):null);
+  const row=useResume('tools');
+  const [state,set]=useState(()=>{
+    const savedTool=saved.find(x=>x.spec.id===row?.data.tool);
+    let draft;
+    try{draft=snapshot.safeParse(row?.data.values)}catch{return savedTool||null}
+    if(draft.success&&draft.data.spec.id===row?.data.tool)return draft.data;
+    return savedTool||(template?starter(template):null);
+  });
+  const [removed,setRemoved]=useState(null);
+  const stored=saved.find(x=>x.spec.id===state?.spec.id);
+  const isSaved=Boolean(stored);
+  useActivity('tools',state&&removed!==state.spec.id?{kind:'tools',tool:state.spec.id,saved:isSaved,values:stored===state?undefined:state}:null,state?.spec.plan.title,null,row);
   const [history,versions]=useState([]);
   const [busy,wait]=useState(false);
   const [status,notice]=useState(template&&!state?'Unknown tool. Ask a question below to create one.':'');
@@ -147,7 +160,7 @@ export default function Workbench({request,template,onAsk,library=false,onClose}
   function save(entry,copy=false){
     try{
       const next=copy?{...entry,spec:{...entry.spec,id:crypto.randomUUID(),plan:{...entry.spec.plan,title:(entry.spec.plan.title.slice(0,110)+' copy')}}}:entry;
-      setSaved(saveTool(owner,next.spec.id,next));notice(copy?'Copy saved in this browser.':'Saved in this browser.');
+      setSaved(saveTool(owner,next.spec.id,next));setRemoved(null);notice(copy?'Copy saved in this browser.':'Saved in this browser.');
     }catch{notice('Unable to save. Check your inputs and browser storage.');}
   }
   useEffect(()=>{
@@ -196,7 +209,7 @@ export default function Workbench({request,template,onAsk,library=false,onClose}
       {!saved.length&&<p>Save a calculator or activity to reopen it here.</p>}
       {saved.map(entry=><div className="gi-rail" key={entry.spec.id}>
         <button onClick={()=>{stop();versions([]);apply(snapshot.parse(entry),false);notice('');}}>{entry.spec.plan.title}</button>
-        <button onClick={()=>{if(confirm('Remove this saved tool?'))setSaved(saveTool(owner,entry.spec.id));}}>Remove</button></div>)}</div>}
+        <button onClick={()=>{if(confirm('Remove this saved tool?')){setSaved(saveTool(owner,entry.spec.id));setRemoved(entry.spec.id);dismiss('tools:'+entry.spec.id);}}}>Remove</button></div>)}</div>}
     {busy&&<div className="gi-rail" role="status"><LuminousMark state="processing"/>Preparing your tool…<button onClick={stop}>Cancel</button></div>}
     {status&&<p role="status">{status}</p>}
     {state&&<Panel key={state.spec.id} {...{state,apply,save,history,restore,busy,onAsk}} revise={text=>change({id,text})}/>}

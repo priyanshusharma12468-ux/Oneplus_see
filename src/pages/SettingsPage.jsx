@@ -1,3 +1,4 @@
+import Personalization from '../personal/Personalization.jsx';
 import { useAnimation } from '../hooks/useAnimation.js';
 import {StorageSettings} from '../components/StorageSettings.jsx';
 import { useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ import '../styles/account.css';
 
 const topics=['Technology','Education','Shopping','Travel','Food','Science','Fashion','Nature','Engineering'];
 const categories=[
+  ['custom','Personalization',Palette,'violet','Shortcuts, continuity, appearance and answers'],
   ['personal','Personal Intelligence',Sparkles,'violet','Your interests and explanation style'],
   ['performance','Performance & battery',BatteryCharging,'green','Camera quality, analysis and motion'],
   ['storage','Storage & offline',HardDrive,'blue','Downloads, saved images and cache'],
@@ -129,6 +131,7 @@ export default function SettingsPage(){
     raf=requestAnimationFrame(measure);
     return ()=>cancelAnimationFrame(raf);
   },[section]);
+  useEffect(()=>{const update=e=>setPrefs(e.detail);window.addEventListener('osee-prefs-changed',update);return ()=>window.removeEventListener('osee-prefs-changed',update)},[]);
   const profile=profiles[prefs.performance] || profiles.balanced;
   const category=categories.find(([id])=>id===section);
   if(section && !category) return <Navigate replace to="/settings"/>;
@@ -157,6 +160,7 @@ export default function SettingsPage(){
         <Choices label="Theme" value={theme} options={[['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]]} onChange={setTheme}/>
       </section>
       {[
+        ['Your experience',['custom']],
         ['Camera and AI',['camera','intelligence','personal']],
         ['Look and feel',['appearance','feedback']],
         ['Device and privacy',['performance','storage','data']],
@@ -180,6 +184,7 @@ export default function SettingsPage(){
           </div>
         </section>)}
     </>}
+    {section==='custom'&&<Personalization prefs={prefs} setPrefs={setPrefs} toggle={toggle}/>}
     {section==='personal' && <>
       <section><h2>What interests you?</h2>
         <p className="settings-help">Choose any topics. Luminous will prioritize them when they fit your scan.</p>
@@ -190,7 +195,7 @@ export default function SettingsPage(){
         })}</div>
       </section>
       <section><h2>Explanation style</h2><div className="account-glass">
-        {[['auto','Adapt to the object'],['simple','Simple and beginner-friendly'],['professional','Professional and informative'],['technical','Technical and detailed']].map(([id,label])=>
+        {[['auto','Adapt to the object'],['simple','Simple and beginner-friendly'],['professional','Professional and informative'],['technical','Technical and detailed'],['academic','Academic']].map(([id,label])=>
           <button className="account-row" key={id} aria-pressed={prefs.explanationStyle===id} onClick={()=>change('explanationStyle',id)}>
             <span className="account-copy">{label}</span>{prefs.explanationStyle===id && <Check/>}
           </button>)}</div>
@@ -229,7 +234,7 @@ export default function SettingsPage(){
     </>}
     {section==='intelligence' && <>
       <section><h2>Answer detail</h2>
-        <Choices label="Answer detail" value={prefs.responseDetailLevel} options={[['concise','Concise'],['detailed','Detailed']]}
+        <Choices label="Answer detail" value={prefs.responseDetailLevel} options={[['adaptive','Adaptive'],['concise','Concise'],['balanced','Balanced'],['detailed','Detailed']]}
           onChange={v=>change('responseDetailLevel',v)}/>
       </section>
       <section><h2>Translation</h2>

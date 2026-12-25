@@ -1,3 +1,4 @@
+import {aiDefaults} from '../../shared/personal.js';
 import { currentOwner, personalStorage, scoped } from '../utils/identity.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 
@@ -178,7 +179,7 @@ export async function intelligentRequest(kind, query, send) {
   if(kind==='chat'&&state.enabled&&state.format){
     memories=[{kind:'preference',text:'Preferred explanation style when relevant: '+state.format},...memories].slice(0,3);
   }
-  const options = {memories,survey,...answerPreferences(state)};
+  const options = {memories,survey,...answerPreferences(state),presentation:aiDefaults(loadUserPreferences())};
   let result;
   try {
     result = await send(options);

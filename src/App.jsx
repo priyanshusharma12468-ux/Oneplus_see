@@ -1,6 +1,8 @@
+import {resume,destination} from './personal/activity.js';
+import './personal/personal.css';
 import { installMotion } from './performance/animation.js';
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell.jsx';
 import { SkeletonLoader } from './components/SkeletonLoader.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
@@ -10,6 +12,18 @@ import { ThemeProvider } from './context/ThemeContext.jsx';
 import { triggerFeedback } from './utils/feedback.js';
 
 
+function ResumeGuard({children}){
+  const {pathname,search}=useLocation();
+  const valid=useMemo(()=>{
+    const params=new URLSearchParams(search);
+    if(!params.has('resume'))return true;
+    const row=resume(params.get('resume'));
+    return row&&destination(row)===pathname+search;
+  },[pathname,search]);
+  return valid?children:<Navigate replace to="/home"/>;
+}
+
+const Home=lazy(()=>import('./personal/Home.jsx'));
 const ShoppingPage = lazy(()=>import('./pages/ShoppingPage.jsx'));
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
 const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
@@ -56,16 +70,17 @@ export default function App() {
   }, []);
 
   return (
-    <ThemeProvider>
-      <NotificationProvider>
-        <AuthProvider>
+    <NotificationProvider>
+      <AuthProvider>
+        <ThemeProvider>
           <BrowserRouter>
             <Suspense fallback={<PageFallback />}>
-              <Routes>
+              <ResumeGuard><Routes>
                 <Route path="/shopping" element={<ShoppingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
-                <Route path="/" element={<ScannerPage />} />
+                <Route path="/" element={<Home />} />
+                <Route path="/home" element={<Home />} />
                 <Route path="/scan" element={<ScannerPage />} />
                 <Route path="/results" element={<ResultsPage />} />
                 <Route path="/results/:id" element={<ResultsPage />} />
@@ -82,12 +97,12 @@ export default function App() {
                 </Route>
 
                 <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              </Routes></ResumeGuard>
             </Suspense>
             <ToastContainer />
           </BrowserRouter>
-        </AuthProvider>
-      </NotificationProvider>
-    </ThemeProvider>
+        </ThemeProvider>
+      </AuthProvider>
+    </NotificationProvider>
   );
 }
