@@ -24,7 +24,7 @@ test('progress retains flags and identifiers only',()=>{
   assert.ok(!first(null,state));
 });
 test('all steps use registered lesson ids and internal destinations',()=>{
-  assert.equal(courses.core.length,7);
+  assert.deepEqual(courses.core,['camera','ai-search','buy','compare','library','personalization']);
   for(const [name,ids] of Object.entries(courses)){
     assert.equal(new Set(ids).size,ids.length);
     for(const id of ids){

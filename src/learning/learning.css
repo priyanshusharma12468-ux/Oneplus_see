@@ -72,7 +72,7 @@
 .osee-answer>div:first-child {border:0;margin-bottom:10px;padding:0}
 .osee-answer .answer-highlight {
   border-radius:16px;padding:14px 16px;margin-bottom:16px;
-  background:linear-gradient(115deg,#7865ff1c,#38b5e00a);
+  background:var(--accent-lens-soft);
   border:1px solid #8071ed33;
 }
 .answer-highlight>strong,.osee-answer .learn-chips h3 {
@@ -80,7 +80,7 @@
   color:var(--text-secondary);margin:0 0 6px;font-weight:700;
 }
 .answer-highlight[data-short=true] .ai-prose p {font-size:22px;line-height:1.35;font-weight:650;letter-spacing:-.025em;margin:0}
-.learning .practice-start {gap:9px;min-height:46px;background:linear-gradient(115deg,#624edb,#4535ae);color:white;border:0}
+.learning .practice-start {gap:9px;min-height:46px;background:var(--action);color:white;border:0}
 .learning .practice-start svg {color:inherit}
 .learning .learn-chips {margin:16px 0 6px;gap:0}
 .learning .learn-chips button {

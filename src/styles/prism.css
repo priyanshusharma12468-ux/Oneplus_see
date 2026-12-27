@@ -3,8 +3,8 @@
   --rim:1px solid var(--glass-edge);
   --pane:var(--glass);
   --glint:var(--glass-shadow);
-  --selected:linear-gradient(140deg,#087591,#084961);
-  --shine:inset 0 1px 8px #27e6ff73,0 0 10px #00d9ff44;
+  --selected:var(--action);
+  --shine:var(--action-shadow);
 }
 .prism.osee-app-frame,.prism-camera.osee-mobile-viewport {
   background:var(--bg-page);
@@ -110,15 +110,15 @@
 .prism-camera .prism-suggestion svg {color:var(--aqua);fill:currentColor}
 .prism-camera .osee-shutter-row {width:76%;max-width:340px;padding:0;justify-content:space-between}
 .prism-camera button.osee-shutter-ring {
-  width:82px;height:82px;padding:5px;border:4px solid #60eaff;background:#17496b;
-  border-radius:50%;box-shadow:0 0 19px #00cfffaa,inset 0 1px 3px #001627;
+  width:82px;height:82px;padding:5px;border:4px solid #ffbd8b;background:#673b2b;
+  border-radius:50%;box-shadow:0 0 19px #df874a66,inset 0 1px 3px #391e16;
 }
 .prism-camera .osee-shutter-ring .osee-shutter-glow {display:none}
 .prism-camera .osee-shutter-ring .osee-shutter-inner {
-  width:100%;height:100%;background:linear-gradient(145deg,#fff,#d1e2f6);border:1px solid white;
+  width:100%;height:100%;background:linear-gradient(145deg,#fff,#ffe8d7);border:1px solid white;
 }
 .prism-camera .osee-shutter-row :is(.osee-gallery-thumb,.osee-cam-sidebtn) {width:48px;height:48px}
-.prism-camera .osee-reticle-corner {border-color:var(--aqua);filter:drop-shadow(0 0 4px #00ccff)}
+.prism-camera .osee-reticle-corner {border-color:#86f6ff;filter:drop-shadow(0 0 4px #00ccff)}
 .prism-camera[data-active=false] .osee-focus-frame {display:none}
 .prism-camera[data-active=false] .osee-reticle-stage {color:var(--text-primary)}
 .prism-camera .osee-zoom-stack {opacity:.85}
@@ -173,7 +173,7 @@
 .prism .account-glass {border-radius:21px;overflow:hidden}
 .explorer {gap:18px;justify-content:center;padding:4px}
 .portrait {width:30%;max-width:112px;flex:none;aspect-ratio:1;display:grid;place-items:center;font-size:32px;
-  background:linear-gradient(145deg,#268fb1,#113356);border-radius:50%;border:2px solid var(--aqua);box-shadow:0 0 15px #00cfff70;overflow:hidden}
+  background:var(--action);border-radius:50%;border:2px solid var(--aqua);box-shadow:var(--action-shadow);overflow:hidden}
 .portrait img {width:100%;height:100%;object-fit:cover}
 .explorer>div+div {display:grid;gap:8px;justify-items:start;min-width:0}
 .explorer h1 {font-size:24px;letter-spacing:-.025em;overflow-wrap:anywhere;max-width:100%}
@@ -209,7 +209,7 @@
 }
 .prism-camera .camera-shortcuts [data-tool=profile] {--ink:#0888a6}
 .prism-camera .prism-tools .osee-hdr-pill svg {color:#ffc967}
-.prism-camera .osee-reticle-stage .osee-reticle-corner {border-color:var(--aqua);filter:drop-shadow(0 0 4px #00ccff)}
+.prism-camera .osee-reticle-stage .osee-reticle-corner {border-color:#86f6ff;filter:drop-shadow(0 0 4px #00ccff)}
 .prism-camera .osee-camera-bottom .osee-capture-mode {position:relative}
 .prism-camera .osee-zoom-stack {color:var(--text-primary);background:var(--pane)}
 .prism .prism-profile .identity-invite a:not(.identity-primary) {color:var(--text-primary);background:#ffffff1f}
@@ -241,12 +241,12 @@
   -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
 }
 .prism .osee-minimal-nav-item {color:var(--text-secondary)}
-:root .prism .osee-minimal-nav .osee-minimal-nav-item.active {
-  color:var(--text-primary);background:color-mix(in srgb,var(--tile) 9%,transparent);
+:root:where([data-user-accent=Spectrum],:not([data-user-accent])) .prism .osee-minimal-nav .osee-minimal-nav-item.active {
+  color:var(--action-ink);background:var(--action-soft);
   font-weight:650;
 }
 [data-theme=light] .prism .osee-minimal-nav-item.active span:last-child {
-  color:color-mix(in srgb,var(--tile) 80%,black);
+  color:inherit;
 }
 .prism .profile-grid.profile-pair {grid-template-columns:1fr 1fr}
 .prism .profile-pair .account-glass {display:flex;justify-content:center;align-items:center;gap:8px}
@@ -289,28 +289,15 @@
 .prism-camera .camera-shortcuts button[data-tool] svg:first-child {color:white}
 [data-theme=light] .prism-camera .prism-tools .osee-hdr-pill svg {color:#895600}
 
-/* Keep the mobile video legible. The aurora belongs to the page behind glass. */
+/* Keep camera glass translucent and the page underneath softly lit. */
 :root[data-theme=light][data-glance=on] {
-  --glass:linear-gradient(125deg,#ffffff85,transparent 55%),#ffffffad;
-  --glass-edge:#2432571a;
-  --glass-shadow:inset 0 1px 1px #fff,0 6px 18px #2432570b;
-  --text-secondary:#495569;
-  --text-tertiary:#596578;
-  --glow-strength:18%;
+  --glass:linear-gradient(125deg,#ffffff90,transparent 55%),#fffdfbc9;
+  --glass-edge:#69412d24;
+  --glass-shadow:inset 0 1px 1px #fff,0 6px 18px #63301d0d;
+  --glow-strength:22%;
 }
-:root[data-theme=light][data-glance=on][data-glance-level=ultra] {--glow-strength:30%}
-:root[data-theme=light][data-glance=on] .osee-app-frame {
-  background:
-    radial-gradient(ellipse 80% 43% at 0 0,color-mix(in srgb,#25bef7 var(--glow-strength),transparent),transparent),
-    radial-gradient(ellipse 68% 39% at 100% 0,color-mix(in srgb,#b568fa var(--glow-strength),transparent),transparent),
-    radial-gradient(ellipse 75% 46% at 5% 100%,#5ce2ce33,transparent),
-    radial-gradient(ellipse 75% 38% at 100% 85%,#ffaddc30,transparent),white;
-}
-[data-theme=light] :is(.prism,.prism-camera) {
-  --aqua:#5242bc;
-  --selected:linear-gradient(125deg,#6856df,#4933a9);
-  --shine:inset 0 1px 3px #ffffff80,0 3px 10px #4a36b033;
-}
+:root[data-theme=light][data-glance=on][data-glance-level=ultra] {--glow-strength:34%}
+:root[data-glance=on] .osee-app-frame:not(.nova) {background:var(--page-wash)}
 [data-theme=light] .prism-camera .osee-camera-bottom--look {background:linear-gradient(transparent,#ffffff47)}
 [data-theme=light] .prism-camera {--pane:linear-gradient(130deg,#ffffff70,transparent 60%),#ffffffd9}
 [data-theme=light] .prism-camera .mode-window button.osee-capture-mode.active {color:white}
@@ -326,7 +313,10 @@
 [data-tone=gold] {--tile:#bd640d}
 [data-tone=green] {--tile:#0b8371}
 [data-tone=purple] {--tile:#9041bf}
-.account-badge,.feature-icon,.osee-minimal-nav .osee-nav-icon-circle.active {
+.osee-minimal-nav .osee-nav-icon-circle.active {
+  color:white;background:var(--action);box-shadow:var(--action-shadow)
+}
+.account-badge,.feature-icon {
   color:white;
   background:linear-gradient(145deg,#ffffff42,transparent 56%,#0000000a),var(--tile);
   box-shadow:inset 0 1px 2px #ffffff85,inset 0 -1px 2px #0a163620,

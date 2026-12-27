@@ -1,13 +1,12 @@
 .see-through {
   --st-border: color-mix(in srgb, var(--text-primary) 13%, transparent);
-  --st-blue: #126c84;
+  --st-blue: var(--accent-lens);
   color: var(--text-primary);
   background: var(--bg-page);
   padding: var(--safe-top) 0 var(--safe-bottom);
   overflow-y: auto;
   font-size: 14px;
 }
-[data-theme=dark] .see-through { --st-blue: #7de4ff; }
 .see-through :is(button,select,.st-upload,input:not([type=range])) {
   display: inline-flex;
   align-items: center;
@@ -27,7 +26,7 @@
 .see-through button:active { scale: .96; }
 .see-through svg { width: 17px; height: 17px; }
 .see-through button[aria-pressed=true] {
-  background: linear-gradient(145deg,#106883,#16466f);
+  background: var(--action);
   border-color: #54cbea80;
   color: #fff;
   box-shadow: inset 0 1px 2px #a8eaff6e;
@@ -146,7 +145,7 @@
 .see-through .st-tools button {gap:3px;font-size:12px}
 .mesh-flow h2,.mesh-flow h3 {letter-spacing:-.035em;margin:0}
 .mesh-flow p {color:var(--text-secondary);line-height:1.5;margin:0}
-.mesh-flow progress {width:100%;height:7px;accent-color:#7965ff}
+.mesh-flow progress {width:100%;height:7px;accent-color:var(--accent-lens)}
 .angle-camera {display:grid;gap:12px;justify-items:center;text-align:center}
 .angle-preview {
   position:relative;isolation:isolate;overflow:hidden;border-radius:24px;
@@ -188,7 +187,7 @@
 .mesh-flow summary {font-weight:650;cursor:pointer;padding:5px}
 .mesh-flow section button {width:100%;margin-top:5px}
 .mesh-stage {width:100%;height:clamp(230px,39dvh,480px);border-radius:24px;touch-action:none;background:radial-gradient(ellipse,#263955,#091426)}
-.mesh-slider input {width:60%;accent-color:#7560e9}
+.mesh-slider input {width:60%;accent-color:var(--accent-lens)}
 .st-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .st-options button {
   min-height:43px;

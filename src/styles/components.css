@@ -298,8 +298,8 @@
 }
 
 .chat-bubble-row.user .chat-bubble {
-  background: var(--accent-primary);
-  color: var(--text-inverse);
+  background: var(--action-soft);
+  color: var(--action-ink);
   border-bottom-right-radius: 6px;
 }
 
@@ -1520,7 +1520,7 @@
   font-size:14px;
   font-weight:650;
   white-space:nowrap;
-  background:linear-gradient(135deg,#7563e9,#5037bb 85%);
+  background:var(--action);
   box-shadow:inset 0 1px 2px #ffffff75,0 3px 10px #5037bb35;
 }
 .result-divider {flex:none;width:1px;height:22px;background:var(--text-secondary);opacity:.28}
@@ -3629,8 +3629,7 @@
 
 /* Translucent controls share the camera's directional rim and touch highlight. */
 :root:not([data-glance=off]) .osee-mobile-viewport:is(.simulation,.see-through) {
-  background:radial-gradient(ellipse at top left,#8e76ff30,transparent 55%),
-    radial-gradient(ellipse at bottom right,#27cde025,transparent 56%),var(--bg-page);
+  background:var(--page-wash);
   --editor-glass:color-mix(in srgb,var(--bg-surface) 46%,transparent);
 }
 :root:not([data-glance=off]) .osee-mobile-viewport :is(.st-panel,.vs-prompt,.st-tools) {

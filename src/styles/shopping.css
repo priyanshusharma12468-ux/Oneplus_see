@@ -19,8 +19,8 @@
 .shopping button {border:1px solid var(--line);border-radius:22px;background:#dceaff0a;padding:8px 12px;justify-content:center}
 .shopping button:active {scale:.97}
 .shopping button:disabled {opacity:.52;cursor:default}
-.shopping button[aria-pressed=true],.shopping .shop-ai {background:#26bce51c;box-shadow:inset 0 1px 4px #80dfff21;color:var(--blue);border-color:#52cde2a1}
-.shopping button.shop-primary {background:linear-gradient(115deg,#94f4ec,#8fe1ff 52%,#c2b4ff);color:#081e33;min-height:46px;font-size:14px;font-weight:700}
+.shopping button[aria-pressed=true],.shopping .shop-ai {background:var(--accent-lens-soft);color:var(--blue);border-color:var(--action-edge)}
+.shopping button.shop-primary {background:var(--action-soft);color:var(--action-ink);border-color:var(--action-edge);min-height:46px;font-size:14px;font-weight:700}
 .shop-row {justify-content:space-between}
 .shopping header,.shopping nav {padding:0 14px 10px}
 .shopping nav button {flex:1;min-height:36px}
@@ -42,7 +42,7 @@
 .shopping textarea {resize:vertical}
 .shopping label,.shop-divider {display:grid;gap:6px;font-size:12px;color:var(--text-secondary);min-width:0;font-weight:550}
 .shopping label input {font-weight:400}
-.shop-divider {color:var(--mint);text-transform:uppercase;letter-spacing:.12em;border-top:1px solid var(--line);padding-top:14px}
+.shop-divider {color:var(--blue);text-transform:uppercase;letter-spacing:.12em;border-top:1px solid var(--line);padding-top:14px}
 .shopping .shop-row select {width:auto;font-size:12px;padding:7px;border-radius:20px;flex:none}
 .shop-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .shop-chips button {display:inline-flex;min-height:30px;font-size:12px;background:#a387fa1c;color:var(--blue);margin:6px 4px 0 0}
@@ -56,7 +56,7 @@
 .shopping .shop-chat {position:absolute;z-index:3;bottom:calc(74px + var(--safe-bottom));left:10px;right:10px;max-height:65%;background:var(--bg-surface);box-shadow:0 15px 65px #0009}
 .shop-chat>div+div {min-height:0;overflow:auto}
 .shop-chat p {padding:9px 12px;border-radius:14px;margin:6px 0;background:#fff1}
-.shop-chat p:nth-child(even){color:var(--blue);background:#229cbe1c}
+.shop-chat p:nth-child(even){color:var(--blue);background:var(--accent-lens-soft)}
 .shopping .shop-chat input {flex:1}
 .shop-results {scroll-margin-top:12px}
 .shop-results iframe {width:100%;border:none;height:78px}

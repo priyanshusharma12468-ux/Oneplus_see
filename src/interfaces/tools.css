@@ -1,4 +1,4 @@
-.gi-host{--tool:var(--ask-ink,#6052cf);display:grid;gap:10px;min-width:0;container-type:inline-size;color:var(--text-primary);font-size:14px;line-height:1.45}
+.gi-host{--tool:var(--ask-ink,var(--accent-lens));display:grid;gap:10px;min-width:0;container-type:inline-size;color:var(--text-primary);font-size:14px;line-height:1.45}
 .gi-host .gi-panel{display:grid;min-width:0;gap:12px;padding:16px;border:1px solid var(--border-subtle);border-radius:24px;background:linear-gradient(148deg,color-mix(in srgb,var(--tool) 9%,var(--bg-surface)),var(--ask-glass));box-shadow:var(--ask-rim);overflow-wrap:anywhere}
 .gi-host :is(h3,p,figure){margin:0}
 .gi-host header,.gi-rail,.gi-host form{display:flex;align-items:center;gap:7px}

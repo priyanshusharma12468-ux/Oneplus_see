@@ -51,7 +51,7 @@
 }
 .tr-language-list button span {font-size:13px;color:var(--text-secondary)}
 .tr-language-list button[aria-pressed=true] {
-  color:white;border-color:#b3a7ff;background:linear-gradient(125deg,#6552ce,#4433a9);
+  color:white;border-color:var(--action-edge);background:var(--action);
   box-shadow:inset 0 1px 1px #ffffff42;
 }
 .tr-language-list button[aria-pressed=true] span {color:#f0edff}
@@ -88,7 +88,7 @@
 }
 .osee-mobile-viewport.translator {
   padding:var(--safe-top) 0 var(--safe-bottom);
-  background:radial-gradient(ellipse at 10% 0%,#7972ec36,transparent 58%),radial-gradient(ellipse at bottom right,#20d4cb25,transparent 55%),var(--bg-page)
+  background:var(--page-wash)
 }
 .translator header {padding:12px 15px;font-size:18px}
 .tr-scroll {overflow:auto;display:flex;flex-direction:column;gap:14px;padding:6px 16px 30px}

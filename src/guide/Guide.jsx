@@ -1,5 +1,8 @@
+import {Writing} from './Writing.jsx';
+import {Journey,Finish} from './Journey.jsx';
+import './journey.css';
 import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Link,Navigate,useNavigate,useParams} from 'react-router-dom';
+import {Link,Navigate,useLocation,useNavigate,useParams} from 'react-router-dom';
 import {ArrowLeft,ArrowRight,Check,ChevronRight,Pause,RotateCcw,Volume2,X} from 'lucide-react';
 import {LuminousMark} from '../components/LuminousMark.jsx';
 import {useAuth} from '../context/authContextValue.js';
@@ -17,8 +20,7 @@ function Center({user}){
   const paused=Object.hasOwn(courses,state.course)&&courses[state.course].includes(state.paused);
   return <main className="guide guide-center" tabIndex={-1}>
     <Link to="/settings"><ArrowLeft size={16}/> Settings</Link>
-    <div className="guide-line"><LuminousMark size={44}/><h1 ref={heading} tabIndex={-1}>Help &amp; tutorials</h1></div>
-    <p>Explore Luminous with local samples. No permissions or AI credits needed.</p>
+    <div className="guide-line"><LuminousMark size={44}/><div ref={heading} tabIndex={-1}><Writing title="Help & tutorials" caption="Try a feature with sample data."/></div></div>
     {paused&&<Link className="primary" to={route(state.course,state.paused)}>Resume · {steps[state.paused].title}</Link>}
     <Link className="guide-row" to={route('core')}><RotateCcw/>{state.started?'Replay':'Start'} guided tour {state.completed&&<Check/>}<ChevronRight/></Link>
     <h2>Explore a feature</h2>
@@ -74,7 +76,9 @@ function Tour({user,course,id}){
   const [prefs]=useState(loadUserPreferences);
   const minimal=matchMedia('(prefers-reduced-motion: reduce)').matches||prefs.motion!=='Full'||prefs.performance==='saver';
   const success=id==='ready';
-  const jump=to=>navigate(to,{replace:true});
+  const lesson=useLocation().state?.lesson;
+  const nested=course!=='core'&&courses.core.includes(lesson);
+  const jump=to=>navigate(to,{replace:true,state:nested?{lesson}:null});
   useEffect(()=>{
     const fail=()=>notice(true);
     window.addEventListener('guide-local-only',fail);
@@ -82,7 +86,7 @@ function Tour({user,course,id}){
   },[]);
   useLayoutEffect(()=>{
     if(success){title.current?.focus();return;}
-    save(user,course==='core'?{offered:true,started:true,course,paused:id}:{offered:true,course,paused:id});
+    if(!nested)save(user,course==='core'?{offered:true,started:true,course,paused:id}:{offered:true,course,paused:id});
     title.current?.closest('.guide-card')?.scrollTo(0,0);
     title.current?.focus({preventScroll:true});
     const view=window.visualViewport;
@@ -93,40 +97,60 @@ function Tour({user,course,id}){
     }
     resize();view?.addEventListener('resize',resize);view?.addEventListener('scroll',resize);
     return ()=>{view?.removeEventListener('resize',resize);view?.removeEventListener('scroll',resize)};
-  },[id,course,user,success]);
+  },[id,course,user,success,nested]);
   function exit(skip=false){
+    if(nested)return jump(route("core",lesson));
     if(skip)save(user,{paused:null,skipped:course==='core'||read(user).skipped});
     jump(skip?'/home':'/guide');
+  }
+  function back(){
+    if(!index){exit();return}
+    jump(route(course,ids[index-1]));
   }
   function next(missing=false){
     const last=missing?read(user).last:id;
     if(index<ids.length-1){
-      save(user,{last});jump(route(course,ids[index+1]));return;
+      if(!nested)save(user,{last});
+      jump(route(course,ids[index+1]));return;
     }
     if(missing){exit();return}
     if(course==='core'){
       save(user,{paused:null,last,completed:true,skipped:false});
       if(!user)try{sessionStorage.setItem('guide-finished','1')}catch{/* optional */}
-    }else save(user,{paused:null,last,done:[...read(user).done,course]});
+    }else{
+      const done=[...read(user).done,course];
+      save(user,nested?{done}:{paused:null,last,done});
+      if(nested)return jump(route('core',lesson));
+    }
     jump(route(course,'ready'));
   }
-  useEffect(()=>{
+  const keyboardIndex=useRef(index);
+  useLayoutEffect(()=>{keyboardIndex.current=index},[index,course]);
+  useLayoutEffect(()=>{
     function key(e){
       if(success||e.defaultPrevented||e.target.closest('dialog,input,select,textarea')||document.querySelector('dialog[open]'))return;
       if(e.key==='Escape')exit();
+      if(course==='core'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+        e.preventDefault();
+        const from=keyboardIndex.current;
+        const to=from+(e.key==='ArrowLeft'?-1:1);
+        if(!ids[to])return;
+        keyboardIndex.current=to;
+        if(to>from)save(user,{last:ids[from]});
+        jump(route(course,ids[to]));
+        return;
+      }
       if(e.key==='ArrowRight')next();
-      if(e.key==='ArrowLeft'&&index)jump(route(course,ids[index-1]));
+      if(e.key==='ArrowLeft'&&index)back();
     }
     document.addEventListener('keydown',key);
     return ()=>document.removeEventListener('keydown',key);
   });
-  if(success)return <main className="guide guide-center guide-finish">
-    <div className="guide-orb"><LuminousMark size={82}/><Check/></div>
-    <h1 ref={title} tabIndex={-1}>You're ready to explore.</h1>
-    <Link replace className="primary" to="/home">Open Luminous</Link>
-    <Link replace to="/guide">Explore more tutorials</Link>
-    <Link replace to={route(course)}>Replay from the start</Link>
-  </main>;
+  if(success)return <Finish heading={title}/>;
+  if(course==='core')return <Journey {...{id,index,root,title,exit,next,back,Voice,choose:i=>{
+    if(i===index+1)next();
+    else jump(route(course,ids[i]));
+  }}}/>;
   const Icon=step.Icon;
   return <main ref={root} className="guide guide-stage" data-simple={minimal}>
     <header className="guide-line"><LuminousMark size={30} lightweight/><b>Luminous</b><small>Sample only</small>
@@ -136,8 +160,8 @@ function Tour({user,course,id}){
     </section>
     <section className="guide-card" aria-label="Tour controls" data-guide-card="">
       <div key={id} className="guide-description">
-        <div className="guide-line"><Icon/><h2 tabIndex={-1} ref={title}>{step.title}</h2><small>{index+1} / {ids.length}</small></div>
-        <p aria-live="polite">{step.description}</p>
+        <div className="guide-line"><Icon/><div tabIndex={-1} ref={title}><Writing title={step.title} caption={step.description}/></div><small>{index+1} / {ids.length}</small></div>
+
         <div className="guide-line guide-voice"><Voice text={step.title+'. '+step.description}/>
           <button onClick={()=>exit()}><Pause size={14}/>Pause tour</button>
         </div>

@@ -14,7 +14,7 @@ import {recent,dismiss,destination,suggested} from './activity.js';
 
 const icons={emi:Calculator,cgpa:GraduationCap,pendulum:Orbit,chat:MessageCircle,camera:Camera,shopping:ShoppingBag,history:History,compare:Columns2,translate:Languages,inside:Box,tools:Wrench,saved:Bookmark,liked:Heart,collections:Star,results:Camera};
 function Icon({id}){
-  const Glyph=icons[id];
+  const Glyph=icons[id]||History;
   return <Glyph aria-hidden="true" className="feature-icon" data-tone={shortcuts[id]?.[2]||'blue'}/>;
 }
 export function Grid({ids,preview=false,onTry,home=false}){
@@ -77,8 +77,7 @@ function ExplorerHeader(){
   const avatar=user?.user_metadata?.avatar_url;
   const {notifications}=useNotifications();
   const [open,toggle]=useState(false);
-  return <>
-    <header className="explorer-bar">
+  return <header className="explorer-bar">
       <LuminousMark size={31} lightweight/><b>Luminous</b>
       <button aria-label="Notifications" aria-expanded={open} onClick={()=>toggle(!open)}><Bell/></button>
       <Link className="explorer-avatar" aria-label="Profile" to="/profile">{avatar&&<img src={avatar} alt="" referrerPolicy="no-referrer"/>}</Link>
@@ -87,18 +86,19 @@ function ExplorerHeader(){
         <strong>Notifications</strong>
         {notifications.length?notifications.map(n=><p key={n.id}>{n.title} {n.message}</p>):<p>No new notifications</p>}
       </div>}
-    </header>
-    <div className="explorer-intro"><small>Your AI Explorer</small>
+    </header>;
+}
+function Intro(){
+  return <div className="explorer-intro"><small>Your AI Explorer</small>
       <h1>Understand<br/>the world around <span>you</span></h1>
-    </div>
-  </>;
+    </div>;
 }
 function RecentLink({row}){
   const [image]=useState(()=>row?.data.scan&&loadLocalScans().find(scan=>scan.id===row.data.scan)?.imageUrl);
-  return <Link className="explorer-recent" to={row?destination(row):'/guide/compare/compare'}>
-    <span className="recent-art">{row&&(image?.startsWith('data:image/')?<img src={image} alt=""/>:<Icon id={row.data.kind}/>)}</span>
-    <span><strong>{row?.title||'Laptop Comparison'}</strong>
-      <small>{row?new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Example · 2 items'}</small></span>
+  return <Link className="explorer-recent" to={row?destination(row):'/history'}>
+    <span className="recent-art">{!row?<History/>:(image?.startsWith('data:image/')?<img src={image} alt=""/>:<Icon id={row.data.kind}/>)}</span>
+    <span><strong>{row?.title||'Scan history'}</strong>
+      <small>{row?new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'View past scans'}</small></span>
     <ArrowRight/>
   </Link>;
 }
@@ -132,6 +132,7 @@ export default function Home(){
   return <div className="osee-app-stage"><main className="osee-app-frame personal-home nova">
     <div className="nova-scroll" id="explorer-top">
     <ExplorerHeader/>
+    <Intro/>
     <FeatureSearch/>
       <section>
         <div className="personal-row"><h2>Quick Actions</h2><button aria-label="Edit shortcuts" onClick={()=>setEdit(true)}><SlidersHorizontal size={16}/> Customize</button></div>
@@ -151,6 +152,7 @@ export default function Home(){
       </Link>
       {tools&&<dialog className="explorer-tools" aria-label="Tools" ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>setTools(false)}>
         <div className="personal-row"><h2>Tools</h2><button aria-label="Close tools" onClick={()=>setTools(false)}><X/></button></div>
+        <ExplorerHeader/>
         <Grid home ids={Object.keys(shortcuts)}/>
       </dialog>}
       {edit&&<Editor ids={ids} close={()=>setEdit(false)} save={shortcuts=>{setPrefs(saveUserPreferences({shortcuts}));setEdit(false)}}/>}

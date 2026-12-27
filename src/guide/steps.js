@@ -18,6 +18,6 @@ const definitions=[
  ['voice','Voice questions',Mic,'Use the microphone to dictate a question. Check the text before sending.','tap','/chat']
 ];
 export const steps=Object.fromEntries(definitions.map(([id,title,Icon,description,gesture,live])=>[id,{id,title,Icon,description,gesture,live}]));
-export const core=['ai-search','answer','camera','buy','library','quick-actions','personalization'];
+export const core=['camera','ai-search','buy','compare','library','personalization'];
 export const courses={core,...Object.fromEntries(Object.keys(steps).filter(id=>id!=='answer').map(id=>[id,id==='ai-search'?['ai-search','answer']:[id]]))};
 export const route=(course,id=courses[course][0])=>'/guide/'+course+'/'+id;
