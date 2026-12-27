@@ -1,8 +1,10 @@
+import {useAuth} from '../context/authContextValue.js';
+import {useNotifications} from '../hooks/useNotifications.js';
 import {Editor} from './ShortcutEditor.jsx';
 export {Editor};
 import {useEffect,useState} from 'react';
 import './home.css';
-import {Sparkles,Search,Folder,Calculator,GraduationCap,Orbit,Box,Camera,ChevronRight,Columns2,Heart,History,Languages,MessageCircle,Settings,ShoppingBag,Star,User,X,Wrench,Bookmark,SlidersHorizontal} from 'lucide-react';
+import {Sparkles,Search,Folder,Bell,ArrowRight,House,LayoutGrid,Calculator,GraduationCap,Orbit,Box,Camera,ChevronRight,Columns2,Heart,History,Languages,MessageCircle,Settings,ShoppingBag,Star,User,X,Wrench,Bookmark,SlidersHorizontal} from 'lucide-react';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {LuminousMark} from '../components/LuminousMark.jsx';
 import {shortcuts} from '../../shared/personal.js';
@@ -51,14 +53,14 @@ export function Continuation({rows,remove,onTry}){
 
 const pages={'AI Search':'/chat',Camera:'/scan?idle=1','Smart Buying':'/shopping',Library:'/history'};
 
-const labels={chat:'AI Search',shopping:'Smart Buying',history:'Library'};
+const labels={chat:'Ask AI',inside:'See Through',history:'Library'};
 const mainIcons={chat:Sparkles,history:Folder};
 const features={...shortcuts,settings:['Settings','/settings','blue'],profile:['Profile','/profile','purple'],
   custom:['Personalization','/settings/custom','violet'],guide:['Guided tour','/guide','green']};
 function Feature({id}){
   const [name,path,tone]=features[id];
   const Glyph=mainIcons[id]||icons[id]||{settings:Settings,profile:User,custom:SlidersHorizontal,guide:Orbit}[id];
-  return <Link to={path} data-color={tone}><Glyph strokeWidth={2.15}/>{labels[id]||name}</Link>;
+  return <Link to={path} data-color={tone} data-feature={id}><Glyph strokeWidth={2.15}/>{labels[id]||name}</Link>;
 }
 function FeatureSearch(){
   const [query,setQuery]=useState('');
@@ -66,44 +68,44 @@ function FeatureSearch(){
   const term=query.trim().toLowerCase();
   const matches=term?Object.keys(features).filter(id=>[id,features[id][0],labels[id],id==='camera'?'scan':'',id==='chat'?'ask luminous luminux':''].join(' ').toLowerCase().includes(term)):[];
   return <form role="search" className="home-find" onSubmit={e=>{e.preventDefault();if(matches.length)navigate(features[matches[0]][1])}}>
-    <label><Search/><input type="search" aria-label="Search features" placeholder="Search features (e.g. Camera, Compare, Buy...)" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setQuery('')}}/></label>
+    <label><Search/><input type="search" aria-label="Search features" placeholder="Search features (e.g. Translate, Compare)" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setQuery('')}}/></label>
     {term&&<div className="home-matches">{matches.length?matches.map(id=><Feature key={id} id={id}/>):<p role="status">No matching features. Try Camera or Library.</p>}</div>}
   </form>;
 }
-function Hero(){
-  return <div className="home-hero">
-    <svg className="home-arc" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="arc"><stop stopColor="#ce32fb"/><stop offset=".43" stopColor="#226bff"/><stop offset=".72" stopColor="#047abd"/><stop offset="1" stopColor="#00f7ee"/></linearGradient>
-        <path id="horizon" d="M-20 91Q175 255 420 54"/>
-        <filter id="haze" x="-30%" y="-150%" width="160%" height="400%"><feGaussianBlur stdDeviation="14"/></filter>
-        <filter id="edge" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
-      </defs>
-      <g fill="none" stroke="url(#arc)">
-        <use href="#horizon" strokeWidth="34" opacity=".6" filter="url(#haze)"/>
-        <use href="#horizon" strokeWidth="6" opacity=".64" filter="url(#edge)"/>
-        <use href="#horizon" strokeWidth="1.3"/>
-      </g>
-    </svg>
-    <div className="home-star"><LuminousMark size={82} lightweight/></div>
-    <h1>Welcome to Luminous</h1>
-    <p>Explore, create and get things done with AI.</p>
-  </div>;
+function ExplorerHeader(){
+  const {user}=useAuth();
+  const avatar=user?.user_metadata?.avatar_url;
+  const {notifications}=useNotifications();
+  const [open,toggle]=useState(false);
+  return <>
+    <header className="explorer-bar">
+      <LuminousMark size={31} lightweight/><b>Luminous</b>
+      <button aria-label="Notifications" aria-expanded={open} onClick={()=>toggle(!open)}><Bell/></button>
+      <Link className="explorer-avatar" aria-label="Profile" to="/profile">{avatar&&<img src={avatar} alt="" referrerPolicy="no-referrer"/>}</Link>
+      {open&&<div className="explorer-alerts" onKeyDown={e=>{if(e.key==='Escape')toggle(false)}}>
+        <button aria-label="Close notifications" onClick={()=>toggle(false)}><X/></button>
+        <strong>Notifications</strong>
+        {notifications.length?notifications.map(n=><p key={n.id}>{n.title} {n.message}</p>):<p>No new notifications</p>}
+      </div>}
+    </header>
+    <div className="explorer-intro"><small>Your AI Explorer</small>
+      <h1>Understand<br/>the world around <span>you</span></h1>
+    </div>
+  </>;
 }
-function Companion(){
-  return <Link to="/chat" className="home-strip home-friend">
-    <svg viewBox="0 0 64 58" fill="none" aria-hidden="true">
-      <defs><linearGradient id="bot" x1="0" y1="1" x2=".7" y2="0"><stop stopColor="#9965ff"/><stop offset=".45" stopColor="#f4cfff"/><stop offset="1" stopColor="#66beff"/></linearGradient></defs>
-      <g stroke="url(#bot)" strokeWidth="4" strokeLinecap="round">
-        <path d="M28 16V9M48 11V5M54 14L59 8M57 19L62 18M5 34V42M54 34V42"/>
-        <rect x="9" y="18" width="41" height="34" rx="16" fill="#101628" strokeWidth="6"/>
-        <path d="M19 37q3-6 6 0M34 37q3-6 6 0" stroke="#8bbdff" strokeWidth="2.6"/>
-      </g>
-    </svg>
-    <span><strong>Your <em>Luminux</em></strong><small>Your personalized AI companion.</small></span><ChevronRight/>
+function RecentLink({row}){
+  const [image]=useState(()=>row?.data.scan&&loadLocalScans().find(scan=>scan.id===row.data.scan)?.imageUrl);
+  return <Link className="explorer-recent" to={row?destination(row):'/guide/compare/compare'}>
+    <span className="recent-art">{row&&(image?.startsWith('data:image/')?<img src={image} alt=""/>:<Icon id={row.data.kind}/>)}</span>
+    <span><strong>{row?.title||'Laptop Comparison'}</strong>
+      <small>{row?new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Example · 2 items'}</small></span>
+    <ArrowRight/>
   </Link>;
 }
 export default function Home(){
+  const [tools,setTools]=useState(false);
+
+
   const location=useLocation();
   const [prefs,setPrefs]=useState(loadUserPreferences);
   const [rows,setRows]=useState(recent);
@@ -128,26 +130,36 @@ export default function Home(){
   }
   const available=(!launch||prefs.startup!=='Fresh session')&&rows.length>0;
   return <div className="osee-app-stage"><main className="osee-app-frame personal-home nova">
-    <div className="nova-scroll">
-    <header className="personal-row"><LuminousMark size={36} lightweight/><b>Luminous</b>
-      <Link aria-label="Profile" to="/profile"><User/></Link><Link aria-label="Settings" to="/settings"><Settings/></Link>
-    </header>
-    <Hero/>
+    <div className="nova-scroll" id="explorer-top">
+    <ExplorerHeader/>
     <FeatureSearch/>
       <section>
-        <div className="personal-row"><h2>Quick Actions</h2><button aria-label="Edit shortcuts" onClick={()=>setEdit(true)}><SlidersHorizontal size={16}/> Edit</button></div>
+        <div className="personal-row"><h2>Quick Actions</h2><button aria-label="Edit shortcuts" onClick={()=>setEdit(true)}><SlidersHorizontal size={16}/> Customize</button></div>
         <Grid home ids={show?ids:ids.slice(0,4)}/>
         {ids.length>4&&<button onClick={()=>expand(!show)}>{show?'Show less':'All shortcuts'}</button>}
         {suggestion&&shortcuts[suggestion]&&<button onClick={()=>setPrefs(saveUserPreferences({shortcuts:[...ids,suggestion]}))}>+ Add {shortcuts[suggestion][0]}</button>}
       </section>
-      <button className="home-strip" aria-expanded={opened} aria-controls="home-recent" onClick={()=>setOpened(!opened)}>
-        <History/><span><strong>Continue where you left off</strong><small>Resume your recent activity</small></span><ChevronRight/>
-      </button>
-      <div id="home-recent" hidden={!opened}>
-        {opened&&(available?<Continuation rows={rows} remove={remove}/>:<p>{prefs.privateSession||!prefs.restoreActivity?'Activity restoration is paused.':'No recent activities yet.'} <Link to="/settings/custom">Personalize Luminous</Link></p>)}
-      </div>
-      <Companion/>
+      <section className="explorer-continue">
+        <div className="personal-row"><h2>Continue</h2>
+          {available?<button aria-expanded={opened} onClick={()=>setOpened(!opened)}>{opened?'Show less':'View all'} <ArrowRight/></button>:<Link to="/history">View all <ArrowRight/></Link>}
+        </div>
+        {opened&&available?<Continuation rows={rows} remove={remove}/>:<RecentLink key={available?rows[0].id:'sample'} row={available?rows[0]:null}/>}
+      </section>
+      <Link className="explorer-custom" to="/settings/custom">
+        <strong><SlidersHorizontal/> Make Luminous Yours</strong>
+        <span>Choose your quick actions, interests<br/> and experience.</span><ArrowRight/>
+      </Link>
+      {tools&&<dialog className="explorer-tools" aria-label="Tools" ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>setTools(false)}>
+        <div className="personal-row"><h2>Tools</h2><button aria-label="Close tools" onClick={()=>setTools(false)}><X/></button></div>
+        <Grid home ids={Object.keys(shortcuts)}/>
+      </dialog>}
       {edit&&<Editor ids={ids} close={()=>setEdit(false)} save={shortcuts=>{setPrefs(saveUserPreferences({shortcuts}));setEdit(false)}}/>}
     </div>
+    <nav className="explorer-nav" aria-label="Main navigation">
+      <button aria-current="page" onClick={()=>document.getElementById('explorer-top').scrollTo(0,0)}><House/>Home</button>
+      <button onClick={()=>setTools(true)}><LayoutGrid/>Tools</button>
+      <Link to="/history"><Bookmark/>Library</Link>
+      <Link to="/settings"><Settings/>Settings</Link>
+    </nav>
   </main></div>;
 }

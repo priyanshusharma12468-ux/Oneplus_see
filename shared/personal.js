@@ -9,7 +9,7 @@ export const shortcuts={
   pendulum:['Pendulum','/chat?tool=pendulum','violet'],
   liked:['Liked','/history?tab=liked','pink'],collections:['Shopping list','/shopping?saved=1','green']
 };
-export const defaults=['chat','camera','shopping','history'];
+export const defaults=['camera','chat','shopping','inside'];
 export function cleanShortcuts(ids){
   const list=Array.isArray(ids)?[...new Set(ids.filter(id=>typeof id==='string'&&Object.hasOwn(shortcuts,id)))]:[];
   return list.length?list:[...defaults];
