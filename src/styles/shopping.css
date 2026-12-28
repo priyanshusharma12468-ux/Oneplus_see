@@ -106,3 +106,15 @@
 .shopping .shop-row label {max-width:100%}
 .shop-product button,.shop-product summary,.shopping nav button {min-height:44px}
 @media(max-width:360px){.shopping .shop-grid{grid-template-columns:1fr}.shopping .shop-row{gap:6px}.shopping h1 svg{display:none}}
+
+.shopping .shop-pair{display:flex;gap:6px;padding:6px 14px;flex:none}
+.shopping .shop-pair button{flex:1;min-width:0;padding:5px 8px;min-height:44px}
+.shop-pair span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shop-pair svg,.shop-pair img{flex:none;border-radius:8px}
+
+.shop-buy{width:100%;margin-block:10px}
+.shop-sellers{display:grid;gap:12px;overflow-wrap:anywhere;color:var(--text-primary)}
+.shop-sellers .shop-offer{background:var(--bg-subtle)}
+.shop-sellers .shop-row{justify-content:space-between}
+.shop-sellers small{display:block;color:var(--text-secondary)}
+.shop-sellers a{min-height:44px;display:flex;align-items:center;gap:6px;color:var(--accent-lens)}

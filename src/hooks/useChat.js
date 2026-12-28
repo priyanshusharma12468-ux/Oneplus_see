@@ -13,7 +13,7 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
   ]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [partial,setPartial]=useState('');
-  const pending=useRef(null);
+  const pending=useRef(null), historyVersion=useRef(0);
   useEffect(()=>()=>pending.current?.abort(),[]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
@@ -32,15 +32,18 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
 
   const loadConversationMessages = useCallback(async (conversationId) => {
     if (!conversationId) return;
+    pending.current?.abort();
+    const version=++historyVersion.current;
     setLoadingHistory(true);
     setError(null);
     try {
       const res = await chatService.getConversationMessages(conversationId);
+      if(version!==historyVersion.current)return;
       setActiveConversationId(conversationId);
       setAttachedScanId(res.conversation?.scan_id || null);
       setMessages(res.messages || []);
     } catch (err) {
-      setError(err.message || 'Unable to load messages.');
+      if(version===historyVersion.current)setError(err.message || 'Unable to load messages.');
     } finally {
       setLoadingHistory(false);
     }
@@ -63,6 +66,8 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
   }, [loadConversations, initialConversationId, loadConversationMessages]);
 
   const startNewChat = useCallback((scanId = null) => {
+    historyVersion.current++;
+    pending.current?.abort();
     setActiveConversationId(null);
     setAttachedScanId(scanId);
     setMessages([]);
@@ -97,7 +102,7 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
           imageFile,
         });
 
-        if(controller.signal.aborted)return null;
+        if(controller.signal.aborted)throw new DOMException("Cancelled","AbortError");
         setActiveConversationId(res.conversationId);
         setMessages((prev) => [
           ...prev.filter((m) => m.id !== optimisticUser.id),

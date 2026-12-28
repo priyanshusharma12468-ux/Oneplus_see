@@ -29,6 +29,11 @@ test('Compare receives sourced values with missing specifications marked unknown
   b.specs=[];
   const {comparison}=comparisonScan(a,b,String);
   assert.equal(comparison.metrics[1].itemB,'Unknown');
+  assert.equal(comparison.metrics[1].feature,'RAM');
+  const preview=comparisonScan(a,b,String,'preview');
+  assert.equal(preview.id,'preview');
+  assert.equal(preview.shoppingProducts[1],b);
+  assert.deepEqual(preview.comparison.metrics,comparison.metrics);
   assert.equal(comparison.metrics[1].itemA,'16 GB');
   assert.equal(comparison.winnerSide,'tie');
 });

@@ -1,3 +1,4 @@
+import {linkPhoto} from '../personal/handoff.js';
 import {Hint} from '../guide/Offer.jsx';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {AdaptiveAnswer,Sources} from '../interfaces/AdaptiveAnswer.jsx';
@@ -682,6 +683,7 @@ export default function ResultsPage() {
               )}
 
               <div className="osee-sticker-label">
+                {!isCompare&&!scan.isSample&&<small>Likely identification</small>}
                 <h1>{scan.title}</h1>
                 {typeof scan.confidence === 'number' && scan.confidence < .65 && (
                   <p>Identification is uncertain. Try a clearer photo of the label or another angle.</p>
@@ -698,6 +700,20 @@ export default function ResultsPage() {
 
             {/* Content Cards Stack */}
             <div className="osee-cards-stack">
+              {!answer&&!scan.isSample&&!isCompare&&<div className="result-actions">
+                {(categoryLower==='document'||categoryLower==='text'||extractedTextItem?
+                  [['Extract text','Extract the visible text exactly'],['Summarize','Summarize this document'],['Translate','translate']]:
+                  /plant|flower|tree/.test(categoryLower)?[['Care tips','How do I care for this plant?']]:
+                  /math|education/.test(categoryLower)?[['Solve','Solve this question step by step'],['Practice','Give a similar practice question']]:
+                  [['Compare','compare'],['SeeThrough','inside']]).map(([label,value])=>{
+                    const photo=['compare','inside','translate'].includes(value);
+                    if(photo&&!/^data:image\/(jpeg|png|webp);base64,/i.test(scan.imageUrl))return null;
+                    return <button className="ui-action" key={label} onClick={()=>{
+                      const path=photo?linkPhoto(scan,value):'/chat?scanId='+encodeURIComponent(currentScanKey)+'&q='+encodeURIComponent(value);
+                      if(path)navigate(path);
+                    }}>{label}</button>;
+                  })}
+              </div>}
               {scan.autoTranslation && translationCard}
               {isCompare && comparison && (
                 <>
@@ -918,11 +934,7 @@ export default function ResultsPage() {
                         <CategoryIcon size={12} />
                         <span>{meta.label}</span>
                       </span>
-                      {typeof scan.confidence === 'number' && (
-                        <span className="osee-confidence-chip">
-                          {Math.round(scan.confidence * 100)}% match
-                        </span>
-                      )}
+
                     </div>
 
                     {nutrition.caloriesValue && nutrition.caloriesValue!=='~' && <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -1031,11 +1043,7 @@ export default function ResultsPage() {
                         <CategoryIcon size={12} />
                         <span>{meta.label}</span>
                       </span>
-                      {typeof scan.confidence === 'number' && (
-                        <span className="osee-confidence-chip">
-                          {Math.round(scan.confidence * 100)}% match
-                        </span>
-                      )}
+
                     </div>
 
                     <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>

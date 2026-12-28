@@ -82,6 +82,8 @@ export function play(node, frames, options = {}) {
 }
 
 const starts = {
+  page:'translateY(6px)', expand:'scale(.98)', shared:'scale(.97)', reveal:'translateY(4px)', tab:'translateX(4px)',
+  bookmark:'scale(.9)', success:'scale(.96)', error:'translateX(-4px)', reorder:'translateY(5px)',
   fade: 'none',
   menu: 'translateY(-5px) scale(.97)',
   panel: 'translateY(9px) scale(.98)',
@@ -98,7 +100,8 @@ export function reveal(node, kind, closing = false) {
   // preserving centered controls without a synchronous layout read.
   const frame = { opacity: 0, offset: closing ? 1 : 0 };
   if (from && from !== 'none') frame.transform = from;
-  return play(node, [frame], closing ? { duration: 115, easing: 'ease-in' } : {});
+  const duration=({page:270,expand:200,shared:330,reveal:210,tab:170,bookmark:170,success:170,error:160,reorder:190,sheet:300})[kind];
+  return play(node,[frame],closing?{duration:duration||115,easing:'ease-in'}:duration?{duration}:{});
 }
 
 export function installMotion() {
@@ -123,7 +126,7 @@ export function installMotion() {
     if (!node || node.getAttribute('aria-disabled') === 'true') return;
     releases.get(node)?.cancel();
     const scale = node.matches('.osee-shutter-ring') ? '.93' : '.96';
-    const animation = play(node, [{scale:'1'}, {scale}], { duration: 85, fill:'forwards' });
+    const animation = play(node, [{scale:'1'}, {scale}], { duration: 100, fill:'forwards' });
     if (animation) presses.set(event.pointerId, {node, animation, scale});
   }
   function reset() {

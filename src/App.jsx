@@ -25,6 +25,8 @@ function ResumeGuard({children}){
 }
 
 const Guide=lazy(()=>import('./guide/Guide.jsx'));
+const Preview=import.meta.env.DEV?lazy(()=>import("./components/DesignPreview.jsx")):null;
+const ComparePage=lazy(()=>import('./pages/ComparePage.jsx'));
 const Home=lazy(()=>import('./personal/Home.jsx'));
 const ShoppingPage = lazy(()=>import('./pages/ShoppingPage.jsx'));
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
@@ -82,6 +84,9 @@ export default function App() {
                 <Route path="/shopping" element={<ShoppingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
+                {import.meta.env.DEV&&<Route path="/dev/design" element={<Preview/>}/>}
+                <Route path="/compare" element={<ComparePage/>}/>
+                <Route path="/tools" element={<Home tools/>}/>
                 <Route path="/" element={<Home />} />
                 <Route path="/home" element={<Home />} />
                 <Route path="/scan" element={<ScannerPage />} />

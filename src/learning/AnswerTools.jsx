@@ -1,7 +1,7 @@
 import {loadUserPreferences} from '../utils/preferences.js';
 import {concise,readOutput,evidence} from '../../shared/output.js';
 import {ArrowUpRight,GraduationCap,Sparkles,Lightbulb,ListPlus,Bookmark,Share2,ChartLine,Brain,ArrowRight} from 'lucide-react';
-import {lazy,Suspense,useState,useEffect} from 'react';
+import {lazy,Suspense,useState,useEffect,useRef} from 'react';
 import {academic,detectIntent,usefulVideo} from '../../shared/search.js';
 import {currentOwner} from '../utils/identity.js';
 import {readMind,updateMind} from '../services/intelligence.js';
@@ -57,6 +57,19 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
   const graph=useActivity(plot?'visual':'',question,answer,0);
   const practice=useActivity(task,question,answer,revision);
   const [notice,setNotice]=useState('');
+  const speech=useRef(null);
+  const [reading,setReading]=useState(false);
+  const [entry,setEntry]=useState(()=>readMind().solutions?.find(x=>x.answer===answer));
+  const [folder,setFolder]=useState(entry?.collection||'');
+  useEffect(()=>()=>{if(speech.current){speech.current=null;window.speechSynthesis?.cancel()}},[answer]);
+  function speak(){
+    if(reading){speech.current=null;window.speechSynthesis.cancel();setReading(false);return}
+    const utterance=new SpeechSynthesisUtterance(answer);
+    speech.current=utterance;
+    utterance.onend=utterance.onerror=()=>{if(speech.current===utterance){speech.current=null;setReading(false)}};
+    setReading(true);
+    window.speechSynthesis.speak(utterance);
+  }
   function ask(action){
     if(owner!==currentOwner())return;
     if(['Shorter','Explain more simply','More detail','Step by step'].includes(action)){
@@ -73,14 +86,19 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
     }
     onAsk(action);
   }
-  function save(){
+  function save(patch){
     if(owner!==currentOwner())return;
     try{
       const next=updateMind(s=>{
         const list=s.solutions||[];
-        s.solutions=saved?list.filter(x=>x.answer!==answer):[{question,answer,id:responseId,output:plan,sources:evidence(sources),time:Date.now()},...list].slice(0,20);
+        const others=list.filter(x=>x.answer!==answer);
+        const record=list.find(x=>x.answer===answer)||{question,answer,id:responseId,output:plan,sources:evidence(sources),time:Date.now()};
+        s.solutions=saved&&!patch?others:[{...record,...patch},...others].slice(0,20);
       });
-      setSaved(next.solutions.some(x=>x.answer===answer));
+      const stored=next.solutions.find(x=>x.answer===answer);
+      setEntry(stored);
+      setSaved(!!stored);
+      setNotice(stored?'Saved in your study library.':'Removed from your study library.');
     }catch{setNotice('Could not save on this device.');}
   }
   const extra=[...new Set([
@@ -114,10 +132,21 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
         {extra.map(q=><button type="button" key={q} onClick={()=>ask(q)}><ArrowRight aria-hidden="true"/>{q}</button>)}
       </div>
       <div className="answer-utilities">
-        <button type="button" aria-label={saved?'Remove bookmark':'Save answer'} aria-pressed={!!saved} onClick={save}><Bookmark fill={saved?'currentColor':'none'}/></button>
+        <button type="button" aria-label={saved?'Remove bookmark':'Save answer'} aria-pressed={!!saved} onClick={()=>save()}><Bookmark fill={saved?'currentColor':'none'}/></button>
         <button type="button" aria-label="Share" onClick={async()=>{try{if(navigator.share)await navigator.share({text:answer});else{await navigator.clipboard.writeText(answer);setNotice('Copied');}}catch{setNotice('Sharing cancelled.');}}}><Share2/></button>
       </div>
     </div>
+    {active&&<details className="answer-more">
+      <summary>More actions</summary>
+      <div>
+        {typeof window.SpeechSynthesisUtterance==='function'&&<button type="button" onClick={speak}>{reading?'Stop reading':'Read aloud'}</button>}
+        {question&&onAsk&&<button type="button" onClick={()=>ask(question)}>Regenerate</button>}
+        <button type="button" aria-pressed={!!entry?.liked} onClick={()=>save({liked:!entry?.liked})}>{entry?.liked?'Unlike':'Like and save'}</button>
+        <button type="button" aria-pressed={!!entry?.flagged} onClick={()=>save({flagged:!entry?.flagged})}>{entry?.flagged?'Remove flag':'Flag as incorrect locally'}</button>
+        <input aria-label="Collection name" placeholder="Collection name" maxLength={40} value={folder} onChange={e=>setFolder(e.target.value)}/>
+        <button type="button" disabled={!folder.trim()} onClick={()=>save({collection:folder.trim()})}>Add to collection</button>
+      </div>
+    </details>}
     {notice&&<small role="status">{notice}</small>}
   </div>;
 }

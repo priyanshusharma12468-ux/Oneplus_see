@@ -2,7 +2,7 @@ import {z} from 'zod';
 
 export const shortcuts={
   chat:['Ask AI','/chat','violet'],camera:['Camera','/scan','blue'],shopping:['Smart Buy','/shopping','green'],
-  history:['History','/history','purple'],compare:['Compare','/scan?mode=compare','pink'],
+  history:['History','/history','purple'],compare:['Compare','/compare','pink'],
   translate:['Translate','/scan?mode=translate','blue'],inside:['SeeThrough','/scan?mode=inside','green'],
   tools:['Saved tools','/chat?library=1','violet'],saved:['Saved','/history?tab=saved','blue'],
   emi:['EMI calculator','/chat?tool=emi','blue'],cgpa:['CGPA calculator','/chat?tool=cgpa','green'],

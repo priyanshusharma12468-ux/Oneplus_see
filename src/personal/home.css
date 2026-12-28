@@ -88,7 +88,10 @@
 }
 [data-theme=light] .nova{
  .nova-scroll{background:none;--space:clamp(0px,calc((100dvh - 158cqw)/5),6cqw);padding-top:calc(3.5cqw + var(--safe-top,0px))}
- .nova-scroll>.explorer-bar,.explorer-bar:before{display:none}
+ .explorer-bar:before{display:none}
+ .explorer-bar button{background:var(--surface);color:var(--ink)}
+ .nova-scroll:after{top:calc(12cqw + var(--safe-top,0px))}
+ .nova-scroll:before{top:12cqw}
  .explorer-tools .explorer-bar{display:flex;margin:15px 0}
  .explorer-tools .explorer-bar button{background:#f6e9e3;color:var(--ink)}
  .nova-scroll:before{height:32cqw;background:radial-gradient(ellipse at 80% 25%,#ffd1b8,transparent 46%),linear-gradient(130deg,#fff 38%,#d8d7e6)}
@@ -147,3 +150,18 @@
  .explorer-custom>svg,.explorer-nav [aria-current]{background:linear-gradient(135deg,#ffecdd,#ffdfcd);color:#61250e}
  .explorer-nav{padding:1cqw 4cqw}
 }
+
+.nova-scroll:has(.tools-page):before,.nova-scroll:has(.tools-page):after{display:none}
+.nova .nova-scroll:has(.tools-page){justify-content:flex-start;gap:var(--space-lg)}
+.tools-page{display:grid;gap:var(--space-md);min-width:0}
+.tools-page h1{font-size:1.5rem;margin:0}
+.tools-page details{border:1px solid var(--rim);border-radius:var(--radius-lg);background:var(--surface);padding-inline:var(--space-lg)}
+.tools-page summary{cursor:pointer;font-weight:650;padding-block:14px}
+.home-matches a{padding-block:var(--space-sm);border-bottom:1px solid var(--rim)}
+.home-matches a span{min-width:0;flex:1;font-weight:600}
+.home-matches small{display:block;color:var(--soft);font-weight:400;font-size:var(--caption)}
+.home-matches svg{flex:none;width:20px}
+.nova .home-find input{min-height:42px}
+.nova-scroll:has(.home-matches){scroll-padding-bottom:var(--space-xl)}
+
+.nova .explorer-bar .explorer-alerts{line-height:1.4}

@@ -1,17 +1,19 @@
 import { Motion } from './Motion.jsx';
-import { Clock, ScanLine, Settings, User } from 'lucide-react';
+import { House, LayoutGrid, Bookmark, Settings } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 const NAV_ITEMS = [
-  { to: '/scan', label: 'Scan', icon: ScanLine, tone:'blue', end: true },
-  { to: '/history', label: 'History', icon: Clock, tone:'violet' },
-  { to: '/profile', label: 'Profile', icon: User, tone:'green' },
+  { to:'/home', label:'Home', icon:House, tone:'gold', end:true },
+  { to:'/tools', label:'Tools', icon:LayoutGrid, tone:'blue' },
+  { to:'/history', label:'Library', icon:Bookmark, tone:'violet' },
   { to: '/settings', label: 'Settings', icon: Settings, tone:'pink' },
 ];
 
-export function BottomNavigation() {
+export function BottomNavigation({home=false}) {
   const {pathname}=useLocation();
-  const current=pathname==='/profile/intelligence'?'/settings':pathname==='/library'?'/history':pathname;
+  const current=pathname==='/'?'/home':pathname==='/profile/intelligence'?'/settings':pathname==='/library'?'/history':pathname;
+  if(home)return <nav className="explorer-nav" aria-label="Main navigation">{NAV_ITEMS.map(({to,label,icon:Icon})=>
+    <Link key={to} to={to} aria-current={to===current?"page":undefined} onClick={e=>{if(to===current){e.preventDefault();document.getElementById("explorer-top")?.scrollTo(0,0)}}}><Icon/>{label}</Link>)}</nav>;
   return (
     <Motion as="nav" className="osee-minimal-nav" aria-label="Main navigation">
       {NAV_ITEMS.map(({ to, label, icon: Icon, tone, end }) => {

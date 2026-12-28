@@ -4,7 +4,11 @@ import {Editor} from './ShortcutEditor.jsx';
 export {Editor};
 import {useEffect,useState} from 'react';
 import './home.css';
-import {Sparkles,Search,Folder,Bell,ArrowRight,House,LayoutGrid,Calculator,GraduationCap,Orbit,Box,Camera,ChevronRight,Columns2,Heart,History,Languages,MessageCircle,Settings,ShoppingBag,Star,User,X,Wrench,Bookmark,SlidersHorizontal} from 'lucide-react';
+import {Bell,ArrowRight,ChevronRight,History,X,SlidersHorizontal} from 'lucide-react';
+import {BottomNavigation} from '../components/BottomNavigation.jsx';
+import {Motion} from '../components/Motion.jsx';
+import {FieldSearch,Feedback,Panel} from '../components/Controls.jsx';
+import {registry,byId,findFeatures} from './features.js';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {LuminousMark} from '../components/LuminousMark.jsx';
 import {shortcuts} from '../../shared/personal.js';
@@ -12,10 +16,11 @@ import {loadUserPreferences,saveUserPreferences} from '../utils/preferences.js';
 import {loadLocalScans} from '../utils/localScans.js';
 import {recent,dismiss,destination,suggested} from './activity.js';
 
-const icons={emi:Calculator,cgpa:GraduationCap,pendulum:Orbit,chat:MessageCircle,camera:Camera,shopping:ShoppingBag,history:History,compare:Columns2,translate:Languages,inside:Box,tools:Wrench,saved:Bookmark,liked:Heart,collections:Star,results:Camera};
+
+const featureId=kind=>kind==='pair'?'compare':kind;
 function Icon({id}){
-  const Glyph=icons[id]||History;
-  return <Glyph aria-hidden="true" className="feature-icon" data-tone={shortcuts[id]?.[2]||'blue'}/>;
+  const Glyph=byId[featureId(id)]?.Icon||History;
+  return <Glyph aria-hidden="true" className="feature-icon" data-tone={shortcuts[featureId(id)]?.[2]||'blue'}/>;
 }
 export function Grid({ids,preview=false,onTry,home=false}){
   return <div className="quick-grid">{ids.map(id=>{
@@ -41,7 +46,7 @@ export function Continuation({rows,remove,onTry}){
       return <div className="personal-row resume-card" key={row.id}>
         <Link onClick={onTry?e=>{e.preventDefault();onTry(row)}:undefined} to={onTry?'#':destination(row)} aria-label={'Continue '+row.title}>
           {img?.startsWith('data:image/')?<img alt="" loading="lazy" src={img}/>:<Icon id={d.kind}/>}
-          <span><strong>{row.title}</strong><small>{shortcuts[d.kind]?.[0]||'Scan result'} · {new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} {status}</small></span>
+          <span><strong>{row.title}</strong><small>{shortcuts[featureId(d.kind)]?.[0]||'Scan result'} · {new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} {status}</small></span>
           <ChevronRight size={16}/>
         </Link>
         {remove&&<button aria-label={'Dismiss '+row.title} onClick={()=>remove(row.id)}><X size={17}/></button>}
@@ -53,24 +58,33 @@ export function Continuation({rows,remove,onTry}){
 
 const pages={'AI Search':'/chat',Camera:'/scan?idle=1','Smart Buying':'/shopping',Library:'/history'};
 
-const labels={chat:'Ask AI',inside:'See Through',history:'Library'};
-const mainIcons={chat:Sparkles,history:Folder};
-const features={...shortcuts,settings:['Settings','/settings','blue'],profile:['Profile','/profile','purple'],
-  custom:['Personalization','/settings/custom','violet'],guide:['Guided tour','/guide','green']};
-function Feature({id}){
-  const [name,path,tone]=features[id];
-  const Glyph=mainIcons[id]||icons[id]||{settings:Settings,profile:User,custom:SlidersHorizontal,guide:Orbit}[id];
-  return <Link to={path} data-color={tone} data-feature={id}><Glyph strokeWidth={2.15}/>{labels[id]||name}</Link>;
+function Feature({id,detail=false}){
+ const {name,path,tone,Icon,description}=byId[id];
+ return <Link to={path} data-color={tone} data-feature={id}><Icon strokeWidth={2.15}/>{detail?<><span>{name}<small>{description}</small></span><ChevronRight/></>:name}</Link>;
 }
-function FeatureSearch(){
-  const [query,setQuery]=useState('');
-  const navigate=useNavigate();
-  const term=query.trim().toLowerCase();
-  const matches=term?Object.keys(features).filter(id=>[id,features[id][0],labels[id],id==='camera'?'scan':'',id==='chat'?'ask luminous luminux':''].join(' ').toLowerCase().includes(term)):[];
-  return <form role="search" className="home-find" onSubmit={e=>{e.preventDefault();if(matches.length)navigate(features[matches[0]][1])}}>
-    <label><Search/><input type="search" aria-label="Search features" placeholder="Search features (e.g. Translate, Compare)" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setQuery('')}}/></label>
-    {term&&<div className="home-matches">{matches.length?matches.map(id=><Feature key={id} id={id}/>):<p role="status">No matching features. Try Camera or Library.</p>}</div>}
-  </form>;
+function FeatureSearch({children}){
+ const [query,setQuery]=useState('');
+ const navigate=useNavigate();
+ const matches=findFeatures(query);
+ return <>
+ <FieldSearch label="Search features" placeholder="Search features (e.g. Translate, Compare)" value={query} onChange={setQuery} submit={()=>matches.length&&navigate(matches[0].path)}>
+ {query.trim()&&<Motion effect="reveal" className="home-matches">{matches.length?matches.map(({id})=><Feature key={id} id={id} detail/>):<Feedback>No matching features. Try Camera or Library.</Feedback>}</Motion>}
+ </FieldSearch>
+ {!query.trim()&&children}
+ </>;
+}
+function Tools({rows}){
+ const used=[...new Set(rows.map(r=>r.data.kind==='results'?'camera':featureId(r.data.kind)))].filter(id=>byId[id]?.available).slice(0,4);
+ return <Motion effect="page" className="tools-page">
+ <h1>Tools</h1>
+ <FeatureSearch>
+ {!!used.length&&<Panel title="Recently used"><Grid home ids={used}/></Panel>}
+ {[...new Set(registry.map(f=>f.category))].map(category=><details key={category} open={category==='Discover'}>
+ <summary>{category}</summary>
+ <div className="home-matches">{registry.filter(f=>f.category===category&&f.available).map(f=><Feature key={f.id} id={f.id} detail/>)}</div>
+ </details>)}
+ </FeatureSearch>
+ </Motion>;
 }
 function ExplorerHeader(){
   const {user}=useAuth();
@@ -95,15 +109,14 @@ function Intro(){
 }
 function RecentLink({row}){
   const [image]=useState(()=>row?.data.scan&&loadLocalScans().find(scan=>scan.id===row.data.scan)?.imageUrl);
-  return <Link className="explorer-recent" to={row?destination(row):'/history'}>
+  return <Link className="explorer-recent" to={destination(row)}>
     <span className="recent-art">{!row?<History/>:(image?.startsWith('data:image/')?<img src={image} alt=""/>:<Icon id={row.data.kind}/>)}</span>
     <span><strong>{row?.title||'Scan history'}</strong>
       <small>{row?new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'View past scans'}</small></span>
     <ArrowRight/>
   </Link>;
 }
-export default function Home(){
-  const [tools,setTools]=useState(false);
+export default function Home({tools=false}){
 
 
   const location=useLocation();
@@ -130,8 +143,9 @@ export default function Home(){
   }
   const available=(!launch||prefs.startup!=='Fresh session')&&rows.length>0;
   return <div className="osee-app-stage"><main className="osee-app-frame personal-home nova">
-    <div className="nova-scroll" id="explorer-top">
+    <div className="nova-scroll" key={location.pathname} id="explorer-top">
     <ExplorerHeader/>
+    {tools?<Tools rows={rows}/>:<>
     <Intro/>
     <FeatureSearch/>
       <section>
@@ -140,28 +154,19 @@ export default function Home(){
         {ids.length>4&&<button onClick={()=>expand(!show)}>{show?'Show less':'All shortcuts'}</button>}
         {suggestion&&shortcuts[suggestion]&&<button onClick={()=>setPrefs(saveUserPreferences({shortcuts:[...ids,suggestion]}))}>+ Add {shortcuts[suggestion][0]}</button>}
       </section>
-      <section className="explorer-continue">
+      {available&&<section className="explorer-continue">
         <div className="personal-row"><h2>Continue</h2>
           {available?<button aria-expanded={opened} onClick={()=>setOpened(!opened)}>{opened?'Show less':'View all'} <ArrowRight/></button>:<Link to="/history">View all <ArrowRight/></Link>}
         </div>
-        {opened&&available?<Continuation rows={rows} remove={remove}/>:<RecentLink key={available?rows[0].id:'sample'} row={available?rows[0]:null}/>}
-      </section>
+        {opened&&available?<Continuation rows={rows} remove={remove}/>:<RecentLink key={rows[0].id} row={rows[0]}/>}
+      </section>}
       <Link className="explorer-custom" to="/settings/custom">
         <strong><SlidersHorizontal/> Make Luminous Yours</strong>
         <span>Choose your quick actions, interests<br/> and experience.</span><ArrowRight/>
       </Link>
-      {tools&&<dialog className="explorer-tools" aria-label="Tools" ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>setTools(false)}>
-        <div className="personal-row"><h2>Tools</h2><button aria-label="Close tools" onClick={()=>setTools(false)}><X/></button></div>
-        <ExplorerHeader/>
-        <Grid home ids={Object.keys(shortcuts)}/>
-      </dialog>}
+      </>}
       {edit&&<Editor ids={ids} close={()=>setEdit(false)} save={shortcuts=>{setPrefs(saveUserPreferences({shortcuts}));setEdit(false)}}/>}
     </div>
-    <nav className="explorer-nav" aria-label="Main navigation">
-      <button aria-current="page" onClick={()=>document.getElementById('explorer-top').scrollTo(0,0)}><House/>Home</button>
-      <button onClick={()=>setTools(true)}><LayoutGrid/>Tools</button>
-      <Link to="/history"><Bookmark/>Library</Link>
-      <Link to="/settings"><Settings/>Settings</Link>
-    </nav>
+    <BottomNavigation home/>
   </main></div>;
 }

@@ -113,3 +113,7 @@
 }
 
 @container(max-width:250px){.learning .answer-actions .answer-cards button{flex-direction:column;min-height:62px;padding:3px}}
+
+.learning .answer-more>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.learning .answer-more :is(input,button){max-width:100%;min-height:44px}
+.learning .answer-more input{flex:1 1 150px;min-width:0}

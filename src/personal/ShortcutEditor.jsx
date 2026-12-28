@@ -1,3 +1,4 @@
+import {play} from '../performance/animation.js';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowLeft,ArrowRight,Bookmark,Box,Calculator,Camera,EllipsisVertical,GraduationCap,Heart,History,Languages,Layers,MonitorSmartphone,Orbit,ShoppingBag,Sparkles,Square,Star,Trash2,X} from 'lucide-react';
@@ -21,8 +22,22 @@ export function Editor({ids,close,save,demo}){
     sheet.showModal();
     return ()=>sheet.close();
   },[]);
+  const before=useRef(null);
+  function positions(){
+    return Array.from(dialog.current.querySelectorAll('.shortcut-current button'),el=>[el,el.getBoundingClientRect()]);
+  }
+  useLayoutEffect(()=>{
+    if(!before.current)return;
+    const after=new Map(positions());
+    for(const [el,old] of before.current){
+      const now=after.get(el);
+      if(now)play(el,[{translate:(old.left-now.left)+'px '+(old.top-now.top)+'px'},{translate:'0px 0px'}],{duration:190});
+    }
+    before.current=null;
+  },[list]);
   function move(from,to){
     if(from===to||from<0||to<0||to>=list.length)return;
+    before.current=positions();
     const next=list.slice();
     next.splice(to,0,...next.splice(from,1));
     set(next);

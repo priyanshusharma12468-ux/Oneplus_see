@@ -19,6 +19,7 @@ const schema=z.object({id:z.string().max(180),title:z.string().max(180),at:z.num
   z.object({kind:z.literal('shopping'),filters:requirements,query:z.string().max(1200),question:z.string().max(1200),
     panel:z.enum(['Search','Watchlist','History']),collection:z.string().max(40),selected:z.array(text).max(2),
     reportAt:z.number().optional(),chat:z.boolean().default(false)}),
+  z.object({kind:z.literal('pair'),keys:z.array(text).length(2),region:z.enum(['US','GB','DE','AU','CA','IN']),priority:text}),
   z.object({kind:z.literal('compare'),mode:z.enum(['single','two','dual','separate']),draft:text})
  ])});
 export const enabled=(p=loadUserPreferences())=>p.restoreActivity&&!p.privateSession;
@@ -42,7 +43,7 @@ function write(rows,notify=true){
 export function dismiss(id){write(all().filter(r=>r.id!==id),id==='shopping:current')}
 export function clearActivities(){write([])}
 function strip(d){
-  if(['shopping','compare'].includes(d.kind)||(d.kind==='chat'&&!d.conversation)||(d.kind==='tools'&&!d.saved))return null;
+  if(['shopping','compare','pair'].includes(d.kind)||(d.kind==='chat'&&!d.conversation)||(d.kind==='tools'&&!d.saved))return null;
   return {...d,draft:'',query:'',values:undefined};
 }
 export function clearDrafts(){
@@ -66,6 +67,16 @@ export function recent(){
   const tools=read(scoped('luminous.tools.v1'),[]);
   const kept=rows.filter(({data:d,created})=>{
     if(!p.restoreDrafts&&!strip(d))return false;
+    if(d.kind==='pair'){
+      const shelf=read(scoped('luminous.shopping.v1'),{});
+      const keys=new Set();
+      for(const w of Array.isArray(shelf?.watch)?shelf.watch:[])if(w?.region===d.region)keys.add(w.product?.key);
+      for(const s of Array.isArray(shelf?.saved)?shelf.saved:[]){
+        if(s?.filters?.region!==d.region)continue;
+        for(const list of [s.report?.main,s.report?.stretch])if(Array.isArray(list))for(const p of list)keys.add(p?.key);
+      }
+      if(!d.keys.every(k=>keys.has(k)))return false;
+    }
     if(d.scan){
       const scan=scans.find(s=>s.id===d.scan&&!s.metadataOnly);
       if(deleted.includes?.(d.scan)||!scan||(!protectedIds.has(d.scan)&&!(Date.parse(scan.createdAt)>cutoff)))return false;
@@ -90,7 +101,7 @@ export function restoreShopping(raw){
 export function resume(id){return id?recent().find(r=>r.id===id):undefined}
 export function destination(row){
   const d=row.data;
-  const path={chat:'/chat'+(d.conversation?'/'+d.conversation:''),shopping:'/shopping',tools:'/chat',history:'/history',results:'/results/'+d.scan,compare:'/scan'}[d.kind];
+  const path={pair:'/compare',chat:'/chat'+(d.conversation?'/'+d.conversation:''),shopping:'/shopping',tools:'/chat',history:'/history',results:'/results/'+d.scan,compare:'/scan'}[d.kind];
   const params=new URLSearchParams({resume:row.id});
   if(d.kind==='tools')params.set('library','1');
   if(d.kind==='history')params.set('tab',d.tab);

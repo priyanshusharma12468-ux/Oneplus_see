@@ -1,4 +1,4 @@
-import {QuestionInput} from '../components/GuideControls.jsx';
+import {Feedback} from '../components/Controls.jsx';
 import {loadUserPreferences} from '../utils/preferences.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {dismiss,activityId} from '../personal/activity.js';
@@ -88,6 +88,14 @@ export default function ChatPage() {
   const [fetchedScan, setFetchedScan] = useState(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
   const chatMessagesRef = useRef(null);
+  const [away,setAway]=useState(false);
+  const input=useRef(null);
+  useEffect(()=>{
+    const el=input.current;
+    if(!el)return;
+    el.style.height='auto';
+    el.style.height=Math.min(el.scrollHeight,136)+'px';
+  },[draft]);
   const followLatest = useRef(!row);
   const activity={kind:'chat',conversation:activeConversationId||undefined,scan:attachedScanId||undefined,draft};
   useActivity('chat',activeConversationId||draft?activity:null,activeConversationId?conversations.find(c=>c.id===activeConversationId)?.title||'AI conversation':'Unsent question',
@@ -112,14 +120,16 @@ export default function ChatPage() {
   const empty = !messages.length && !sending;
   const starter=empty&&template;
   const unclear = /underexposed|blank image|too dark|unidentifiable/i.test(attachedScan?.title || '');
-  const prompts = empty ? (unclear ? photoPrompts : attachedScanId ? scanPrompts : []) : suggestedQuestions;
+  const prompts = empty ? (unclear ? photoPrompts : attachedScanId ? scanPrompts : ["Explain a topic in simple terms","Help me compare two products","Create a study plan"]) : suggestedQuestions;
   const suggestions = <div className="ask-ideas" aria-label="Suggested questions">
     {prompts.map((question,index)=>{
       const Icon=ideas[index % ideas.length];
       return <button key={question} type="button" disabled={sending} onClick={()=>{
         followLatest.current=true;
-        sendMessage(question,attachedFile,attachedPreviewUrl);
-        if(attachedFile) clearAttachedImage();
+        setDraft(question);
+        sendMessage(question,attachedFile,attachedPreviewUrl).then(sent=>{
+          if(sent){setDraft('');if(attachedFile)clearAttachedImage()}
+        });
       }}>
         <Icon size={18}/><span>{question}</span><ArrowUpRight size={16}/>
       </button>;
@@ -129,7 +139,7 @@ export default function ChatPage() {
   useEffect(() => {
     if (autoSend && initialQuestion && !autoSentRef.current) {
       autoSentRef.current = true;
-      sendMessage(initialQuestion);
+      sendMessage(initialQuestion).then(sent=>{if(!sent)setDraft(initialQuestion)});
     }
   }, [autoSend, initialQuestion, sendMessage]);
 
@@ -138,9 +148,9 @@ export default function ChatPage() {
     if (!container || !followLatest.current || !messages.length) return;
     container.scrollTo({
       top: container.scrollHeight,
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      behavior: prefersReducedMotion || partial ? 'auto' : 'smooth',
     });
-  }, [messages, sending, prefersReducedMotion]);
+  }, [messages, sending, prefersReducedMotion,partial]);
 
   useEffect(() => {
     if (!attachedScanId) return undefined;
@@ -164,10 +174,9 @@ export default function ChatPage() {
     const text = draft;
     const photoFile = attachedFile;
     const photoUrl = attachedPreviewUrl;
-    clearAttachedImage();
     followLatest.current = true;
     const sent=await sendMessage(text, photoFile, photoUrl);
-    if(sent){setDraft(value=>value===text?'':value);dismiss(activityId(activity));}
+    if(sent){clearAttachedImage();setDraft(value=>value===text?'':value);dismiss(activityId(activity));}
   };
 
   const renderHistoryList = (onPicked) => (
@@ -229,6 +238,9 @@ export default function ChatPage() {
         </button>
         <h1><StatusMark state={error?'error':sending?'thinking':'idle'} detail={error||undefined}/>Ask Luminous</h1>
         <AskVoice onCapture={(text,file)=>{followLatest.current=true;sendMessage(text,file);}} disabled={sending} onText={text=>setDraft(value=>(value+' '+text).trim().slice(0,4000))}/>
+        {!empty&&<button aria-label="New conversation" disabled={sending} type="button" onClick={()=>{
+          startNewChat(null);clearAttachedImage();setDraft('');setLibrary(false);navigate('/chat');
+        }}><Plus size={17}/></button>}
         <button aria-label="Chats" type="button" onClick={()=>setHistorySheetOpen(true)}><History size={17}/><span>Chats</span></button>
       </header>
       <div className="chat-layout">
@@ -256,6 +268,7 @@ export default function ChatPage() {
           <div ref={chatMessagesRef} className="chat-messages"
             onScroll={({currentTarget: el}) => {
               followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+              setAway(!followLatest.current);
             }}>
             {empty&&!starter&&!library ? <div className="ask-start">
               <Welcome hasScan={attachedScanId} unclear={unclear}/>
@@ -278,23 +291,14 @@ export default function ChatPage() {
             {sending && <>{partial?<div className="ai-response-card" style={{whiteSpace:'pre-wrap'}}>{partial}</div>:<TypingIndicator />}
               <button className="btn" onClick={cancel}>Stop answer</button></>}
 
-            {error && (
-              <div
-                role="alert"
-                style={{
-                  fontSize: 13,
-                  color: 'var(--accent-danger)',
-                  padding: '8px 12px',
-                  borderRadius: 10,
-                  background: 'var(--accent-danger-soft)',
-                }}
-              >
-                {error}
-              </div>
-            )}
+            {error&&<Feedback error retry={draft||attachedFile?()=>input.current.form.requestSubmit():undefined}>{error}</Feedback>}
 
           </div>
 
+          {away&&<button className="ui-action jump-latest" onClick={()=>{
+            const el=chatMessagesRef.current;el.scrollTop=el.scrollHeight;
+            followLatest.current=true;setAway(false);
+          }}>Jump to latest</button>}
           {/* Attached Photo Preview Chip */}
           {(attachedPreviewUrl || attachError) && (
             <div
@@ -373,10 +377,10 @@ export default function ChatPage() {
             <label htmlFor="chat-message-input" className="sr-only">
               Message Luminous AI
             </label>
-            <QuestionInput
+            <textarea ref={input} rows={1} maxLength={4000}
+              onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!matchMedia('(pointer: coarse)').matches){e.preventDefault();e.currentTarget.form.requestSubmit()}}}
               id="chat-message-input"
-              type="text"
-              enterKeyHint="send"
+              enterKeyHint="enter"
               placeholder={attachedFile ? 'Ask about this photo...' : empty ? 'Ask Luminous…' : 'Ask a follow-up…'}
               value={draft}
               onChange={e=>{setDraft(e.target.value);if(!e.target.value&&!activeConversationId)dismiss(activityId(activity));}}

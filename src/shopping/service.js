@@ -116,16 +116,15 @@ export function track(watch,products,region){
   return {watch:next,alerts};
 }
 
-export function comparisonScan(a,b,format){
-  const labels=[...new Set([...a.specs,...b.specs].map(s=>s.name.toLowerCase()))];
+export function comparisonScan(a,b,format,id='shopping-'+crypto.randomUUID()){
+  const labels=new Map([...a.specs,...b.specs].map(s=>[s.name.toLowerCase(),s.name]));
   const value=(p,key)=>p.specs.find(s=>s.name.toLowerCase()===key)?.value||'Unknown';
   const item=p=>({name:p.model,subtitle:p.offers[0].store,pros:[p.benefit],cons:[p.tradeoff]});
   const verdict=a.price===b.price?'Same listed price.':(a.price<b.price?a.model:b.model)+' costs '+format(Math.abs(a.price-b.price))+' less.';
-  const id='shopping-'+crypto.randomUUID();
   const sources=[a,b].flatMap(p=>[...p.offers,...p.specs].filter(x=>x.url).map(x=>({url:x.url,title:p.model+' · '+(x.store||x.name),origin:'retrieved'})));
   return {id,scanId:id,sources,shoppingProducts:[a,b],title:a.model+' vs '+b.model,category:'product',qrChecked:true,
-    imageUrl:a.offers[0].images[0],secondImageUrl:b.offers[0].images[0],summary:verdict,
+    imageUrl:a.offers[0].images?.[0],secondImageUrl:b.offers[0].images?.[0],summary:verdict,
     comparison:{itemA:item(a),itemB:item(b),winnerSide:'tie',comparisonType:'Shopping shortlist',verdict,
       metrics:[{feature:'Listed price',itemA:format(a.price),itemB:format(b.price)},
-        ...labels.map(key=>({feature:key,itemA:value(a,key),itemB:value(b,key)}))]}};
+        ...[...labels].map(([key,feature])=>({feature,itemA:value(a,key),itemB:value(b,key)}))]}};
 }

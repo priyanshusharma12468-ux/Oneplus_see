@@ -1,3 +1,4 @@
+import {readPhoto} from '../personal/handoff.js';
 import {Shutter} from '../components/GuideControls.jsx';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import AskVoice from '../live/AskVoice.jsx';
@@ -95,6 +96,7 @@ export default function ScannerPage() {
     startCamera,
     stopCamera,
     switchCamera,
+    canSwitch,
     capturePhoto,
     cancelCapture,
   } = useCamera();
@@ -375,6 +377,25 @@ export default function ScannerPage() {
     return stopCamera;
   }, [reloading, searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera]);
 
+  const imported=useRef(false);
+  useEffect(()=>{
+    const id=searchParams.get('fromScan');
+    if(imported.current||!id)return;
+    let active=true;
+    queueMicrotask(async()=>{
+      if(!active||imported.current)return;
+      imported.current=true;
+      try{
+        const source=readPhoto(id,mode);
+        if(!source)throw new Error();
+        if(mode==='compare'){
+          setCompareLayout('two');
+          await assignCompareSlot('A',source);
+        }else if(opensEditor(mode)&&await selectFile(source)&&active)setExploring(true);
+      }catch{if(active)setAnalysisError('The original photo is unavailable. Choose a photo to continue.')}
+    });
+    return ()=>{active=false};
+  },[searchParams,mode,assignCompareSlot,selectFile]);
   const isTwoFrameCompare = mode === 'compare' && compareLayout === 'two';
   const bothCompareSlotsReady = Boolean(compareSlots.A.file && compareSlots.B.file);
   const anyCompareSlotsFilled = Boolean(compareSlots.A.url || compareSlots.B.url);
@@ -395,7 +416,15 @@ export default function ScannerPage() {
     pipEl.play?.().catch(() => {});
   }, [showTelephotoPip, videoRef]);
 
-  const handleShutterPress = async () => {
+  const capturing=useRef(false);
+  async function handleShutterPress(){
+    if(capturing.current||scanInFlightRef.current)return;
+    capturing.current=true;
+    try{await shutter()}
+    catch(error){if(error.name!=='AbortError')setAnalysisError('Could not prepare the photo. Try again or choose another image.')}
+    finally{capturing.current=false}
+  }
+  const shutter = async () => {
     if (analyzing) return;
     if (isTwoFrameCompare) {
       if (bothCompareSlotsReady) {
@@ -441,9 +470,7 @@ export default function ScannerPage() {
             return;
           }
           if (initialPrefs.defaultCropBeforeScan || !initialPrefs.autoScanUpload) {
-            if (initialPrefs.defaultCropBeforeScan) {
-              setCropperOpen(true);
-            }
+            if(initialPrefs.defaultCropBeforeScan)setCropperOpen(true);
             return;
           }
           await runAnalysisOnFile(optimized);
@@ -459,7 +486,7 @@ export default function ScannerPage() {
 
   const handleAskSubmit = async (e) => {
     e?.preventDefault();
-    if (analyzing) return;
+    if (analyzing || capturing.current) return;
     const trimmed = prompt.trim();
     if (!trimmed && file) return runAnalysisOnFile(file);
     if (!trimmed) {
@@ -475,19 +502,7 @@ export default function ScannerPage() {
       await runAnalysisOnFile(file);
       return;
     }
-    if (cameraActive && !isTwoFrameCompare) {
-      triggerFeedback('shutter');
-      const captured = await capturePhoto(frameRatio, hdrOn);
-      if (captured) {
-        const observed = mode==='auto' && Date.now()-subject.current?.time<3000 ? subject.current.name : null;
-        const optimized = await selectFile(captured);
-        if (optimized) {
-          if (observed) capturedSubjects.set(optimized,observed);
-          await runAnalysisOnFile(optimized);
-          return;
-        }
-      }
-    }
+    if (cameraActive && !isTwoFrameCompare) return handleShutterPress();
     setShowPromptBar(false);
     navigate(`/chat?q=${encodeURIComponent(trimmed)}&auto=1`);
   };
@@ -674,6 +689,7 @@ export default function ScannerPage() {
             <button type="button" className="osee-cam-chip osee-cam-chip--edge" onClick={retake}>Reset</button>
           )}
           <div className="osee-cam-cluster">
+            <button type="button" className="scan-back" aria-label="Back" onClick={()=>window.history.state?.idx?navigate(-1):navigate("/home")}><ArrowLeft size={18}/></button>
             <AskVoice dictationOnly disabled={analyzing} onText={text=>{
               setPrompt(value=>(value+' '+text).trim().slice(0,1000));
               setShowPromptBar(true);
@@ -1327,6 +1343,7 @@ export default function ScannerPage() {
             <button
               type="button"
               className="osee-cam-sidebtn"
+              style={!cameraActive||!canSwitch?{visibility:"hidden"}:undefined}
               onClick={() => {
                 if (cameraActive) switchCamera();
                 else startCamera(undefined, null, { immediate: true });

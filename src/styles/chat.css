@@ -95,3 +95,10 @@
   .ask-context img {width:34px;height:34px}
   .ask-context small {display:none}
 }
+
+.ask-page textarea#chat-message-input{resize:none;min-height:40px;max-height:136px;line-height:1.45;font-family:inherit;color:inherit;overflow-y:auto}
+.ask-page .jump-latest{align-self:center;flex-shrink:0}
+.ask-page .chat-composer{flex-shrink:0}
+@media(max-width:390px){.ask-page .ask-header h1{font-size:14px;min-width:0}.ask-header{gap:4px}}
+.osee-app-frame:has(.chat-composer:focus-within) .osee-minimal-nav{display:none}
+.osee-app-scroll--chat:has(.chat-composer:focus-within){padding-bottom:var(--safe-bottom)}

@@ -28,6 +28,7 @@ export function useCamera() {
   const device=useRef(null);
   const cameraIndexRef = useRef(0);
 
+  const [canSwitch,setCanSwitch]=useState(false);
   const [isActive, setIsActive] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [facingMode, setFacingMode] = useState('environment');
@@ -206,11 +207,26 @@ export function useCamera() {
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
+          try{await videoRef.current.play()}
+          catch{
+            if(streamRef.current===stream){
+              stopCamera();
+              setError('Preview could not start. Tap Camera to retry or choose a photo.');
+            }
+            return false;
+          }
+          activeTrack?.addEventListener?.('ended',()=>{
+            if(streamRef.current!==stream)return;
+            stopCamera();
+            setError('Camera disconnected. Reconnect it and tap Camera.');
+          },{once:true});
         }
         if(attemptId!==attemptIdRef.current || !mountedRef.current)return false;
         setPermissionState('granted');
         setIsActive(true);
+        navigator.mediaDevices.enumerateDevices?.().then(devices=>{
+          if(streamRef.current===stream)setCanSwitch(devices.filter(d=>d.kind==='videoinput').length>1);
+        }).catch(()=>{});
         return true;
       } catch (err) {
         if (!mountedRef.current || attemptId !== attemptIdRef.current) {
@@ -218,7 +234,7 @@ export function useCamera() {
         }
         if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
           setPermissionState('denied');
-          setError('Camera permission was denied. Allow camera access or choose a photo.');
+          setError('Camera blocked. Allow Camera in site settings, then tap Camera, or choose a photo.');
         } else if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
           setError('No camera hardware was detected on this device.');
         } else if (err?.name === 'NotReadableError' || /in use|notreadable/i.test(err?.message || '')) {
@@ -338,7 +354,7 @@ export function useCamera() {
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+    if (!ctx){setError('Could not capture this frame. Try a photo instead.');return null;}
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -399,6 +415,7 @@ export function useCamera() {
     startCamera,
     stopCamera,
     switchCamera,
+    canSwitch,
     capturePhoto,
     cancelCapture,
   };
