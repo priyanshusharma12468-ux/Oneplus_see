@@ -1,11 +1,10 @@
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
-import {ArrowUpRight,ArrowLeft,Search,ChevronRight,BookOpen,LayoutGrid,MessageCircle,Cloud,Globe,ShieldCheck,Sparkles,User,Scan} from 'lucide-react';
+import {ArrowUpRight,ArrowLeft,Search,ChevronRight,BookOpen,Cloud,User,Sparkle} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel} from '../utils/identity.js';
 import {languages} from '../utils/translation.js';
 import {choices} from '../../shared/personal.js';
-import {LuminousMark} from './LuminousMark.jsx';
 import '../styles/settingsViews.css';
 
 import {categories} from './settingsCategories.js';
@@ -24,7 +23,9 @@ export function Avatar({name,user}){
 export function SettingLink({id,item,tile=false}){
   const [path,title,Icon,tone,hint]=item||categories.find(row=>row[0]===id);
   return <Link data-tone={tone} className={tile?'pref-tile account-glass':'account-row'} to={path.startsWith('/')?path:'/settings/'+path}>
-    <span className="account-badge"><Icon/></span>
+    {categories.slice(0,9).some(([key])=>key===path)
+      ? <img className="pref-original-icon" width="37" height="37" src={`/settings/${path}-icon.png`} alt=""/>
+      : <span className="account-badge"><Icon/></span>}
     <span className="account-copy"><strong>{title}</strong><small>{hint}</small></span>
     {tile?<ArrowUpRight size={18}/>:<ChevronRight/>}
   </Link>;
@@ -45,37 +46,51 @@ export function SettingsHome({prefs}){
     <Link to="/profile" className="account-row pref-owner"><Avatar name={name} user={user}/><span className="account-copy"><strong>{name}</strong><small>{!user?'Sign in or create an account':user.isLocal?'Local account':'Personal account'}</small></span><ChevronRight/></Link>
     <Filter label="Find a setting" value={query} set={set}/>
     {term?<section><h2>Search results</h2>{matches.length?<div className="account-glass">{matches.map(item=><SettingLink key={item[0]} item={item}/>)}</div>:<p role="status">No matching settings. Try “camera” or “theme”.</p>}</section>:<>
-      <Link to="/settings/custom" className="pref-banner"><div><strong>Your space.</strong><p>Every detail, tailored to you.</p></div><span className="pref-orbit"><LuminousMark size={38} lightweight/></span></Link>
+      <Link to="/settings/custom"><PanelArt name="space" height={234} alt="Your space. Every detail, tailored to you."/></Link>
       <section><h2>Your experience</h2><div className="pref-grid">{categories.slice(0,4).map(item=><SettingLink key={item[0]} item={item} tile/>)}</div></section>
       <section><h2>Manage Luminous</h2><div className="account-glass">{categories.slice(4,9).map(item=><SettingLink key={item[0]} item={item}/>)}</div></section>
+      <footer className="pref-foot">Luminous 2.0 · Designed for discovery</footer>
     </>}
   </>;
 }
 
-export function Intro({section,profile,mode}){
+function PanelArt({name,height,alt}){
+  return <img className="pref-art" src={`/settings/${name}.png`} width="700" height={height} alt={alt}/>;
+}
+
+const banners={
+  intelligence:[414,'Intelligence, your way. Make Luminous work the way you think.'],
+  language:[234,'Beyond words. Discover in the language you prefer.'],
+  sync:[414,'Together, everywhere. Your discoveries across connected devices.'],
+  help:[416,'Here when you need us. Find answers and get back to discovering.'],
+};
+
+export function Intro({section,profile}){
+  if(banners[section]){
+    const [height,alt]=banners[section];
+    return <PanelArt name={section} height={height} alt={alt}/>;
+  }
+  if(section==='data')return <div className="pref-privacy">
+    <PanelArt name="data" height={294} alt=""/>
+    <strong>Control starts with you.</strong>
+    <p>Understand and manage what Luminous can access.</p>
+  </div>;
   const content={
     appearance:['Make it yours.','A calm, comfortable experience.'],
-    intelligence:['Intelligence, your way.','Choose how Luminous answers you.',Sparkles],
     performance:['Smooth by design.','Balance speed, power and visual quality.'],
     camera:['Capture with clarity.','Fine-tune your scanning experience.'],
-    language:['Beyond words.','Choose your preferred languages.',Globe],
-    data:['Control starts with you.','Manage access and your saved data.',ShieldCheck],
     storage:['Make space.','Manage local files and offline downloads.'],
-    sync:['Together, everywhere.','Keep your preferences across devices.',Cloud],
-    help:['Here when you need us.','Find answers and learn the basics.',MessageCircle],
   }[section];
   if(!content)return null;
-  const [title,sub,Icon]=content;
   return <>
-    <div className={Icon?'pref-banner '+section:'pref-title'} data-tone={categories.find(r=>r[0]===section)[3]}>
-      {Icon&&<span className="pref-orbit"><Icon size={36}/></span>}
-      <div><strong>{title}</strong><p>{sub}</p></div>
-    </div>
-    {section==='camera'&&<div className="pref-landscape"><span>{mode} · Preview</span><Scan size={68} strokeWidth={1.2}/></div>}
-    {section==='performance'&&<div className="pref-gauge">
+    <div className="pref-title"><strong>{content[0]}</strong><p>{content[1]}</p></div>
+    {section==='camera'&&<PanelArt name="camera" height={350} alt="Example camera preview with framing grid"/>}
+    {section==='performance'&&(profile.name==='Balanced'
+      ? <PanelArt name="balanced" height={356} alt="Balanced profile selected. Illustration only."/>
+      : <div className="pref-gauge">
       <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M12 100a88 88 0 0 1 176 0" pathLength="100"/><path d="M12 100a88 88 0 0 1 176 0" pathLength="100" strokeDasharray={(profile.fps?Math.round(profile.fps/120*100):55)+' 100'}/></svg>
       <strong>{profile.name}</strong><small>{profile.fps?profile.fps+' fps target':'Adaptive target'}</small>
-    </div>}
+    </div>)}
   </>;
 }
 
@@ -110,9 +125,12 @@ export function SyncSettings({prefs,toggle}){
 export function HelpSettings(){
   return <><section><h2>Explore & learn</h2><div className="pref-grid">
     <SettingLink tile item={['/guide','Getting started',BookOpen,'blue','Take a guided tour']}/>
-    <SettingLink tile item={['/tools','Tool guides',LayoutGrid,'violet','Explore your tools']}/>
+    <SettingLink tile item={['/tools','Tool guides',Sparkle,'violet','Explore your tools']}/>
     </div></section>
-    <Link className="identity-primary" to="/chat">Ask Luminous <ArrowUpRight size={17}/></Link>
+    <section className="pref-assist"><strong><Sparkle size={18}/> Ask Luminous</strong>
+      <p>Get guidance about using your tools.</p>
+      <Link className="identity-primary" to="/chat">Start a conversation <ArrowUpRight size={17}/></Link>
+    </section>
     <section><h2>Frequently asked</h2><div className="account-glass">
       {[['Where are my saved scans?','Open Library and choose Saved to see your bookmarks.'],['How do I sign in?','Enter your email and use the latest six-digit code within five minutes.'],['Does clearing the cache remove scans?','Clearing cached previews removes local images. Clearing scan history is a separate action.']].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}
     </div></section></>;

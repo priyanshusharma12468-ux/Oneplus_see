@@ -6,7 +6,7 @@ import {StorageSettings} from '../components/StorageSettings.jsx';
 import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import {
-  Check, Download, Monitor, Moon, RotateCcw, ShieldCheck, Sun, Trash2, Leaf, Gauge, Zap, WandSparkles,
+  Check, Download, RotateCcw, ShieldCheck, Trash2, Leaf, Gauge, Zap, WandSparkles,
 } from 'lucide-react';
 import { useTheme } from '../context/themeContextValue.js';
 import { useNotifications } from '../hooks/useNotifications.js';
@@ -20,6 +20,7 @@ import {choices} from '../../shared/personal.js';
 import '../styles/account.css';
 
 const topics=['Technology','Education','Shopping','Travel','Food','Science','Fashion','Nature','Engineering'];
+const textSizes=['Small','Default','Large','Extra large'];
 function Choices({label,value,options,onChange}){
   return <div role="group" aria-label={label} className="settings-choices">
     {options.map(([id,title,Icon])=><button key={id} aria-pressed={id===value} onClick={()=>onChange(id)}>
@@ -141,22 +142,31 @@ export default function SettingsPage(){
   return <div ref={panel} data-reveal="settings" className="account-page prism-settings pref-page">
     {!section?<SettingsHome prefs={prefs}/>:<>
       <AccountHead title={category[1]} to="/settings"/>
-      <Intro section={section} profile={profile} mode={LENS_MODE_OPTIONS.find(m=>m.id===prefs.defaultMode)?.label}/>
+      <Intro section={section} profile={profile}/>
     </>}
     {section==='sync'&&<SyncSettings prefs={prefs} toggle={toggle}/>}
     {section==='help'&&<HelpSettings/>}
     {section==='language'&&<LanguageSettings prefs={prefs} change={change}/>}
     {section==='appearance'&&<>
       <section><h2>Choose a theme</h2>
-        <div className="pref-themes">{[['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]].map(([id,label,Icon])=>
+        <div className="pref-themes">{[['light','Light'],['dark','Dark'],['system','System']].map(([id,label])=>
           <button key={id} className="account-glass" aria-pressed={theme===id} onClick={()=>setTheme(id)}>
-            <span className={'pref-sample '+id}/><Icon size={15}/>{label}<i/>
+            <img className="pref-sample" src={`/settings/${id}.png`} alt=""/>{label}<i/>
           </button>)}</div>
       </section>
       <section className="account-glass">
+        <img src="/settings/glass.png" className="pref-glass" width="644" height="200" alt=""/>
+        {toggle('glanceEffectEnabled','Liquid Glass','Translucent navigation')}
+      </section>
+      <section className="account-glass pref-sizing">
+        <h2>Text size</h2>
         <div className="pref-type"><strong>See more clearly.</strong></div>
-        <Choices label="Text size" value={prefs.typeScale} options={['Small','Default','Large','Extra large'].map(v=>[v,v])} onChange={v=>change('typeScale',v)}/>
-        {['motion','glass','accent'].map((field,i)=><label className="account-row" key={field}><span className="account-copy">{['Animations','Liquid Glass','Accent'][i]}</span>
+        <input type="range" min="0" max={textSizes.length-1} aria-label="Text size" aria-valuetext={prefs.typeScale}
+          value={textSizes.indexOf(prefs.typeScale)} onChange={e=>change('typeScale',textSizes[e.target.value])}/>
+        <div className="pref-scale">{textSizes.map(size=><button key={size} aria-pressed={size===prefs.typeScale} onClick={()=>change('typeScale',size)}>{size}</button>)}</div>
+      </section>
+      <section className="account-glass">
+        {['motion','glass','accent'].map((field,i)=><label className="account-row" key={field}><span className="account-copy">{['Animations','Glass intensity','Accent'][i]}</span>
           <select value={prefs[field]} onChange={e=>change(field,e.target.value)}>{choices[field].map(v=><option key={v}>{v}</option>)}</select></label>)}
       </section>
     </>}
@@ -210,16 +220,15 @@ export default function SettingsPage(){
       </div></section>
     </>}
     {section==='intelligence' && <>
-      <section><h2>Answer detail</h2>
+      <section><h2>Response style</h2><div className="account-glass pref-response">
         <Choices label="Answer detail" value={prefs.responseDetailLevel} options={[['adaptive','Adaptive'],['concise','Concise'],['balanced','Balanced'],['detailed','Detailed']]}
           onChange={v=>change('responseDetailLevel',v)}/>
-      </section>
       <div className="pref-example"><strong>Example response</strong><p>{{
         concise:'Monstera. Give it indirect light.',
         balanced:'This is a Monstera. Give it bright, indirect light and let the topsoil dry between waterings.',
         detailed:'This Monstera thrives in bright, indirect light. Check the top few centimetres of soil before watering and let excess water drain away.',
         adaptive:'This looks like a Monstera. Its split leaves help identify it.'
-      }[prefs.responseDetailLevel]}</p></div>
+      }[prefs.responseDetailLevel]}</p></div></div></section>
       <section><h2>Personalization</h2><div className="account-glass">
         <SettingLink id="/profile/intelligence"/><SettingLink id="personal"/><SettingLink id="language"/>
         {toggle('followups','Follow-up questions','Suggest related questions after an answer.')}
@@ -229,7 +238,6 @@ export default function SettingsPage(){
       </div></section>
     </>}
     {section==='appearance' && <div className="account-glass">
-      {toggle('glanceEffectEnabled','Glance effect','Translucent surfaces and light reflections.')}
       {prefs.glanceEffectEnabled && <Choices label="Glance intensity" value={prefs.glanceLevel}
         options={[['soft','Soft'],['ultra','Ultra']]} onChange={v=>change('glanceLevel',v)}/>}
       {toggle('edgeGlowEnabled','Edge glow','Light up the camera border during analysis.')}
