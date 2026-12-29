@@ -141,7 +141,7 @@ export default function SettingsPage(){
   }
   return <div ref={panel} data-reveal="settings" className="account-page prism-settings pref-page">
     {!section?<SettingsHome prefs={prefs}/>:<>
-      <AccountHead title={category[1]} to="/settings"/>
+      <AccountHead title={section==='custom'?'Settings':category[1]} to="/settings"/>
       <Intro section={section} profile={profile}/>
     </>}
     {section==='sync'&&<SyncSettings prefs={prefs} toggle={toggle}/>}

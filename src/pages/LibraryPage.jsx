@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {motion,useMotionValue,useReducedMotion,useTransform} from 'framer-motion';
-import {Bookmark,Heart,Clock,LayoutGrid,List,ListFilter,CheckSquare,Star,Folder,MoreHorizontal,Scan,MessageCircle,ShoppingBag,Languages,Layers,Search,Box,ArrowLeft,Plus,Pin} from 'lucide-react';
+import {Bookmark,Heart,Clock,LayoutGrid,List,ListFilter,Star,Folder,MoreHorizontal,Scan,MessageCircle,ShoppingBag,Languages,Layers,Search,Box,ArrowLeft,Plus,Pin} from 'lucide-react';
 import {useNavigate,useSearchParams} from 'react-router-dom';
 import {Modal} from '../components/Modal.jsx';
 import {Motion} from '../components/Motion.jsx';
@@ -215,8 +215,6 @@ function Library(){
     {primary==='saved'&&<div className="archive-filters">
       {Object.entries({liked:'Liked',tools:'Saved tools'}).map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>go(tab===id?'saved':id)}>{label}</button>)}
     </div>}
-    {tab==='all'&&<section className="discovery-summary"><div><small>Your discoveries</small><h2>{loading?'Loading…':items.length+' '+(items.length===1?'moment':'moments')+'.'}</h2>
-      <p>Save what matters. Unsaved scans and chats may expire after seven days.</p></div><CheckSquare size={50}/></section>}
     {notice&&<Motion effect="reveal" role="status" className="lib-status">{notice.text}
       {notice.item&&<button onClick={()=>assign(notice.item)}>Change collection</button>}
       {notice.undo&&byKey.has(notice.undo.key)&&<button disabled={busy} onClick={()=>{const u=notice.undo;tell(null);flag(byKey.get(u.key),u.bucket,u.value,true).catch(e=>tell({text:e.message}))}}>Undo</button>}
@@ -244,11 +242,12 @@ function Library(){
     </div>:<>
       {group&&<button className="lib-next" onClick={()=>go('folders')}><ArrowLeft size={16}/> {group.name}</button>}
       <div className="discovery-controls">
-        <strong>{count} {count===1?'discovery':'discoveries'}</strong>
+        <strong role="status">{loading?'Loading…':count+(count===1?' discovery':' discoveries')}</strong>
         <select aria-label="Sort library" value={sort} onChange={e=>order(e.target.value)}>{['Newest','Oldest','Name'].map(k=><option key={k} value={k}>{k==='Newest'?'Recent':k}</option>)}</select>
         <button aria-label="Show filters" aria-expanded={showFilters} onClick={()=>setFilters(!showFilters)}><ListFilter size={18}/></button>
         <button aria-label={grid?'List view':'Grid view'} onClick={()=>setGrid(!grid)}>{grid?<List size={20}/>:<LayoutGrid size={18}/>}</button>
       </div>
+      {tab==='all'&&showFilters&&<small>Unsaved scans and chats may expire after seven days.</small>}
       {(showFilters||filter!=='All types')&&<div className="lib-controls">
         <select aria-label="Filter library" value={filter} onChange={e=>{select(e.target.value);limit(24)}}>{['All types','Expiring soon',...topics.map(t=>'Topic / '+t),...new Set(items.map(r=>r.type))].map(k=><option key={k}>{k}</option>)}</select>
       </div>}

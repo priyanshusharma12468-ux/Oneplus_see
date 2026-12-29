@@ -17,7 +17,7 @@ export function cleanShortcuts(ids){
 export const choices={
   theme:['system','light','dark'],accent:['Spectrum','Aurora','Ocean','Emerald','Sunset','Rose','Monochrome'],
   typeScale:['Default','Small','Large','Extra large'],motion:['Full','Reduced','Minimal'],
-  glass:['Automatic','Full','Balanced','Minimal'],landing:['Home','AI Search','Camera','Smart Buying','Library','Last used'],
+  glass:['Automatic','Full','Balanced','Minimal'],landing:['Home','AI Search','Camera','Smart Buying','Library','Tools','Last used'],
   startup:['Offer to continue','Resume last','Show home','Fresh session'],
   answerLanguage:['Automatic','English','Hindi','Hinglish','Spanish','French','German','Japanese','Arabic','Tamil','Bengali','Portuguese','Chinese'],
   responseDetailLevel:['adaptive','concise','balanced','detailed'],

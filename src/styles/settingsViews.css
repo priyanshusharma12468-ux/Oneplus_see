@@ -20,7 +20,7 @@
 .pref-filter:focus-within {border-color:var(--ink);box-shadow:0 0 0 3px var(--wash)}
 .pref-art,.pref-sample,.pref-glass {display:block;width:100%;height:auto}
 .pref-art {border-radius:22px}
-.pref-original-icon {border-radius:12px;flex:none}
+
 .pref-glass {width:calc(100% - 26px);margin:13px auto 0;border-radius:14px}
 .pref-privacy {background:linear-gradient(125deg,#ecf5f0,#dfeae4);border-radius:22px;padding-bottom:16px;color:#28354b}
 .pref-privacy img {border-radius:22px 22px 0 0}
@@ -34,7 +34,7 @@
 .prism .pref-page .pref-assist .identity-primary {background:white;color:#232833}
 .pref-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pref-tile {display:flex;flex-direction:column;gap:13px;position:relative;padding:14px;color:var(--text-primary)}
-.pref-tile>svg {position:absolute;right:13px;top:15px;color:var(--text-secondary)}
+
 .pref-tile .account-copy {flex:unset;font-size:15px}
 .pref-tile .account-copy small {font-size:12px}
 .pref-tile:active {scale:.98}
@@ -80,12 +80,7 @@
 }
 
 /* Settings uses the dimensions of the 390-point reference screens. */
-:root[data-theme=light] .osee-app-frame.prism:has(.prism-settings.pref-page) {
-  --text-primary:#242831;--text-secondary:#626a76;--bg-surface:#fff;
-  --border-subtle:#e4e7ec;--pane:#fff;--rim:1px solid #e4e7ec;
-  --glint:none;--action-soft:#e9effb;--action-ink:#526e99;
-  background:#f7f8fa
-}
+
 .prism .osee-app-scroll:has(.prism-settings.pref-page) {padding-inline:20px;background:transparent}
 .prism .prism-settings.pref-page {padding:0;gap:14px}
 .prism .prism-settings.pref-page .account-header {gap:10px}
@@ -96,7 +91,7 @@
 .prism .prism-settings.pref-page p {font-size:12px}
 .prism .prism-settings.pref-page .account-row {padding:10px 12px;gap:10px;font-size:13px}
 .prism .prism-settings.pref-page .pref-owner {min-height:71px}
-.prism .prism-settings.pref-page .portrait {width:46px;font-size:15px}
+
 .prism .prism-settings.pref-page .account-copy strong {font-size:13px;line-height:1.25}
 .prism .prism-settings.pref-page .account-copy small {font-size:11px;line-height:1.35}
 .prism-settings.pref-page .pref-filter {border-radius:14px;gap:10px;padding-inline:13px}
@@ -105,7 +100,7 @@
 .prism-settings.pref-page .pref-grid {gap:9px}
 .prism-settings.pref-page .pref-tile {padding:13px;gap:12px;min-height:111px}
 .prism-settings.pref-page .pref-tile .account-copy strong {font-size:12px}
-.prism-settings.pref-page .pref-tile>svg {right:9px;top:15px;width:16px}
+
 .prism-settings.pref-page .pref-themes button {font-size:11px;gap:6px;padding:7px}
 .prism-settings.pref-page .pref-sizing {padding:10px 13px}
 .prism .prism-settings.pref-page .pref-sizing input {display:block;width:100%;margin:0;accent-color:var(--ink)}
@@ -113,14 +108,8 @@
 .pref-scale button {font-size:11px;padding:6px 0;color:var(--text-secondary)}
 .pref-scale button[aria-pressed=true] {color:var(--ink);font-weight:700}
 .prism .prism-settings.pref-page .pref-response .settings-choices {margin:0}
-:root[data-theme=light] .prism:has(.prism-settings.pref-page) .osee-minimal-nav .osee-nav-icon-circle.active {background:none;box-shadow:none;color:inherit}
+
 .prism-settings.pref-page .pref-response .settings-choices {grid-template-columns:repeat(auto-fit,minmax(64px,1fr));border-radius:12px}
 .prism-settings.pref-page .pref-response .settings-choices button {font-size:11px;min-height:32px}
-[data-theme=light] .prism .prism-settings.pref-page {--ink:#58739c;--wash:#e9effb;--selected:#536e99}
-[data-theme=light] .prism .prism-settings.pref-page :is(.account-glass,.account-icon,.settings-choices):not([aria-pressed=true]) {
-  background:white;border:var(--line);box-shadow:none;backdrop-filter:none
-}
-[data-theme=light] .prism .prism-settings.pref-page .portrait {background:#e6eef9;color:#556780;box-shadow:none;border:2px solid white}
-[data-theme=light] .prism .prism-settings.pref-page .osee-switch.on {background:#536e99}
-[data-theme=light] .prism .prism-settings.pref-page .pref-response .settings-choices {background:#f7f8fa}
-[data-theme=light] .prism .prism-settings.pref-page .pref-response button[aria-pressed=true] {background:white;color:#232833;box-shadow:0 2px 5px #131f3310}
+.prism .prism-settings.pref-page .pref-owner {border:1px solid var(--border-subtle);border-radius:18px}
+.prism .prism-settings.pref-page .account-badge {width:37px;height:37px;border-radius:12px}

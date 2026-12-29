@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
-import {ArrowUpRight,ArrowLeft,Search,ChevronRight,BookOpen,Cloud,User,Sparkle} from 'lucide-react';
+import {ArrowLeft,Search,BookOpen,Cloud,User,Sparkle} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel} from '../utils/identity.js';
 import {languages} from '../utils/translation.js';
@@ -23,11 +23,8 @@ export function Avatar({name,user}){
 export function SettingLink({id,item,tile=false}){
   const [path,title,Icon,tone,hint]=item||categories.find(row=>row[0]===id);
   return <Link data-tone={tone} className={tile?'pref-tile account-glass':'account-row'} to={path.startsWith('/')?path:'/settings/'+path}>
-    {categories.slice(0,9).some(([key])=>key===path)
-      ? <img className="pref-original-icon" width="37" height="37" src={`/settings/${path}-icon.png`} alt=""/>
-      : <span className="account-badge"><Icon/></span>}
+    <span className="account-badge"><Icon/></span>
     <span className="account-copy"><strong>{title}</strong><small>{hint}</small></span>
-    {tile?<ArrowUpRight size={18}/>:<ChevronRight/>}
   </Link>;
 }
 
@@ -43,12 +40,12 @@ export function SettingsHome({prefs}){
   const matches=[['/profile','Account',User,'blue','Profile, name & sign-in','email login logout'],...categories].filter(row=>[row[1],row[4],row[5]].join(' ').toLowerCase().includes(term));
   return <>
     <header className="pref-title"><h1>Settings</h1><p>A little more you.</p></header>
-    <Link to="/profile" className="account-row pref-owner"><Avatar name={name} user={user}/><span className="account-copy"><strong>{name}</strong><small>{!user?'Sign in or create an account':user.isLocal?'Local account':'Personal account'}</small></span><ChevronRight/></Link>
+    <Link to="/profile" className="account-row account-glass pref-owner"><Avatar name={name} user={user}/><span className="account-copy"><strong>{name}</strong><small>{!user?'Sign in or create an account':user.isLocal?'Local account':user.email&&!user.email.endsWith('.invalid')?user.email:'Personal account'}</small></span></Link>
     <Filter label="Find a setting" value={query} set={set}/>
     {term?<section><h2>Search results</h2>{matches.length?<div className="account-glass">{matches.map(item=><SettingLink key={item[0]} item={item}/>)}</div>:<p role="status">No matching settings. Try “camera” or “theme”.</p>}</section>:<>
       <Link to="/settings/custom"><PanelArt name="space" height={234} alt="Your space. Every detail, tailored to you."/></Link>
       <section><h2>Your experience</h2><div className="pref-grid">{categories.slice(0,4).map(item=><SettingLink key={item[0]} item={item} tile/>)}</div></section>
-      <section><h2>Manage Luminous</h2><div className="account-glass">{categories.slice(4,9).map(item=><SettingLink key={item[0]} item={item}/>)}</div></section>
+      <section><h2>Manage Luminous</h2><div className="account-glass">{[categories[9],...categories.slice(4,9)].map(item=><SettingLink key={item[0]} item={item}/>)}</div></section>
       <footer className="pref-foot">Luminous 2.0 · Designed for discovery</footer>
     </>}
   </>;
@@ -129,7 +126,7 @@ export function HelpSettings(){
     </div></section>
     <section className="pref-assist"><strong><Sparkle size={18}/> Ask Luminous</strong>
       <p>Get guidance about using your tools.</p>
-      <Link className="identity-primary" to="/chat">Start a conversation <ArrowUpRight size={17}/></Link>
+      <Link className="identity-primary" to="/chat">Start a conversation</Link>
     </section>
     <section><h2>Frequently asked</h2><div className="account-glass">
       {[['Where are my saved scans?','Open Library and choose Saved to see your bookmarks.'],['How do I sign in?','Enter your email and use the latest six-digit code within five minutes.'],['Does clearing the cache remove scans?','Clearing cached previews removes local images. Clearing scan history is a separate action.']].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}

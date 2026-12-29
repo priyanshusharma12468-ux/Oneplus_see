@@ -1,6 +1,6 @@
 import {readList,saveOrder} from './catalog.js';
 import {currentOwner,personalStorage,scoped} from '../utils/identity.js';
-import {Star,ArrowUpRight,Info,Search} from 'lucide-react';
+import {Star,Info,Search} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {useNotifications} from '../hooks/useNotifications.js';
 import {Editor} from './ShortcutEditor.jsx';
@@ -60,7 +60,7 @@ export function Continuation({rows,remove,onTry}){
   </section>;
 }
 
-const pages={'AI Search':'/chat',Camera:'/scan?idle=1','Smart Buying':'/shopping',Library:'/history'};
+const pages={'AI Search':'/chat',Camera:'/scan?idle=1','Smart Buying':'/shopping',Library:'/history',Tools:'/tools'};
 
 function Feature({id,detail=false}){
  const {name,path,tone,Icon,description}=byId[id];
@@ -118,7 +118,7 @@ function Tools({rows}){
        const {name,description,path,Icon,tone}=byId[id];
        const [label,hint,to=path]=toolLabels[id]||[name,description];
        return <article key={id}>
-         <Link to={to}><Icon className="feature-icon" data-tone={tone}/><ArrowUpRight size={15}/><strong>{label}</strong><small>{hint}</small></Link>
+         <Link to={to}><Icon className="feature-icon" data-tone={tone}/><strong>{label}</strong><small>{hint}</small></Link>
          <button aria-label={'Favourite '+label} aria-pressed={stars.includes(id)} onClick={()=>favorite(id)}><Star size={15} fill={stars.includes(id)?'currentColor':'none'}/></button>
        </article>
      })}</div>

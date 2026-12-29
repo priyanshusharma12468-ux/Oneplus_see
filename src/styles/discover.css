@@ -6,7 +6,7 @@
   color:var(--text-primary);padding:6px 0 28px;
 }
 .prism .archive.discover-page {gap:16px;padding:6px 4px 90px}
-.discover-title,.discover-search,.discovery-summary,.discovery-controls {display:flex;align-items:center;gap:10px}
+.discover-title,.discover-search,.discovery-controls {display:flex;align-items:center;gap:10px}
 .discover-title {justify-content:space-between}
 .discover-page .discover-title h1 {font-size:30px;font-weight:750;line-height:1.15;letter-spacing:-.045em;margin:0}
 .discover-title p,.tools-page section>p {margin:4px 0 0;color:var(--text-secondary);font-size:14px}
@@ -26,12 +26,11 @@
 .tools-page .discover-tabs button:last-child {margin-right:18px}
 .tools-page .discover-tabs button:nth-child(4) {margin-right:16px}
 .tools-page.discover-page {padding-bottom:82px}
-.tools-page section h2,.discovery-summary small {text-transform:uppercase;font-size:12px;letter-spacing:.07em;font-weight:650;color:var(--text-secondary);margin:4px 0 9px}
+.tools-page section h2 {text-transform:uppercase;font-size:12px;letter-spacing:.07em;font-weight:650;color:var(--text-secondary);margin:4px 0 9px}
 .tool-cards,.lib-list.discovery-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tool-cards article {position:relative;background:var(--bg-surface);border:var(--discover-line);border-radius:18px}
 .tool-cards a {display:flex;flex-direction:column;align-items:start;height:100%;padding:12px;color:var(--text-primary)}
 .tool-cards a>svg:first-child {width:34px;height:34px;padding:7px;margin-bottom:10px}
-.tool-cards a>svg:nth-child(2) {position:absolute;right:42px;top:19px;color:var(--text-secondary)}
 .tool-cards strong {font-size:14px;line-height:1.25}
 .tool-cards small {margin-top:4px;color:var(--text-secondary);font-size:12px;line-height:1.4}
 .tool-cards button {position:absolute;right:2px;top:6px;width:38px;height:40px;color:var(--text-secondary);display:grid;place-items:center}
@@ -39,12 +38,11 @@
 .archive .discover-tabs {padding:4px;border-radius:16px;gap:1px;background:var(--bg-subtle)}
 .archive .discover-tabs button {flex:1;padding:0 4px;border:0;background:none;color:var(--text-primary);border-radius:12px}
 .archive .discover-tabs button[aria-pressed=true] {background:var(--bg-surface);color:var(--accent-lens);box-shadow:0 2px 6px #0001}
-.discovery-summary {background:linear-gradient(120deg,var(--wash),var(--bg-surface));padding:16px;border-radius:20px;border:var(--discover-line);justify-content:space-between}
-.discovery-summary svg {flex:none;color:var(--accent-lens);padding:11px;background:var(--wash);border-radius:50%;transform:rotate(-10deg);width:62px;height:62px}
-.discovery-summary h2 {font-size:24px;margin:3px 0 7px;letter-spacing:-.035em}
-.discovery-summary p {font-size:13px;line-height:1.45;margin:0}
 .discovery-controls {gap:5px;font-size:14px}
-.discovery-controls strong {flex:1}
+.discovery-controls strong {
+  margin-right:auto;padding:6px 10px;border:var(--discover-line);border-radius:10px;
+  background:var(--wash);font-size:12px;font-weight:600;line-height:1.3
+}
 .discovery-controls select {background:var(--bg-surface);color:var(--accent-lens);font-size:13px;border:0;min-height:40px}
 .discovery-controls button[aria-expanded=true] {background:var(--wash);color:var(--accent-lens)}
 .discovery-grid>:not(div),.discovery-grid>div:has(.lib-actions) {grid-column:1/-1}
