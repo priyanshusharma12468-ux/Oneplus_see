@@ -1,20 +1,15 @@
-import { LuminousMark } from './LuminousMark.jsx';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { BottomNavigation } from './BottomNavigation.jsx';
 
 export function AppShell() {
   const location = useLocation();
   const isChatRoute = location.pathname.startsWith('/chat');
 
-  const library = ['/history','/library','/profile'].includes(location.pathname);
+  const library = ['/history','/library','/library/cloud','/profile'].includes(location.pathname);
   const settings = location.pathname.startsWith('/settings') || location.pathname==='/profile/intelligence';
   return (
     <div className="osee-app-stage">
       <div className={library || settings ? "osee-app-frame prism" : "osee-app-frame"}>
-        {library &&
-          <div className="luminous-ask-bar">
-            <Link to="/chat"><LuminousMark size={28} lightweight/>Luminous</Link>
-          </div>}
         <main key={settings || library ? location.pathname : 'app'} className={`osee-app-scroll ${isChatRoute ? 'osee-app-scroll--chat' : ''}`}>
           <Outlet />
         </main>

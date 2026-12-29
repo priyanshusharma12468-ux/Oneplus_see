@@ -114,7 +114,7 @@ export default function ScannerPage() {
   const [offlineTranslation,setOfflineTranslation] = useState(!navigator.onLine);
   const [modeNotice,setModeNotice]=useState(null);
   useEffect(()=>activateMode(mode),[mode]);
-  const [advanced,setAdvanced]=useState(mode==='inside' && searchParams.has('saved'));
+  const [advanced,setAdvanced]=useState(mode==='inside' && (searchParams.has('saved')||searchParams.get('advanced')==='1'));
   useEffect(()=>{
     if (!modeNotice) return;
     const timer=setTimeout(()=>setModeNotice(null),1000);

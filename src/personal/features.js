@@ -2,6 +2,7 @@ import {shortcuts} from '../../shared/personal.js';
 import {Sparkles,Folder,Calculator,GraduationCap,Orbit,Box,Camera,Columns2,Heart,Languages,Settings,ShoppingBag,Star,User,Wrench,Bookmark,SlidersHorizontal,ScanText,ScanLine} from 'lucide-react';
 
 const extra={
+  study:['Study Assistant','/chat?q=Help%20me%20solve%20this%20step%20by%20step%3A%20','violet'],
   visual:['Visual explanations','/chat?q=Explain%20with%20a%20diagram%3A%20','purple'],
   watch:['Shopping list','/shopping?saved=1','green'],
 
@@ -10,6 +11,7 @@ const extra={
   custom:['Personalization','/settings/custom','violet'],guide:['Guided tour','/guide','green']
 };
 const groups={
+ Study:{study:[GraduationCap,'Solve and understand questions','education learning tutor homework']},
  Discover:{camera:[Camera,'Identify objects from photos','scan photo gallery'],capture:[ScanLine,'Scan and understand an object','auto detect smart scan'],inside:[Box,'Explore what’s inside an object','see through inside 3d xray model']},
  Understand:{visual:[Sparkles,'Ask for a diagram or graph','visual chart illustration explain'],chat:[Sparkles,'Ask a question or start a conversation','ask ai live voice assistant chat ask luminous luminux'],translate:[Languages,'Translate text with your camera','translation language translator'],ocr:[ScanText,'Read text from a photo','ocr copy document transcription']},
  Decide:{shopping:[ShoppingBag,'Find products within your budget','smart buying products shop deals'],compare:[Columns2,'Compare objects side by side','comparison versus differences']},

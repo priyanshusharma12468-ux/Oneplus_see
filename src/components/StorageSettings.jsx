@@ -74,7 +74,7 @@ export function StorageSettings({prefs,toggle}){
   }
   return <>
     <section className="account-glass">
-      <div className="account-row"><span className="account-copy"><strong>Browser storage</strong>
+      <div className="account-row">{!!space?.quota&&<div className="pref-usage" aria-hidden="true" style={{'--used':(100*space.usage/space.quota)+'%'}}><strong>{mb(space.usage)}</strong></div>}<span className="account-copy"><strong>Browser storage</strong>
         <small>{space?.quota?mb(space.usage)+' used of '+mb(space.quota)+' for this site':'Site storage estimate unavailable'}</small>
         {!!space?.quota && <progress className="storage-meter" max={space.quota} value={space.usage}/>}
         <small>{scans.length} cached scans · {mb(new Blob([JSON.stringify(scans)]).size)} for this profile</small>

@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {motion,useMotionValue,useReducedMotion,useTransform} from 'framer-motion';
-import {Bookmark,Heart,Clock,Star,Folder,MoreHorizontal,Scan,MessageCircle,ShoppingBag,Languages,Layers,Search,Box,ArrowLeft,Plus,Pin} from 'lucide-react';
+import {Bookmark,Heart,Clock,LayoutGrid,List,ListFilter,CheckSquare,Star,Folder,MoreHorizontal,Scan,MessageCircle,ShoppingBag,Languages,Layers,Search,Box,ArrowLeft,Plus,Pin} from 'lucide-react';
 import {useNavigate,useSearchParams} from 'react-router-dom';
 import {Modal} from '../components/Modal.jsx';
 import {Motion} from '../components/Motion.jsx';
@@ -20,6 +20,7 @@ import {loadShelf,storeShelf} from '../shopping/service.js';
 import {AdaptiveAnswer} from '../interfaces/AdaptiveAnswer.jsx';
 import {cached} from '../performance/cache.js';
 import '../styles/account.css';
+import '../styles/discover.css';
 
 export function HistoryCard({ children, style, onClick, ...props }) {
   const Card = onClick ? motion.button : motion.div;
@@ -53,7 +54,7 @@ export function HistoryCard({ children, style, onClick, ...props }) {
 
 
 
-const tabs={all:'History',saved:'Saved',folders:'Collections'};
+const tabs={all:'History',saved:'Saved',important:'Starred',folders:'Collections'};
 function period(time,now){
  if(!time)return 'Undated';
  const d=new Date(now);d.setHours(0,0,0,0);
@@ -66,15 +67,17 @@ function period(time,now){
 const glyph={chat:MessageCircle,answer:MessageCircle,tool:Layers,translation:Languages,research:ShoppingBag,product:ShoppingBag,model:Box};
 function ContentCard({item:r,open,flag,manage,more,busy,remove,assign,pin,refresh}){
   const Icon=glyph[r.kind]||Scan;
-  const toggle=(name,Symbol,label)=><button className="lib-flag" disabled={busy} aria-pressed={!!r[name]} aria-label={label+' '+r.title}
+  const toggle=(name,Symbol,label)=><button className={'lib-flag flag-'+name} disabled={busy} aria-pressed={!!r[name]} aria-label={label+' '+r.title}
     onClick={e=>{play(e.currentTarget,[{scale:'1'},{scale:'.86'},{scale:'1'}],{duration:170});flag(r,name,!r[name])}}>
     <Symbol size={18} fill={r[name]?'currentColor':'none'}/></button>;
   return <article className="lib-card">
     <div className="lib-row">
       <button className="lib-open" onClick={()=>open(r)}>
-        {r.image?.startsWith('data:image/')?<img loading="lazy" alt="" src={r.image}/>:<Icon className="feature-icon" data-tone={r.kind==='tool'?'purple':'blue'}/>}
-        <span><b>{r.title}</b><small>{r.important?'Starred / ':''}{r.type}{r.kind==='scan'&&r.data.category?' / '+r.data.category:''}{r.time?' / '+new Date(r.time).toLocaleDateString():''}</small>{r.expiry&&<small>{r.expiry}</small>}</span>
+        <span className="discovery-cover">{r.image?.startsWith('data:image/')?<img loading="lazy" alt="" src={r.image}/>:<Icon className="feature-icon" data-tone={r.kind==='tool'?'purple':'blue'}/>}</span>
+        <span className="discovery-copy"><b>{r.title}</b><small>{r.time?new Date(r.time).toLocaleDateString(undefined,{month:'short',day:'numeric'}):r.type}{r.saved||r.fixed?' · Saved':''}</small>
+          <em>{r.kind==='scan'&&r.data.category||r.type}</em>{r.expiry&&<small>{r.expiry}</small>}</span>
       </button>
+      {toggle('important',Star,'Star')}
       {r.fixed?<Bookmark size={16} aria-label="Saved" fill="currentColor"/>:toggle('saved',Bookmark,'Bookmark')}
       {toggle('liked',Heart,'Like')}
       <button className="lib-flag" aria-expanded={more} aria-label={'Options for '+r.title} onClick={manage}><MoreHorizontal size={18}/></button>
@@ -83,7 +86,6 @@ function ContentCard({item:r,open,flag,manage,more,busy,remove,assign,pin,refres
       <button disabled={busy} onClick={()=>assign(r)}>Change collection</button>
       {r.kind==='tool'&&<button onClick={()=>{saveOrder('luminous.toolPins',r.id,currentOwner());refresh()}}>{pin?'Remove shortcut':'Add to Quick Actions'}</button>}
       {r.kind==='scan'&&<>
-        {toggle('important',Star,'Star')}
         <button onClick={async()=>{const text=[r.title,r.data.summary].join('\n');try{if(navigator.share)await navigator.share({text});else await navigator.clipboard.writeText(text)}catch{/* cancelled */}}}>Share</button>
         <button onClick={()=>remove(r)}>Delete scan</button>
       </>}
@@ -98,9 +100,11 @@ function Library(){
   const [params,setParams]=useSearchParams();
   const tab=params.get('tab')||'all';
   const folder=params.get('folder');
-  const primary=['saved','liked','tools','important'].includes(tab)?'saved':tab==='folders'?'folders':'all';
+  const primary=tab==='important'?'important':['saved','liked','tools'].includes(tab)?'saved':tab==='folders'?'folders':'all';
   const row=useResume('history');
   const [term,search]=useState(row?.data.query||'');
+  const [grid,setGrid]=useState(true);
+  const [showFilters,setFilters]=useState(false);
   const [sort,order]=useState('Newest');
   const [filter,select]=useState(params.get('filter')||'All types');
   const [shown,limit]=useState(24);
@@ -132,7 +136,7 @@ function Library(){
   const state=useMemo(()=>{
     const all=libraryItems(scans,chats);
     if(model)all.push({key:'model:recent',kind:'model',type:'3D model',title:'Latest cached SeeThrough model'});
-    return {all,groups:folders(),pins:readList('luminous.toolPins'),likes:readList('luminous.libLikes'),flags:loadScanCollections(),version};
+    return {all,groups:folders(),pins:readList('luminous.toolPins'),stars:readList('luminous.libStars'),likes:readList('luminous.libLikes'),flags:loadScanCollections(),version};
   },[scans,chats,model,version]);
   const {groups,flags}=state;
   const group=groups.find(g=>g.id===folder);
@@ -144,7 +148,7 @@ function Library(){
     const filed=groups.some(g=>g.items.includes(r.key));
     const saved=remote?(data.flags?.saved??(r.kind==='scan'&&flags.saved.includes(r.id))):r.saved;
     const liked=remote?(data.flags?.liked??(r.kind==='scan'&&flags.liked.includes(r.id))):r.liked??state.likes.includes(r.key);
-    const important=data.flags?.important??flags.important.includes(r.id);
+    const important=remote?(data.flags?.important??(r.kind==='scan'&&flags.important.includes(r.id))):state.stars.includes(r.key);
     const expiry=remote&&!saved&&!liked&&!important&&!filed?expireLabel(data.expiresAt,now):'';
     return {...r,data,liked,saved,important,expiry,filed,fixed};
   });
@@ -177,7 +181,8 @@ function Library(){
         const next=await changeFlag(r.kind,r.data,bucket,value);
         device=next.local;
         patch(old=>({...old,[r.key]:{...next,flags:{...r.data.flags,...next.flags,[bucket]:value}}}));
-      }else if(r.kind==='answer'){
+      }else if(bucket==='important')saveOrder('luminous.libStars',r.key,owner);
+      else if(r.kind==='answer'){
         updateMind(s=>{const a=s.solutions.find(x=>x.time===r.time);a[bucket]=value});
       }else if(r.kind==='product'){
         const shelf=loadShelf(),w=shelf.watch.find(x=>x.key===r.data.key);
@@ -200,14 +205,18 @@ function Library(){
   }
   const assign=item=>setSheet({item:item.key});
   const browsing=tab==='folders'&&!group;
-  return <div className="archive">
-    <header className="archive-heading"><h1><Clock className="feature-icon"/>Library</h1>
-      <label><Search size={16}/><input type="search" aria-label="Search library" placeholder="Search library" value={term} onChange={e=>{search(e.target.value);limit(24)}}/></label>
+  const count=results.length;
+  return <div className="archive discover-page">
+    <header className="discover-title"><div><h1>Library</h1><p>Your discoveries, all in one place.</p></div>
+      <button aria-label="Create collection" onClick={()=>setSheet({})}><Plus/></button>
     </header>
-    <div className="archive-filters">{Object.entries(tabs).map(([id,label])=><button key={id} aria-pressed={primary===id} onClick={()=>go(id)}>{label}</button>)}</div>
-    {!group&&primary!=='folders'&&<div className="archive-filters">
-      {Object.entries({important:'Starred',liked:'Liked',tools:'Saved tools'}).map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>go(tab===id?'saved':id)}>{label}</button>)}
+    <label className="discover-search"><Search size={19}/><input type="search" aria-label="Search library" placeholder="Search discoveries" value={term} onChange={e=>{search(e.target.value);limit(24)}}/></label>
+    <div className="discover-tabs">{Object.entries(tabs).map(([id,label])=><button key={id} aria-pressed={primary===id} onClick={()=>go(id)}>{label}</button>)}</div>
+    {primary==='saved'&&<div className="archive-filters">
+      {Object.entries({liked:'Liked',tools:'Saved tools'}).map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>go(tab===id?'saved':id)}>{label}</button>)}
     </div>}
+    {tab==='all'&&<section className="discovery-summary"><div><small>Your discoveries</small><h2>{loading?'Loading…':items.length+' '+(items.length===1?'moment':'moments')+'.'}</h2>
+      <p>Save what matters. Unsaved scans and chats may expire after seven days.</p></div><CheckSquare size={50}/></section>}
     {notice&&<Motion effect="reveal" role="status" className="lib-status">{notice.text}
       {notice.item&&<button onClick={()=>assign(notice.item)}>Change collection</button>}
       {notice.undo&&byKey.has(notice.undo.key)&&<button disabled={busy} onClick={()=>{const u=notice.undo;tell(null);flag(byKey.get(u.key),u.bucket,u.value,true).catch(e=>tell({text:e.message}))}}>Undo</button>}
@@ -234,16 +243,21 @@ function Library(){
       {!groups.length&&<p className="lib-note">Create a collection, then choose Change collection on an item.</p>}
     </div>:<>
       {group&&<button className="lib-next" onClick={()=>go('folders')}><ArrowLeft size={16}/> {group.name}</button>}
-      <div className="lib-controls">
-        <select aria-label="Filter library" value={filter} onChange={e=>select(e.target.value)}>{['All types','Expiring soon',...topics.map(t=>'Topic / '+t),...new Set(items.map(r=>r.type))].map(k=><option key={k}>{k}</option>)}</select>
-        <select aria-label="Sort library" value={sort} onChange={e=>order(e.target.value)}>{['Newest','Oldest','Name'].map(k=><option key={k}>{k}</option>)}</select>
+      <div className="discovery-controls">
+        <strong>{count} {count===1?'discovery':'discoveries'}</strong>
+        <select aria-label="Sort library" value={sort} onChange={e=>order(e.target.value)}>{['Newest','Oldest','Name'].map(k=><option key={k} value={k}>{k==='Newest'?'Recent':k}</option>)}</select>
+        <button aria-label="Show filters" aria-expanded={showFilters} onClick={()=>setFilters(!showFilters)}><ListFilter size={18}/></button>
+        <button aria-label={grid?'List view':'Grid view'} onClick={()=>setGrid(!grid)}>{grid?<List size={20}/>:<LayoutGrid size={18}/>}</button>
       </div>
-      {tab==='all'&&<p className="lib-note">Unsaved scans and chats may expire after seven days. Save or like to keep them. Device-only items stay in this browser.</p>}
+      {(showFilters||filter!=='All types')&&<div className="lib-controls">
+        <select aria-label="Filter library" value={filter} onChange={e=>{select(e.target.value);limit(24)}}>{['All types','Expiring soon',...topics.map(t=>'Topic / '+t),...new Set(items.map(r=>r.type))].map(k=><option key={k}>{k}</option>)}</select>
+      </div>}
       {(error||offline)&&<small className="lib-note">Some history is unavailable. Showing available items.</small>}
-      <Motion className="lib-list" key={tab+folder} effect="tab">
-        {results.slice(0,shown).map((r,i)=><div key={r.key}>{tab==='all'&&sort!=='Name'&&(!i||period(results[i-1].time,now)!==period(r.time,now))&&<h2 className="lib-date">{period(r.time,now)}</h2>}<ContentCard item={r} open={open} flag={flag} more={menu===r.key} busy={busy} assign={assign} manage={()=>toggle(menu===r.key?'':r.key)} remove={confirm} pin={state.pins.includes(r.id)} refresh={refresh}/></div>)}
+      <Motion className={'lib-list '+(grid?'discovery-grid':'discovery-list')} key={tab+folder} effect="tab">
+        {results.slice(0,shown).map((r,i)=><div key={r.key}>{!grid&&tab==='all'&&sort!=='Name'&&(!i||period(results[i-1].time,now)!==period(r.time,now))&&<h2 className="lib-date">{period(r.time,now)}</h2>}<ContentCard item={r} open={open} flag={flag} more={menu===r.key} busy={busy} assign={assign} manage={()=>toggle(menu===r.key?'':r.key)} remove={confirm} pin={state.pins.includes(r.id)} refresh={refresh}/></div>)}
         {!results.length&&<p>{loading?'Loading library...':term?'No matches':group?'This collection is empty.':'Nothing here yet.'}</p>}
         {results.length>shown&&<button className="lib-next" onClick={()=>limit(shown+24)}>Show more</button>}
+        {tab==='all'&&items.some(r=>r.expiry)&&<button className="lib-next" onClick={()=>{select(filter==='Expiring soon'?'All types':'Expiring soon');search('');limit(24);document.querySelector('.osee-app-scroll')?.scrollTo(0,0)}}><Clock size={16}/> {filter==='Expiring soon'?'Show all history':'Review expiring history'}</button>}
         {tab==='all'&&<button className="lib-next" onClick={()=>navigate('/scan')}>Open camera</button>}
         {tab==='tools'&&<button className="lib-next" onClick={()=>navigate('/chat?library=1')}>Manage saved tools</button>}
         {tab==='all'&&scans.length>0&&<button className="archive-clear" onClick={()=>confirm({clear:true})}>Clear unprotected scans</button>}

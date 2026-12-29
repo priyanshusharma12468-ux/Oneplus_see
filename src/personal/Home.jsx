@@ -1,17 +1,18 @@
 import {readList,saveOrder} from './catalog.js';
 import {currentOwner,personalStorage,scoped} from '../utils/identity.js';
-import {Star} from 'lucide-react';
+import {Star,ArrowUpRight,Info,Search} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {useNotifications} from '../hooks/useNotifications.js';
 import {Editor} from './ShortcutEditor.jsx';
 export {Editor};
 import {useEffect,useState} from 'react';
 import './home.css';
+import '../styles/discover.css';
 import {Bell,ArrowRight,ChevronRight,History,X,SlidersHorizontal} from 'lucide-react';
 import {BottomNavigation} from '../components/BottomNavigation.jsx';
 import {Motion} from '../components/Motion.jsx';
-import {FieldSearch,Feedback,Panel} from '../components/Controls.jsx';
-import {registry,byId,findFeatures} from './features.js';
+import {FieldSearch,Feedback} from '../components/Controls.jsx';
+import {byId,findFeatures} from './features.js';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {LuminousMark} from '../components/LuminousMark.jsx';
 import {shortcuts} from '../../shared/personal.js';
@@ -76,24 +77,53 @@ function FeatureSearch({children,tools=false}){
  {!query.trim()&&children}
  </>;
 }
+const toolGroups=[
+ ['Visual','Visual intelligence',['camera','inside','visual','capture']],
+ ['Everyday','Everyday assistance',['shopping','compare','translate','ocr']],
+ ['AI & learning','AI & learning',['chat','study','emi','cgpa','pendulum']],
+ ['Organize','Organize',['watch','history','saved','tools','liked','collections']]
+];
+const toolLabels={
+ camera:['Smart Scanner','Identify objects around you','/scan?mode=auto'],
+ inside:['SeeThrough','Explore likely inner structures'],
+ visual:['Visual explanations','Ask for diagrams and graphs'],
+ capture:['3D Scanner','Capture a 360° model','/scan?mode=inside&advanced=1'],
+ translate:['Language Bridge','Translate and understand text'],
+ ocr:['Text Extractor','Extract text from images'],
+ shopping:['Smart Buying','Find prices and buying advice']
+};
 function Tools({rows}){
+ const [filter,choose]=useState('All');
+ const [query,search]=useState('');
+ const term=query.trim().toLowerCase();
+ const matches=new Set(term?findFeatures(term).map(f=>f.id):[]);
+ const sections=toolGroups.filter(([label])=>filter==='All'||filter===label).map(([,title,ids])=>[title,ids.filter(id=>byId[id]?.available&&(!term||matches.has(id)||toolLabels[id]?.slice(0,2).join(' ').toLowerCase().includes(term))) ]).filter(([,ids])=>ids.length);
  const [stars,setStars]=useState(()=>readList('luminous.toolStars').filter(id=>byId[id]?.available&&byId[id]?.category!=='Personal'));
  const {notify}=useNotifications();
  function favorite(id){
    try{setStars(saveOrder('luminous.toolStars',id,currentOwner()))}
    catch{notify({title:'Unable to save favourite',type:'error'})}
  }
- const used=[...new Set(rows.map(r=>r.data.kind==='results'?'camera':featureId(r.data.kind)))].filter(id=>byId[id]?.available&&!stars.includes(id)).slice(0,4);
- return <Motion effect="page" className="tools-page">
- <h1>Tools</h1>
- <FeatureSearch tools>
- {!!stars.length&&<Panel title="Favourites"><Grid home ids={stars}/></Panel>}
- {!!used.length&&<Panel title="Recently used"><Grid home ids={used}/></Panel>}
- {[...new Set(registry.filter(f=>f.category!=='Personal').map(f=>f.category))].map(category=><details key={category} open={category==='Discover'}>
- <summary>{category}</summary>
- <div className="home-matches">{registry.filter(f=>f.category===category&&f.available).map(f=><div className="tool-choice" key={f.id}><Feature id={f.id} detail/><button aria-label={'Favourite '+f.name} aria-pressed={stars.includes(f.id)} onClick={()=>favorite(f.id)}><Star size={17} fill={stars.includes(f.id)?'currentColor':'none'}/></button></div>)}</div>
- </details>)}
- </FeatureSearch>
+ const used=[...new Set(rows.map(r=>r.data.kind==='results'?'camera':featureId(r.data.kind)))].filter(id=>byId[id]?.available&&byId[id].category!=='Personal').slice(0,4);
+ return <Motion effect="page" className="tools-page discover-page">
+   <div className="discover-title"><div><h1>Tools</h1><p>One place for every way to discover.</p></div><Link aria-label="Tool help" to="/settings/help"><Info/></Link></div>
+   <label className="discover-search"><Search size={19}/><input type="search" placeholder="Find a tool…" aria-label="Find a tool" value={query} onChange={e=>search(e.target.value)}/></label>
+   <div className="discover-tabs">{['All',...toolGroups.map(g=>g[0]),'Favourites','Recent'].map(label=><button key={label} aria-pressed={filter===label} onClick={()=>choose(label)}>{label}</button>)}</div>
+   {(filter==='Favourites'||filter==='Recent'?
+     [[filter,(filter==='Favourites'?stars:used).filter(id=>!term||matches.has(id)||toolLabels[id]?.[0].toLowerCase().includes(term))]]:sections
+   ).map(([title,ids])=><section key={title}>
+     <h2>{title}</h2>
+     {!ids.length&&<p>{term?'No matching tools.':filter==='Recent'?'Recently used tools will appear here.':'Tap a star to add a favourite.'}</p>}
+     <div className="tool-cards">{ids.map(id=>{
+       const {name,description,path,Icon,tone}=byId[id];
+       const [label,hint,to=path]=toolLabels[id]||[name,description];
+       return <article key={id}>
+         <Link to={to}><Icon className="feature-icon" data-tone={tone}/><ArrowUpRight size={15}/><strong>{label}</strong><small>{hint}</small></Link>
+         <button aria-label={'Favourite '+label} aria-pressed={stars.includes(id)} onClick={()=>favorite(id)}><Star size={15} fill={stars.includes(id)?'currentColor':'none'}/></button>
+       </article>
+     })}</div>
+   </section>)}
+   {!sections.length&&!['Favourites','Recent'].includes(filter)&&<Feedback>No tools found. Try another category or search.</Feedback>}
  </Motion>;
 }
 function ExplorerHeader(){
@@ -157,7 +187,7 @@ export default function Home({tools=false}){
   const available=(!launch||prefs.startup!=='Fresh session')&&rows.length>0;
   return <div className="osee-app-stage"><main className="osee-app-frame personal-home nova">
     <div className="nova-scroll" key={location.pathname} id="explorer-top">
-    <ExplorerHeader/>
+    {!tools&&<ExplorerHeader/>}
     {tools?<Tools rows={rows}/>:<>
     <Intro/>
     <FeatureSearch/>
