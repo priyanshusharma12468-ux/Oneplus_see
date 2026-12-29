@@ -1,3 +1,4 @@
+import {emailOtp,challenge} from '../services/emailOtp.js';
 import {cleanScanCache} from '../utils/localScans.js';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { setAuthTokenGetter } from '../services/apiClient.js';
@@ -25,7 +26,11 @@ export function AuthProvider({children}) {
     async function subscribe(){
       const client=await loadClient();
       if(!disposed && client && !subscription){
-        subscription=client.auth.onAuthStateChange((_event,next)=>activate(restoreLocal() || next)).data.subscription;
+        subscription=client.auth.onAuthStateChange((event,next)=>{
+          if(disposed)return;
+          if(next&&event==='SIGNED_IN')challenge(null);
+          activate(restoreLocal() || next);
+        }).data.subscription;
       }
     }
     connect.current=subscribe;
@@ -58,17 +63,13 @@ export function AuthProvider({children}) {
     await connect.current();
     if(mode==='otp'){
       if(!supabase) throw Object.assign(new Error('Email login unavailable'),{code:'SUPABASE_NOT_CONFIGURED'});
-      const email=values.email.trim();
-      const {error}=values.token
-        ? await supabase.auth.verifyOtp({email,token:values.token.trim(),type:'email'})
-        : await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
-      if(error) throw error;
-      return;
+      return emailOtp(supabase.auth,values);
     }
     const result=mode==='email' ? await authService.signIn(values) : await authService.username(mode,values);
     if(!supabase) activate({...result.session,user:result.user});
   }
   async function signOut(){
+    challenge(null);
     if(session?.user.isLocal){
       endLocal();
       return activate(null);

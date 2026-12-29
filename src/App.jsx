@@ -1,3 +1,4 @@
+import {ProtectedRoute} from './components/ProtectedRoute.jsx';
 import Offer from './guide/Offer.jsx';
 import {resume,destination} from './personal/activity.js';
 import './personal/personal.css';
@@ -29,6 +30,7 @@ const Preview=import.meta.env.DEV?lazy(()=>import("./components/DesignPreview.js
 const ComparePage=lazy(()=>import('./pages/ComparePage.jsx'));
 const Home=lazy(()=>import('./personal/Home.jsx'));
 const ShoppingPage = lazy(()=>import('./pages/ShoppingPage.jsx'));
+const AccountNotice=lazy(()=>import('./pages/AccountNotice.jsx'));
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
 const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
@@ -82,6 +84,8 @@ export default function App() {
               <ResumeGuard><Routes>
                 <Route path="/guide/:course?/:step?" element={<Guide/>}/>
                 <Route path="/shopping" element={<ShoppingPage />} />
+                <Route path="/terms" element={<AccountNotice/>}/>
+                <Route path="/privacy" element={<AccountNotice privacy/>}/>
                 <Route path="/auth" element={<AuthPage />} />
                 {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
                 {import.meta.env.DEV&&<Route path="/dev/design" element={<Preview/>}/>}
@@ -96,6 +100,7 @@ export default function App() {
                 {/* 2. History, 3. Profile, & Follow-up Chat */}
                 <Route element={<AppShell />}>
                   <Route path="/history" element={<LibraryPage />} />
+                  <Route path="/library/cloud" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
                   <Route path="/library" element={<LibraryPage />} />
                   <Route path="/profile/intelligence" element={<IntelligencePage />} />
                   <Route path="/profile" element={<ProfilePage />} />

@@ -44,8 +44,9 @@ export default function ProfilePage(){
       {!user && <section className="account-glass identity-invite">
         <h2>Your Luminous ID</h2>
         <p>Keep your scans and preferences separate. Guest scans stay in this tab.</p>
-        <div><Link to="/auth?new" className="identity-primary">Create ID</Link><Link to="/auth">Sign in</Link></div>
+        <div><Link to="/auth?next=/profile" className="identity-primary">Sign in or create account</Link></div>
       </section>}
+      {user&&!user.isLocal&&<Link className="identity-primary" to="/library/cloud">Open my library</Link>}
       {user && <button className="identity-logout" onClick={()=>signOut().catch(err=>notify({title:'Sign out failed',message:err.message,type:'error'}))}>Sign out</button>}
     </div>
     <Modal open={draft!==null} title="Edit profile" onClose={()=>setDraft(null)}>

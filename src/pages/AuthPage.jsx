@@ -1,99 +1,165 @@
-import {isSupabaseClientConfigured} from '../services/supabaseClient.js';
-import {useEffect,useState} from 'react';
-import {Link,useNavigate,useSearchParams,Navigate} from 'react-router-dom';
-import {ArrowLeft,ArrowRight,Eye,EyeOff,Sparkles} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import {Link,Navigate,useSearchParams} from 'react-router-dom';
+import {ArrowRight,Mail,Check,ArrowLeft} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
+import {isSupabaseClientConfigured} from '../services/supabaseClient.js';
+import {address,masked,challenge,destination,message} from '../services/emailOtp.js';
+import {LuminousMark} from '../components/LuminousMark.jsx';
 import '../styles/account.css';
+import '../styles/otp.css';
 
+const sitekey=import.meta.env.VITE_TURNSTILE_SITE_KEY;
+const enabled=isSupabaseClientConfigured&&import.meta.env.VITE_EMAIL_OTP_READY==='true';
+
+function SecurityCheck({onToken}){
+  const host=useRef(null);
+  useEffect(()=>{
+    const script=document.createElement('script');
+    let id;
+    const reset=()=>onToken('');
+    const render=()=>{if(host.current)id=window.turnstile.render(host.current,{
+      sitekey,callback:onToken,'expired-callback':reset,'error-callback':reset,size:'flexible'
+    })};
+    if(window.turnstile)render();
+    else{
+      script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.onload=render;
+      document.head.append(script);
+    }
+    return ()=>{script.onload=null;script.remove();if(id!=null)window.turnstile?.remove(id)};
+  },[onToken]);
+  return <div ref={host} aria-label="Security check"/>;
+}
+
+function CodeBoxes({code,update,disabled}){
+  const inputs=useRef([]);
+  useEffect(()=>{inputs.current[0]?.focus()},[]);
+  const focus=i=>{const el=inputs.current[i];el?.focus();el?.select()};
+  function enter(i,value){
+    const digits=value.replace(/\D/g,'').slice(0,6);
+    if(!digits)return;
+    const start=digits.length===6?0:i;
+    const next=code.slice();
+    [...digits].forEach((digit,n)=>{if(start+n<6)next[start+n]=digit});
+    update(next);
+    focus(Math.min(5,start+digits.length));
+  }
+  return <fieldset className="otp-boxes" disabled={disabled}>
+    <legend>Six-digit code</legend>
+    {code.map((v,i)=><input key={i} ref={el=>{inputs.current[i]=el}} aria-label={'Digit '+(i+1)+' of 6'}
+      type="text" required inputMode="numeric" autoComplete={i===0?'one-time-code':'off'}
+      value={v} maxLength={6} pattern="[0-9]" onFocus={e=>e.target.select()}
+      onPaste={e=>{e.preventDefault();enter(i,e.clipboardData.getData('text'))}}
+      onChange={e=>{
+        if(e.target.value)enter(i,e.target.value);
+        else update(code.map((d,n)=>i===n?'':d));
+      }}
+      onKeyDown={e=>{
+        if(e.key==='Backspace'){
+          e.preventDefault();
+          const at=v?i:Math.max(0,i-1);
+          update(code.map((d,n)=>n===at?'':d));focus(at);
+        }
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+          e.preventDefault();focus(i+(e.key==='ArrowLeft'?-1:1));
+        }
+      }}/>)}
+  </fieldset>;
+}
+
+function SignedIn({next}){
+  const [done,setDone]=useState(false);
+  useEffect(()=>{
+    const timer=setTimeout(()=>setDone(true),350);
+    return ()=>clearTimeout(timer);
+  },[]);
+  return done?<Navigate replace to={next}/>:<main className="identity-screen"><div className="otp-success" role="status"><Check/> Signed in</div></main>;
+}
+
+const blank=()=>Array(6).fill('');
 export default function AuthPage(){
   const {user,authenticate}=useAuth();
-  const navigate=useNavigate();
-  const [query]=useSearchParams();
-  const [mode,setMode]=useState(isSupabaseClientConfigured?'otp':query.has('new')?'signup':'signin');
-  const [show,setShow]=useState(false);
-  const [local,setLocal]=useState(!isSupabaseClientConfigured);
-  const [recipient,setRecipient]=useState('');
-  const [seconds,setSeconds]=useState(0);
+  const [params]=useSearchParams();
+  const [pending,setPending]=useState(()=>enabled?challenge():null);
+  const [email,setEmail]=useState(pending?.email||'');
+  const [code,setCode]=useState(blank);
+  const [mode,setMode]=useState('otp');
+  const [now,setNow]=useState(Date.now);
+  const [busy,setBusy]=useState('');
+  const lock=useRef(false);
+  const [error,fail]=useState('');
+  const [captcha,setCaptcha]=useState('');
+  const [attempt,restart]=useState(0);
+  const seconds=pending?Math.max(0,Math.ceil((pending.sent+60000-now)/1000)):0;
   const otp=mode==='otp';
+  const local=mode==='local';
   useEffect(()=>{
-    if(!seconds)return;
-    const timer=setTimeout(()=>setSeconds(seconds-1),1000);
-    return ()=>clearTimeout(timer);
-  },[seconds]);
-  const [error,setError]=useState('');
-  const [busy,setBusy]=useState(false);
-  const signup=mode==='signup';
-  const email=otp||mode==='email';
-  if(user) return <Navigate replace to="/profile"/>;
+    if(!pending)return;
+    const timer=setInterval(()=>setNow(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[pending]);
+  if(user)return <SignedIn next={user.isLocal?'/profile':destination(params.get('next'))}/>;
+  const expired=pending&&now>=pending.sent+300000;
+  function change(next){
+    setMode(next);fail('');setCode(blank());setPending(null);challenge(null);setCaptcha('');restart(n=>n+1);
+  }
   async function submit(e){
     e.preventDefault();
-    if(busy) return;
-    const values=Object.fromEntries(new FormData(e.currentTarget));
-    setBusy(true);setError('');
+    if(lock.current)return;
+    const resend=e.nativeEvent.submitter?.value==='resend';
+    const verify=otp&&pending&&!resend;
+    if(otp&&(!enabled||(sitekey&&!captcha)))return;
+    if(resend&&seconds)return;
+    const target=pending?.email||address(email);
+    if(otp&&!target)return fail('Enter a valid email address.');
+    if(verify&&(expired||code.join('').length!==6))return fail('Enter a current six-digit code.');
+    const values=new FormData(e.currentTarget);
+    lock.current=true;setBusy(verify?'Verifying':otp?'Sending':'Signing in');fail('');
     try{
-      if(otp && (!recipient || e.nativeEvent.submitter?.value==='resend')){
-        if(seconds)return;
-        const address=recipient||values.email.trim();
-        await authenticate('otp',{email:address},false);
-        setRecipient(address);
-        setSeconds(60);
-        return;
-      }
-      await authenticate(mode,otp?{email:recipient,token:values.token}:values,local);
-      navigate('/profile',{replace:true});
-    }catch(err){
-      if(err.code==='SUPABASE_NOT_CONFIGURED'){
-        setError('Accounts are not configured on this site yet. You can still use the camera as a guest.');
+      if(!otp){
+        await authenticate(mode==='email'?'email':'signin',Object.fromEntries(values),local);
       }else{
-        setError(err.status===503?'Account service unavailable. Please try again later.':err.message || 'Could not sign in. Try again.');
+        await authenticate('otp',{email:target,token:verify?code.join(''):undefined,captchaToken:captcha||undefined});
+        if(!verify){
+          const entry={email:target,sent:Date.now()};
+          challenge(entry);setPending(entry);setNow(entry.sent);setCode(blank());
+        }
       }
+    }catch(err){
+      fail(otp?message(err,verify):'Unable to sign in. Check your details and connection.');
+      if(verify)setCode(blank());
+    }finally{
+      if(otp){setCaptcha('');restart(n=>n+1)}
+      lock.current=false;setBusy('');
     }
-    finally{setBusy(false);}
   }
-  function switchMode(next){setMode(next);setRecipient('');setError('');setShow(false);}
-  return <main className="identity-screen">
+  return <main className="identity-screen otp-screen">
     <section className="identity-panel account-glass">
       <Link to="/profile"><ArrowLeft size={17}/> Profile</Link>
-      <div className="identity-mark"><Sparkles/> Luminous AI</div>
-      <h1>{otp?(recipient?'Check your email':'Continue with email'):signup?'Create your ID':'Welcome back'}</h1>
-      <div className="identity-location" role="group" aria-label="Account type">
-        {[true,false].map(value=><button key={String(value)} disabled={busy} aria-pressed={local===value}
-          onClick={()=>{setLocal(value);switchMode(value?(query.has('new')?'signup':'signin'):'otp');}}>
-          {value?'This browser':'Online'}
-        </button>)}
-      </div>
-      <p>{otp?(recipient?'Enter the one-time code sent to '+recipient+'.':'Sign in or create an online account with a one-time code.'):local?'Your account and preferences stay in this browser. Clearing site data removes them. AI scans still use online services.':
-        signup?'Choose a unique username for your collection.':'Sign in to your online account.'}</p>
-      <form onSubmit={submit} key={mode+local}>
-        {signup && <label>Display name<input name="fullName" autoComplete="name" maxLength={60} required placeholder="Your name"/></label>}
-        {recipient?<label>One-time code
-          <input name="token" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" required maxLength={10} placeholder="Email code"/>
-        </label>:<label>{email?'Email':'Username'}
-          <input autoComplete="username" autoCapitalize="none" spellCheck={false} name={email?'email':'username'}
-            type={email?'email':'text'} required minLength={3} maxLength={email?254:32}
-            placeholder={email?'you@example.com':'priya_24'} pattern={email?undefined:'(?=.*[A-Za-z])[A-Za-z0-9._!#$+@\\-]{3,32}'}/>
-        </label>}
-        {!email && <small>3–32 characters with at least one letter. Numbers and . _ ! # $ + @ - are welcome.</small>}
-        {!otp && <label>Password
-          <span className="identity-password">
-            <input type={show?'text':'password'} name="password" required minLength={email?1:8} maxLength={128}
-              autoComplete={signup?'new-password':'current-password'} placeholder="At least 8 characters"/>
-            <button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>
-              {show?<EyeOff size={19}/>:<Eye size={19}/>}
-            </button>
-          </span>
-        </label>}
-        {signup && <small>Keep your login details safe. Username accounts have no email recovery.</small>}
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy||(otp&&!recipient&&seconds>0)} className="identity-primary">{busy?'Please wait…':otp?(recipient?'Verify code':seconds?'Try again in '+seconds+'s':'Send code'):signup?'Create account':'Sign in'} <ArrowRight size={17}/></button>
-        {recipient && <>
-          <button type="submit" value="resend" formNoValidate disabled={busy||seconds>0}>{seconds?'Resend in '+seconds+'s':'Resend code'}</button>
-          <button type="button" disabled={busy} onClick={()=>switchMode('otp')}>Change email</button>
-        </>}
+      <div className="identity-mark"><LuminousMark size={34} lightweight/> LUMIO</div>
+      <form key={mode+(pending?.sent||'')} onSubmit={submit} aria-busy={!!busy}>
+        <h1>{pending?'Check your email':otp?'Welcome to LUMIO':'Existing account'}</h1>
+        <p role="status">{pending?'Enter the code sent to '+masked(pending.email)+'. It expires in five minutes.':otp?'Sign in or create an account with your email.':local?'Use the username saved in this browser.':mode==='email'?'Use your existing email and password.':'Use your original online username.'}</p>
+        {pending?<CodeBoxes key={attempt} code={code} update={setCode} disabled={!!busy}/>:otp?
+          <label>Email address<span className="otp-mail"><Mail size={19}/><input required autoComplete="email" type="email" maxLength={254} value={email} disabled={!!busy} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></span></label>:
+          <><label>{mode==='email'?'Email':'Username'}<input type={mode==='email'?'email':'text'} name={mode==='email'?'email':'username'} autoComplete="username" required maxLength={mode==='email'?254:32}/></label>
+          <label>Password<input name="password" type="password" autoComplete="current-password" required maxLength={128}/></label></>}
+        {otp&&!enabled&&<p role="status">Email sign-in is awaiting delivery setup. You can still use your existing ID or continue as a guest.</p>}
+        {otp&&enabled&&sitekey&&<SecurityCheck key={attempt} onToken={setCaptcha}/>}
+        {(error||expired)&&<p role="alert">{error||'This code has expired. Request a new one.'}</p>}
+        <button className="identity-primary" disabled={!!busy||(otp&&(!enabled||(sitekey&&!captcha)||expired))}>
+          {busy||(!otp?'Sign in':pending?'Verify and Continue':'Continue with Email')} <ArrowRight size={18}/>
+        </button>
+        {pending&&<div className="otp-row">
+          <button type="button" disabled={!!busy} onClick={()=>change('otp')}>Change Email</button>
+          <button type="submit" value="resend" formNoValidate disabled={!!busy||seconds>0||!!(sitekey&&!captcha)}>{seconds?'Resend in '+seconds+'s':'Resend OTP'}</button>
+        </div>}
       </form>
-      {!local && <button disabled={busy} onClick={()=>switchMode(otp?'signin':'otp')}>{otp?'Use a password':'Use an email code'}</button>}
-      {!otp && <button disabled={busy} onClick={()=>switchMode(signup?'signin':'signup')}>{signup?'Already registered? Sign in':'Create a Luminous ID'}</button>}
-      {!local && !otp && !signup && <button disabled={busy} onClick={()=>switchMode(email?'signin':'email')}>{email?'Use a username':'Use an existing email account'}</button>}
+      {!pending&&<div className="otp-row">
+        {otp?<><button disabled={!!busy} onClick={()=>change('legacy')}>Existing online ID</button><button disabled={!!busy} onClick={()=>change('local')}>Local ID</button>{!enabled&&<button disabled={!!busy} onClick={()=>change('email')}>Existing email and password</button>}</>:<button disabled={!!busy} onClick={()=>change('otp')}>Use email instead</button>}
+        <Link to="/home">Continue as guest</Link>
+      </div>}
+      <footer><Link to="/terms">Terms of Service</Link><Link to="/privacy">Privacy Policy</Link></footer>
     </section>
   </main>;
 }
