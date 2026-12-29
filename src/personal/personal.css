@@ -1,7 +1,7 @@
 :root[data-user-accent=Aurora]{--ink:#6641c9;--bright:#c6b4ff}
 :root[data-user-accent=Ocean]{--ink:#005bbb;--bright:#86c9ff}
 :root[data-user-accent=Emerald]{--ink:#006d51;--bright:#67ebbd}
-:root[data-user-accent=Sunset]{--ink:#a13e05;--bright:#ffb475}
+:root[data-user-accent=Sunset]{--ink:#2b4969;--bright:#99b7d7}
 :root[data-user-accent=Rose]{--ink:#b0205e;--bright:#ffa3c6}
 :root[data-user-accent=Monochrome]{--ink:#242731;--bright:#f3f4f7}
 :root[data-user-accent]:not([data-user-accent=Spectrum]){--accent-lens:var(--ink);--aqua:var(--accent-lens);--accent-lens-soft:color-mix(in srgb,var(--accent-lens) 12%,transparent)}

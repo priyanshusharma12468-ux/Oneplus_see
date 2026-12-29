@@ -1,3 +1,4 @@
+import {AskLabel} from '../components/AskLabel.jsx';
 import {readPhoto} from '../personal/handoff.js';
 import {Shutter} from '../components/GuideControls.jsx';
 import {useActivity,useResume} from '../personal/useActivity.js';
@@ -680,7 +681,7 @@ export default function ScannerPage() {
           <button type="button" aria-label="Ask Luminous"
             aria-expanded={showPromptBar} disabled={analyzing}
             onClick={()=>setShowPromptBar(open=>!open)}>
-            Ask Luminous
+            <AskLabel paused={showPromptBar||!!prompt||analyzing}/>
           </button>
           </div>
         </Motion> : <>
@@ -723,7 +724,7 @@ export default function ScannerPage() {
               aria-expanded={showPromptBar}
               aria-label="Ask Luminous"
             >
-              <span className="luminous-name">Ask Luminous</span>
+              <AskLabel paused={showPromptBar||!!prompt||analyzing}/>
             </button>
 
             <button

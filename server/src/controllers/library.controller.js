@@ -1,3 +1,4 @@
+import {mark} from '../services/retention.js';
 // DB-bypass mode: stores saved bookmarks in memory.
 import crypto from 'node:crypto';
 import { memoryStore } from '../services/memoryStore.service.js';
@@ -11,6 +12,9 @@ export const libraryController = {
       const scan = memoryStore.scans.get(scanId);
 
       if(scan?.userId!==userId) return res.sendStatus(404);
+      const existing=[...memoryStore.savedItems.values()].find(x=>x.user_id===userId&&x.scan_id===scanId);
+      if(existing)return sendSuccess(res,{savedItem:existing});
+      mark(scan,'saved',true);
       const saved = {
         id: crypto.randomUUID(),
         user_id: userId,
@@ -59,6 +63,8 @@ export const libraryController = {
   async deleteSaved(req, res, next) {
     try {
       if(memoryStore.savedItems.get(req.params.id)?.user_id!==req.user.id) return res.sendStatus(404);
+      const scan=memoryStore.scans.get(memoryStore.savedItems.get(req.params.id).scan_id);
+      if(scan?.userId===req.user.id)mark(scan,'saved',false);
       memoryStore.savedItems.delete(req.params.id);
       return sendSuccess(res, { deletedId: req.params.id });
     } catch (err) {

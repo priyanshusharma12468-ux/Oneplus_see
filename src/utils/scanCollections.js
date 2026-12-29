@@ -5,6 +5,7 @@ const EMPTY_COLLECTIONS = {
   saved: [],
   liked: [],
   important: [],
+  released:{},
 };
 
 function normalizeArray(val) {
@@ -17,6 +18,7 @@ export function loadScanCollections() {
     if (!raw) return { ...EMPTY_COLLECTIONS };
     const parsed = JSON.parse(raw);
     return {
+      released:parsed?.released||{},
       saved: normalizeArray(parsed?.saved),
       liked: normalizeArray(parsed?.liked),
       important: normalizeArray(parsed?.important),
@@ -28,6 +30,7 @@ export function loadScanCollections() {
 
 function saveScanCollections(next) {
   const normalized = {
+    released:next?.released||{},
     saved: normalizeArray(next?.saved),
     liked: normalizeArray(next?.liked),
     important: normalizeArray(next?.important),
@@ -35,7 +38,7 @@ function saveScanCollections(next) {
   try {
     personalStorage().setItem(scoped(COLLECTIONS_KEY), JSON.stringify(normalized));
   } catch {
-    // Ignore storage quota or private browsing errors
+    throw Error('Unable to update Library storage.')
   }
   return normalized;
 }
@@ -53,10 +56,9 @@ export function setScanCollectionFlag(scanId, bucket, enabled) {
       : [scanId, ...list]
     : list.filter((id) => id !== scanId);
 
-  return saveScanCollections({
-    ...current,
-    [bucket]: nextBucket,
-  });
+  const next={...current,[bucket]:nextBucket,released:{...current.released}};
+  if(!enabled&&exists&&!['saved','liked','important'].some(k=>next[k].includes(scanId)))next.released[scanId]=Date.now();
+  return saveScanCollections(next);
 }
 
 export function toggleScanCollectionFlag(scanId, bucket) {
@@ -73,6 +75,7 @@ export function removeScanFromAllCollections(scanId) {
   if (!scanId) return loadScanCollections();
   const current = loadScanCollections();
   return saveScanCollections({
+    ...current,
     saved: current.saved.filter((id) => id !== scanId),
     liked: current.liked.filter((id) => id !== scanId),
     important: current.important.filter((id) => id !== scanId),
@@ -81,4 +84,18 @@ export function removeScanFromAllCollections(scanId) {
 
 export function clearAllScanCollections() {
   return saveScanCollections({ ...EMPTY_COLLECTIONS });
+}
+
+export function reconcileFlags(scans){
+  const current=loadScanCollections();
+  let changed=false;
+  for(const row of scans){
+    if(!row.flags)continue;
+    for(const k of ['saved','liked','important']){
+      if(typeof row.flags[k]!=='boolean'||row.flags[k]===current[k].includes(row.id))continue;
+      current[k]=row.flags[k]?[...current[k],row.id]:current[k].filter(id=>id!==row.id);
+      changed=true;
+    }
+  }
+  return changed?saveScanCollections(current):current;
 }

@@ -1,3 +1,4 @@
+import {unique} from '../../shared/recommendations.js';
 import {createPortal} from 'react-dom';
 import {BottomSheet} from '../components/BottomSheet.jsx';
 import {useState} from 'react';
@@ -13,7 +14,7 @@ function Sources({facts}) {
 
 export default function Product({demo,product:p,format,save,saved,select,selected,reject,partial,max,liked,like,disabled}){
   const [showOffers,setShowOffers]=useState(false);
-  const offers=p.offers.filter(o=>url.safeParse(o.url).success);
+  const offers=unique(p.offers).filter(o=>url.safeParse(o.url).success);
   const [failed,setFailed]=useState([]);
   const images=[...new Set(p.offers.flatMap(o=>o.images||[]).filter(src=>url.safeParse(src).success&&/^encrypted-tbn\d+\.gstatic\.com$/.test(new URL(src).hostname)))].filter(src=>!failed.includes(src)).slice(0,5);
   return <Motion as="article" className="shop-glass shop-product">
@@ -27,7 +28,7 @@ export default function Product({demo,product:p,format,save,saved,select,selecte
     {demo?<details><summary>Example retailer listing</summary><p>{p.offers[0].store} · {p.model} · {format(p.price)}. Illustrative only. No purchase will be made.</p></details>:<>
     {!images.length&&<small>No confirmed product photo</small>}
     <small>{max?(p.price>max?format(p.price-max)+' above budget':max===p.price?'At budget limit':format(max-p.price)+' under limit'):'Listed price'} · {p.offers[0].direct?'Seller record':'Cited price'}</small>
-    <p>{p.why}</p>
+    <h3>Buying insights</h3><p>{p.why}</p>
     <div className="shop-specs">{p.specs.slice(0,3).map((f,i)=><span key={i}>{f.name} · {f.value}</span>)}</div>
     <small>Trade-off · {p.tradeoff}</small>
     <details><summary>How it matches</summary>

@@ -1,5 +1,6 @@
+import {scanIntent,unique} from '../../shared/recommendations.js';
+import {resume} from '../personal/activity.js';
 import {linkPhoto} from '../personal/handoff.js';
-import {Hint} from '../guide/Offer.jsx';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {AdaptiveAnswer,Sources} from '../interfaces/AdaptiveAnswer.jsx';
 import Comparison from '../learning/Comparison.jsx';
@@ -46,7 +47,7 @@ import {
   Trophy,
   Utensils, Wheat, Beef, Droplet, Scale, Wrench, ShieldCheck,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
 import { BottomSheet } from '../components/BottomSheet.jsx';
@@ -56,7 +57,9 @@ import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
 import { MarkdownText } from '../components/MarkdownText.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { useNotifications } from '../hooks/useNotifications.js';
-import { libraryService } from '../services/libraryService.js';
+import {changeFlag} from '../services/libraryFlags.js';
+import {folders} from '../personal/catalog.js';
+import FolderSheet from '../components/FolderSheet.jsx';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
 import { scanService } from '../services/scanService.js';
 
@@ -67,8 +70,7 @@ import { loadUserPreferences } from '../utils/preferences.js';
 import { decodeQrFromImage, extractSafeHttpUrl } from '../utils/qrDecoder.js';
 import {
   loadScanCollections,
-  setScanCollectionFlag,
-  toggleScanCollectionFlag,
+
 } from '../utils/scanCollections.js';
 
 const MACRO_ICONS = {carb:Wheat,protein:Beef,fat:Droplet,fiber:Leaf};
@@ -258,9 +260,8 @@ export default function ResultsPage() {
   const { notify } = useNotifications();
 
   const sampleMatch = id ? SAMPLE_LIBRARY_PREVIEWS.find((item) => item.id === id) : null;
-  const localMatch = id
-    ? loadLocalScans().find((item) => item.id === id || item.scanId === id)
-    : null;
+  const resultOwner=currentOwner();
+  const localMatch = useMemo(()=>id && resultOwner===currentOwner() ? loadLocalScans().find(item=>item.id===id||item.scanId===id) : null,[id,resultOwner]);
   const initialScan = (location.state?.owner===currentOwner() && !location.state.scan?.metadataOnly && location.state.scan) || (localMatch?.metadataOnly?null:localMatch) || sampleMatch || null;
   const needsRemoteFetch = Boolean(id && !initialScan);
 
@@ -269,7 +270,9 @@ export default function ResultsPage() {
   const [fetchError, setFetchError] = useState(null);
   const [collections, setCollections] = useState(() => loadScanCollections());
   const [prefs] = useState(() => loadUserPreferences());
-  const resumeRow=useResume('results');
+  const explicit=useResume('results');
+  const [previous]=useState(()=>id?resume('results:'+id):null);
+  const resumeRow=explicit||previous;
   const [expanded,setExpanded]=useState(resumeRow?.data.expanded||false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [copiedOcr, setCopiedOcr] = useState(false);
@@ -337,31 +340,26 @@ export default function ResultsPage() {
     };
   }, [scan?.imageUrl,scan?.detectedQr,scan?.qrChecked,currentScanKey]);
 
-  const handleSave = async () => {
-    if (!scan || scan.isSample) return;
-    if (isSaved) {
-      setCollections(setScanCollectionFlag(currentScanKey, 'saved', false));
-      return;
+  const [filing,fileInto]=useState(false);
+  const [saving,waitForSave]=useState(false);
+  const [revision,setRevision]=useState(null);
+  async function change(bucket,value){
+    if(!scan||scan.isSample||saving)return;
+    if(bucket==='saved'&&!value&&folders().some(f=>f.items.includes('scan:'+currentScanKey))){
+      fileInto(true);return;
     }
-    try {
-      await libraryService.saveScan({ scanId: currentScanKey }).catch(() => {});
-      setCollections(setScanCollectionFlag(currentScanKey, 'saved', true));
-    } catch (err) {
-      notify({ title: 'Save failed', message: err.message, type: 'error' });
-    }
-  };
-
-  const handleToggleLike = () => {
-    if (!scan || scan.isSample) return;
-    const { collections: next } = toggleScanCollectionFlag(currentScanKey, 'liked');
-    setCollections(next);
-  };
-
-  const handleToggleImportant = () => {
-    if (!scan || scan.isSample) return;
-    const { collections: next } = toggleScanCollectionFlag(currentScanKey, 'important');
-    setCollections(next);
-  };
+    waitForSave(true);
+    try{
+      const result=await changeFlag('scan',{...scan,id:currentScanKey,revision:revision?.id===currentScanKey?revision.value:scan.revision},bucket,value);
+      setRevision({id:currentScanKey,value:result.revision});
+      setCollections(loadScanCollections());
+      notify({type:'success',title:(bucket==='saved'?'Bookmark':bucket==='liked'?'Like':'Star')+(value?' added':' removed')+(result.local?' on this device':'')});
+    }catch(err){notify({title:'Library update failed',message:err.message,type:'error'})}
+    finally{waitForSave(false)}
+  }
+  const handleSave=()=>change('saved',!isSaved);
+  const handleToggleLike=()=>change('liked',!isLiked);
+  const handleToggleImportant=()=>change('important',!isImportant);
 
   const handleSharePdf = async (downloadOnly = false) => {
     if (!scan || exportingPdf) return;
@@ -487,7 +485,8 @@ export default function ResultsPage() {
 
   const categoryLower = (scan.category || 'general').toLowerCase();
   const question=(scan.prompt || scan.exercise?.question || '').trim();
-  const answer=question && (scan.exercise?.answer || scan.directAnswer?.trim());
+  const answer=question && (scan.exercise?.answer || scan.directAnswer?.trim() || 'There is no direct answer for this image. Check the details below or ask a follow-up.');
+  const [intent]=scanIntent(question);
   const comparison = scan.comparison || null;
   const isCompare = Boolean(comparison);
   const isFood = !isCompare && (categoryLower === 'food' || Boolean(scan.nutritionProfile));
@@ -596,7 +595,9 @@ export default function ResultsPage() {
     <div className="osee-desktop-stage">
       <div className="osee-mobile-viewport">
         <div className={answer ? "osee-result-scroll has-answer" : "osee-result-scroll"} data-peek={Boolean(scan.imageUrl&&!expanded&&!answer)}>
-          {isSaved&&<Hint id="saved">Open History → Saved to revisit your bookmarks.</Hint>}
+          {scan.persistence&&<p role="alert">{scan.persistence}</p>}
+          {isSaved&&<button className="btn btn-secondary" onClick={()=>fileInto(true)}>Change collection</button>}
+          {filing&&<FolderSheet item={'scan:'+currentScanKey} close={()=>fileInto(false)} onSaved={()=>notify({title:'Collections updated',type:'success'})}/>}
           {/* Top Backdrop Peek + Corner Thumbnail */}
           <div className="osee-result-backdrop">
             {scan.imageUrl && (
@@ -641,7 +642,7 @@ export default function ResultsPage() {
               </button>
 
               <div className="osee-sheet-title">
-                {answer ? 'AI answer' : isCompare ? 'Smart Comparison' : meta.sheetTitle}
+                {answer ? intent : isCompare ? 'Smart Comparison' : meta.sheetTitle}
               </div>
 
               <button type="button" className="osee-glass-pill" onClick={() => setShareSheetOpen(true)}>
@@ -650,7 +651,10 @@ export default function ResultsPage() {
             </header>
 
             {answer && <section className="osee-answer" aria-label="Answer to your question">
-              <div><Sparkles size={17} aria-hidden="true"/><span dir="auto">{question}</span></div>
+              <div className="question-context">
+                {scan.imageUrl?<img src={scan.imageUrl} alt="Original scan" width="48" height="48"/>:<Sparkles size={17} aria-hidden="true"/>}
+                <span dir="auto">{scan.title&&scan.title!==question&&<strong>{scan.title}</strong>}{question}</span>
+              </div>
               <AdaptiveAnswer highlight id={currentScanKey} question={question} answer={answer} output={scan.output}
                 sources={scan.sources} images={[scan.imageUrl,scan.secondImageUrl]}/>
               <AnswerTools restoring={Boolean(resumeRow)} output={scan.output} responseId={currentScanKey} sources={scan.sources} key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
@@ -660,7 +664,8 @@ export default function ResultsPage() {
             {!answer&&scan.output?.blocks?.length>0&&<AdaptiveAnswer id={currentScanKey} question={question||'Identify this'}
               answer="" output={scan.output} images={[scan.imageUrl,scan.secondImageUrl]}/>}
 
-            {/* Sticker Cutout Hero + Tilted Title Banner */}
+            <details className="original-context" open={!answer}>
+              <summary>{answer?'Object details and resources':'Overview'}</summary>
             <section className="osee-sticker-hero">
               {isCompare && scan.secondImageUrl && scan.imageUrl ? (
                 <div className="osee-compare-hero-pair">
@@ -1078,7 +1083,7 @@ export default function ResultsPage() {
                   {/* Smart Buy and store searches */}
                   {quickBuyInfo && (
                     <section id="osee-quick-buy-card" className="osee-card">
-                      <SmartBuy compact key={currentScanKey} links={quickBuyInfo.links} storesOnly={categoryLower==='medicine'}
+                      <SmartBuy compact scanId={currentScanKey} key={currentScanKey} links={quickBuyInfo.links} storesOnly={categoryLower==='medicine'}
                         product={quickBuyInfo.searchQuery || quickBuyInfo.productName || scan.title}
                         imageUrl={scan.imageUrl}/>
                     </section>
@@ -1180,7 +1185,7 @@ export default function ResultsPage() {
                 <section className="osee-card">
                   <div className="osee-card-kicker"><Sparkles className="feature-icon" data-tone="purple"/> Ask follow-up</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {scan.suggestedQuestions.map((question) => (
+                    {unique(scan.suggestedQuestions).map((question) => (
                       <button
                         key={question}
                         type="button"
@@ -1201,6 +1206,7 @@ export default function ResultsPage() {
                 </section>
               )}
             </div>
+            </details>
           </motion.div>
         </div>
 
@@ -1219,7 +1225,10 @@ export default function ResultsPage() {
                 type="button"
                 className="osee-action-circle osee-action-circle--buy"
                 onClick={() => {
-                  document.getElementById('osee-quick-buy-card')?.scrollIntoView({
+                  const card=document.getElementById('osee-quick-buy-card');
+                  const context=card?.closest('details');
+                  if(context)context.open=true;
+                  card?.scrollIntoView({
                     behavior: 'smooth',
                     block: 'center',
                   });

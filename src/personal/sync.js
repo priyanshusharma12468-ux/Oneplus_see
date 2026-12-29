@@ -1,3 +1,5 @@
+import {apiFetch} from '../services/apiClient.js';
+import {folders,storeFolders} from './catalog.js';
 import {supabase} from '../services/supabaseClient.js';
 import {currentOwner,personalStorage,scoped} from '../utils/identity.js';
 import {loadUserPreferences,saveUserPreferences} from '../utils/preferences.js';
@@ -15,6 +17,7 @@ export function startSync(owner){
   function schedule(){clearTimeout(timer);timer=setTimeout(sync,850)}
   function local(event){
     if(!alive())return;
+    if(event.type==='luminous-folders'){changed++;schedule();return}
     const kind=event.type==='luminous-activity'?'shopping':'preferences';
     if(kind==='shopping'&&!cloudShopping()&&!state.shopping&&!state.pendingShopping)return;
     if(kind==='shopping')state.pendingShopping=true;
@@ -54,12 +57,41 @@ export function startSync(owner){
         if(generation!==changed){persist();return}
         state[pending]=false;persist();
       }
+      if(!alive()||generation!==changed)return;
+      const dirtyKey=scoped('luminous.folderDirty');
+      const remote=await apiFetch('/api/library-folders');
+      if(!alive()||generation!==changed)return;
+      if(remote?.enabled){
+        const groups=folders();
+        const dirty=store.getItem(dirtyKey)||(state.folderRevision==null&&groups.length);
+        if(dirty){
+          if(JSON.stringify(groups)!==JSON.stringify(remote.groups)){
+            if((state.folderRevision??null)!==remote.revision){
+              status('Collections changed on another device. Both copies have been kept separately.');return;
+            }
+            // Legacy translation keys include source text. Keep these on device.
+            if(groups.some(g=>g.items.some(k=>k.startsWith('translation:[')))){
+              status('Collections with older translations stay on this device.');return;
+            }
+            const saved=await apiFetch('/api/library-folders',{method:'PUT',body:JSON.stringify({groups,revision:remote.revision})});
+            if(!alive())return;
+            state.folderRevision=saved.revision;persist();
+            if(generation!==changed)return;
+          }else state.folderRevision=remote.revision;
+          store.removeItem(dirtyKey);
+        }else if(remote.revision!==null&&remote.revision!==state.folderRevision){
+          storeFolders(remote.groups,owner,true);
+          state.folderRevision=remote.revision;
+          window.dispatchEvent(new Event('luminous-folder-refresh'));
+        }
+        persist();
+      }
       window.dispatchEvent(new Event('luminous-synced'));
-      status('Synced');
+      status(remote?.enabled?'Synced':'Preferences synced. Collections are local.');
     }catch{if(alive())status('Saved locally · sync unavailable. Retry when connected.')}
     finally{busy=false;if(changed!==generation&&alive())schedule()}
   }
-  const events={'luminous-activity':local,'luminous-local-preferences':local,online:sync,'luminous-retry':sync,focus:schedule};
+  const events={'luminous-folders':local,'luminous-activity':local,'luminous-local-preferences':local,online:sync,'luminous-retry':sync,focus:schedule};
   for(const [key,fn] of Object.entries(events))window.addEventListener(key,fn);
   sync();
   return ()=>{stopped=true;clearTimeout(timer);for(const [key,fn] of Object.entries(events))window.removeEventListener(key,fn)};

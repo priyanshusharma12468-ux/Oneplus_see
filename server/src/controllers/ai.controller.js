@@ -1,3 +1,5 @@
+import * as cloud from '../services/cloudLibrary.js';
+import {generation,sweep,expires} from '../services/retention.js';
 import { usageReport } from '../orchestrator/adaptive.js';
 // DB-bypass mode: keeps conversations and messages in memory and sends directly to Gemini ChatAgent.
 import crypto from 'node:crypto';
@@ -39,6 +41,8 @@ export const aiController = {
   },
 
   async chat(req, res, next) {
+    let release,releaseScan;
+    sweep();
     try {
       const userId = req.user?.id || 'guest';
       const { conversationId, scanId, message: rawMessage } = req.body;
@@ -58,7 +62,11 @@ export const aiController = {
 
       const message = trimmedMessage || 'Describe and explain what is in this attached photo.';
 
-      let conversation = conversationId ? memoryStore.conversations.get(conversationId) : null;
+      const hosted=cloud.durable(req);
+      const previous=hosted&&conversationId?await cloud.read(req,'chat',conversationId,true):null;
+      let conversation=hosted?previous?.conversation:conversationId?memoryStore.conversations.get(conversationId):null;
+      if(conversationId&&!conversation)throw new ApiError(404,'NOT_FOUND','Conversation no longer available.');
+      if(hosted&&conversation&&scanId&&scanId!==conversation.scan_id)throw new ApiError(409,'CONTEXT_CHANGED','Start a new chat to change the scan.');
       if(scanId && memoryStore.scans.has(scanId) && memoryStore.scans.get(scanId).userId!==userId) throw new ApiError(404,'NOT_FOUND','Scan not found.');
       if(conversation && conversation.user_id!==userId) throw new ApiError(404,'NOT_FOUND','Conversation not found.');
       if (!conversation) {
@@ -71,17 +79,21 @@ export const aiController = {
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
-        memoryStore.conversations.set(id, conversation);
-        memoryStore.messages.set(id, []);
+        if(!hosted)memoryStore.conversations.set(id, conversation);
+        if(!hosted)memoryStore.messages.set(id, []);
       }
 
-      const existingMessages = memoryStore.messages.get(conversation.id) || [];
+      const existingMessages = hosted?(previous?.messages||[]):memoryStore.messages.get(conversation.id)||[];
       const effectiveScanId = scanId || conversation.scan_id;
 
+      release=generation(conversation.id);
+      if(effectiveScanId)releaseScan=generation(effectiveScanId);
       let scanContext = null;
       let image = attachedImage;
       if (effectiveScanId) {
-        const scan = memoryStore.scans.get(effectiveScanId);
+        const scan=hosted?await cloud.read(req,'scan',effectiveScanId,true):memoryStore.scans.get(effectiveScanId);
+        if(hosted&&!scan)throw new ApiError(404,'NOT_FOUND','Scan unavailable.');
+        if(hosted&&scan.imageData)scan.rawBuffer=Buffer.from(scan.imageData.split(',')[1],'base64');
         if (scan?.userId===userId && scan?.result) {
           scanContext = {
             scanId: scan.id,
@@ -150,8 +162,9 @@ export const aiController = {
       };
 
       const nextList = [...existingMessages, userMessage, assistantMessage];
-      memoryStore.messages.set(conversation.id, nextList);
+      if(!hosted)memoryStore.messages.set(conversation.id, nextList);
       conversation.updated_at = assistantMessage.created_at;
+      if(hosted)await cloud.write(req,'chat',conversation.id,previous?'replace':'create',{conversation,messages:nextList},previous?.revision||0,conversation.scan_id);
 
       const result={
         conversationId: conversation.id,
@@ -165,16 +178,21 @@ export const aiController = {
     } catch (err) {
       if(res.headersSent)return res.end(JSON.stringify({error:'Answer interrupted'})+'\n');
       return next(err);
-    }
+    }finally{release?.();releaseScan?.()}
   },
 
   async listConversations(req, res, next) {
     try {
       const userId = req.user?.id || 'guest';
+      sweep();
+      if(cloud.durable(req)){
+        const {rows}=await cloud.list(req,'chat',0,500);
+        return sendSuccess(res,{conversations:rows.sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))});
+      }
       const conversations = [...memoryStore.conversations.values()]
         .filter((c) => c.user_id === userId)
         .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
-      return sendSuccess(res, { conversations });
+      return sendSuccess(res, { conversations:conversations.map(c=>({...c,expiresAt:expires(c)})) });
     } catch (err) {
       return next(err);
     }
@@ -182,6 +200,12 @@ export const aiController = {
 
   async getConversationMessages(req, res, next) {
     try {
+      sweep();
+      if(cloud.durable(req)){
+        const saved=await cloud.read(req,'chat',req.params.id);
+        if(!saved)return res.sendStatus(404);
+        return sendSuccess(res,saved);
+      }
       const conversation = memoryStore.conversations.get(req.params.id);
       if (!conversation || conversation.user_id!==req.user.id) {
         throw new ApiError(404, 'NOT_FOUND', 'Conversation not found.');
@@ -200,7 +224,8 @@ export const aiController = {
       if (!scanId) {
         throw new ApiError(400, 'SCAN_ID_REQUIRED', 'A valid scanId is required to run agents.');
       }
-      const scan = memoryStore.scans.get(scanId);
+      const scan=cloud.durable(req)?await cloud.read(req,'scan',scanId,true):memoryStore.scans.get(scanId);
+      if(scan?.imageData&&!scan.rawBuffer)scan.rawBuffer=Buffer.from(scan.imageData.split(',')[1],'base64');
       if (!scan?.rawBuffer || scan.userId!==userId) {
         throw new ApiError(404, 'NOT_FOUND', 'Scan not found in active memory.');
       }

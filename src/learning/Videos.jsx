@@ -1,3 +1,4 @@
+import {unique} from '../../shared/recommendations.js';
 import {Bookmark,ChevronDown,ExternalLink,Play,Video,Ellipsis} from 'lucide-react';
 import Player from './Player.jsx';
 import {useState,useEffect} from 'react';
@@ -49,7 +50,7 @@ export default function Videos({topic,owner,onAsk,explicit}){
       {['Easy','Moderate','Challenging'].map(x=><option key={x}>{x}</option>)}</select></div>
     {items?.length===0&&<small role="status">{status==='unconfigured'?'Video recommendations are not configured. Use the YouTube search link below.':
       status==='unavailable'?'Recommendations are temporarily unavailable. Try searching YouTube directly.':'No matching videos. Try another language or level.'}</small>}
-    {!items?<div className="video-pending" role="status"><Video size={20}/>Finding videos…</div>:<div className="learn-rail">{items.filter(v=>!hidden.includes(v.id)).map(v=>{
+    {!items?<div className="video-pending" role="status"><Video size={20}/>Finding videos…</div>:<div className="learn-rail">{unique(items).filter(v=>!hidden.includes(v.id)).map(v=>{
       const saved=mind.videos?.includes(v.id);
       return <article key={v.id}>
         {playing===v.id?<Player video={v}/>:<Thumbnail video={v} onPlay={()=>play(v.id)}/>}

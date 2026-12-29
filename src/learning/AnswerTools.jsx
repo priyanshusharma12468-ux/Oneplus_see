@@ -1,3 +1,6 @@
+import {unique} from '../../shared/recommendations.js';
+import FolderSheet from '../components/FolderSheet.jsx';
+import {folders} from '../personal/catalog.js';
 import {loadUserPreferences} from '../utils/preferences.js';
 import {concise,readOutput,evidence} from '../../shared/output.js';
 import {ArrowUpRight,GraduationCap,Sparkles,Lightbulb,ListPlus,Bookmark,Share2,ChartLine,Brain,ArrowRight} from 'lucide-react';
@@ -50,7 +53,7 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
   const canPlot=!hasPlot&&!hasTool&&(study||['science','data','comparison','simulation'].includes(kind)||metadata?.visual);
   const topic=metadata?.topic?.slice(0,140)||question.split('\n')[0].slice(0,140);
   const [owner]=useState(currentOwner);
-  const [saved,setSaved]=useState(()=>readMind().solutions?.some(x=>x.answer===answer));
+  const [saved,setSaved]=useState(()=>readMind().solutions?.some(x=>x.answer===answer&&x.saved!==false));
   const [task,start]=useState('');
   const [revision,refresh]=useState(0);
   const [plot,showPlot]=useState(!restoring&&active&&!quick&&canPlot&&((prefs.visuals!=='Text first'&&metadata?.visual)||/\b(graph|plot|chart)\b/i.test(question)));
@@ -60,7 +63,7 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
   const speech=useRef(null);
   const [reading,setReading]=useState(false);
   const [entry,setEntry]=useState(()=>readMind().solutions?.find(x=>x.answer===answer));
-  const [folder,setFolder]=useState(entry?.collection||'');
+  const [filing,fileInto]=useState(false);
   useEffect(()=>()=>{if(speech.current){speech.current=null;window.speechSynthesis?.cancel()}},[answer]);
   function speak(){
     if(reading){speech.current=null;window.speechSynthesis.cancel();setReading(false);return}
@@ -93,13 +96,16 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
         const list=s.solutions||[];
         const others=list.filter(x=>x.answer!==answer);
         const record=list.find(x=>x.answer===answer)||{question,answer,id:responseId,output:plan,sources:evidence(sources),time:Date.now()};
-        s.solutions=saved&&!patch?others:[{...record,...patch},...others].slice(0,20);
+        const next={...record,...patch,saved:patch?(record.saved??(saved||!patch.liked)):!saved};
+        if(!next.saved&&folders().some(f=>f.items.includes('answer:'+next.time)))throw Error('Remove from collections first.');
+        if(others.length>=20)throw Error('Remove a study answer before saving another.');
+        s.solutions=next.saved||next.liked||next.flagged?[next,...others]:others;
       });
       const stored=next.solutions.find(x=>x.answer===answer);
       setEntry(stored);
-      setSaved(!!stored);
+      setSaved(!!stored&&stored.saved!==false);
       setNotice(stored?'Saved in your study library.':'Removed from your study library.');
-    }catch{setNotice('Could not save on this device.');}
+    }catch(err){setNotice(err.message||'Could not save on this device.');}
   }
   const extra=[...new Set([
     ...(prefs.related?plan?.actions||[]:[]),...(!quick?['Shorter']:[]),
@@ -120,7 +126,7 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
       <button onClick={()=>start('')}>Close</button>
     </section>}
     {!restoring&&active&&(prefs.videos||/youtube|video/i.test(question))&&!quick&&topic.length>1&&usefulVideo(kind,question)&&<Videos key={topic} topic={topic} owner={owner} onAsk={onAsk} explicit={/\b(youtube|videos?)\b/i.test(question)}/>}
-    {prefs.followups&&active&&!quick&&suggestions.length>0&&<div className="learn-chips"><h3>Ask a follow-up</h3>{suggestions.slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}><span dir="auto">{q}</span><ArrowUpRight size={16} aria-hidden="true"/></button>)}</div>}
+    {prefs.followups&&active&&!quick&&suggestions.length>0&&<div className="learn-chips"><h3>Ask a follow-up</h3>{unique(suggestions,{videos:prefs.videos}).slice(0,4).map(q=><button key={q} onClick={()=>ask(q)}><span dir="auto">{q}</span><ArrowUpRight size={16} aria-hidden="true"/></button>)}</div>}
     <div className="answer-actions" role="group" aria-label="Answer actions">
       <div className="answer-cards">
         <button type="button" onClick={()=>ask('Explain more simply')}><Sparkles aria-hidden="true"/>Simplify</button>
@@ -129,7 +135,7 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
         {canPlot&&<button type="button" aria-pressed={plot} onClick={()=>showPlot(!plot)}><ChartLine aria-hidden="true"/>{plot?'Hide visual':'Visualize'}</button>}
         {study&&prefs.practice&&(quick||hasTool)&&<button type="button" onClick={()=>start('practice')}><GraduationCap aria-hidden="true"/>Practice</button>}
         {study&&prefs.practice&&<button type="button" onClick={()=>start('mcq')}><Brain aria-hidden="true"/>Quick quiz</button>}
-        {extra.map(q=><button type="button" key={q} onClick={()=>ask(q)}><ArrowRight aria-hidden="true"/>{q}</button>)}
+        {unique(extra,{videos:prefs.videos}).map(q=><button type="button" key={q} onClick={()=>ask(q)}><ArrowRight aria-hidden="true"/>{q}</button>)}
       </div>
       <div className="answer-utilities">
         <button type="button" aria-label={saved?'Remove bookmark':'Save answer'} aria-pressed={!!saved} onClick={()=>save()}><Bookmark fill={saved?'currentColor':'none'}/></button>
@@ -141,12 +147,13 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
       <div>
         {typeof window.SpeechSynthesisUtterance==='function'&&<button type="button" onClick={speak}>{reading?'Stop reading':'Read aloud'}</button>}
         {question&&onAsk&&<button type="button" onClick={()=>ask(question)}>Regenerate</button>}
-        <button type="button" aria-pressed={!!entry?.liked} onClick={()=>save({liked:!entry?.liked})}>{entry?.liked?'Unlike':'Like and save'}</button>
+        <button type="button" aria-pressed={!!entry?.liked} onClick={()=>save({liked:!entry?.liked})}>{entry?.liked?'Unlike':'Like'}</button>
         <button type="button" aria-pressed={!!entry?.flagged} onClick={()=>save({flagged:!entry?.flagged})}>{entry?.flagged?'Remove flag':'Flag as incorrect locally'}</button>
-        <input aria-label="Collection name" placeholder="Collection name" maxLength={40} value={folder} onChange={e=>setFolder(e.target.value)}/>
-        <button type="button" disabled={!folder.trim()} onClick={()=>save({collection:folder.trim()})}>Add to collection</button>
+
       </div>
     </details>}
+    {saved&&entry&&<button type="button" onClick={()=>fileInto(true)}>Change collection</button>}
+    {filing&&entry&&<FolderSheet item={'answer:'+entry.time} close={()=>fileInto(false)} onSaved={()=>setNotice('Collections updated')}/>}
     {notice&&<small role="status">{notice}</small>}
   </div>;
 }

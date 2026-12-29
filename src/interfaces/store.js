@@ -53,6 +53,12 @@ export function saveTool(owner,id,entry){
   if(entry)tools.unshift(snapshot.parse(entry));
   if(tools.length>20)throw Error('Remove a saved tool first.');
   personalStorage().setItem(storageKey(),JSON.stringify(tools));
+  try{
+    const key=scoped('luminous.toolDates');
+    const dates=JSON.parse(personalStorage().getItem(key)||'{}');
+    if(entry)dates[id]=Date.now();else delete dates[id];
+    personalStorage().setItem(key,JSON.stringify(dates));
+  }catch{/* A missing timestamp must not invalidate a saved tool. */}
   return tools;
 }
 export function exportFile(text,name){

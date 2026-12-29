@@ -7,6 +7,8 @@ process.env.SUPABASE_URL='https://unit-test.supabase.co';
 process.env.SUPABASE_ANON_KEY='test-anon';
 process.env.SUPABASE_SERVICE_ROLE_KEY='test-server';
 process.env.DB_BYPASS='true';
+// These account fixtures live in memory regardless of the developer's server settings.
+process.env.LUMINOUS_LIBRARY_DB='false';
 const {createApp}=await import('../src/app.js');
 const {getSupabasePublic,getSupabaseAdmin}=await import('../src/config/supabase.js');
 const {memoryStore}=await import('../src/services/memoryStore.service.js');

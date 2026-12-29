@@ -13,7 +13,7 @@ const schema=z.object({id:z.string().max(180),title:z.string().max(180),at:z.num
  scroll:z.number().min(0).max(1e7).default(0),opened:z.array(z.number().int().nonnegative()).max(40).default([]),
  data:z.discriminatedUnion('kind',[
   z.object({kind:z.literal('chat'),conversation:id.optional(),scan:id.optional(),draft:text}),
-  z.object({kind:z.literal('history'),tab:z.enum(['all','inside','compare','saved','translate','liked','important']),query:text}),
+  z.object({kind:z.literal('history'),tab:z.enum(['all','inside','compare','saved','translate','liked','important','folders','tools']),query:text}),
   z.object({kind:z.literal('results'),scan:id,expanded:z.boolean()}),
   z.object({kind:z.literal('tools'),tool:id,saved:z.boolean(),values:z.unknown().optional()}),
   z.object({kind:z.literal('shopping'),filters:requirements,query:z.string().max(1200),question:z.string().max(1200),

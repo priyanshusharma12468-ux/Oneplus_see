@@ -1,3 +1,6 @@
+import {readList,saveOrder} from './catalog.js';
+import {currentOwner,personalStorage,scoped} from '../utils/identity.js';
+import {Star} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {useNotifications} from '../hooks/useNotifications.js';
 import {Editor} from './ShortcutEditor.jsx';
@@ -62,10 +65,10 @@ function Feature({id,detail=false}){
  const {name,path,tone,Icon,description}=byId[id];
  return <Link to={path} data-color={tone} data-feature={id}><Icon strokeWidth={2.15}/>{detail?<><span>{name}<small>{description}</small></span><ChevronRight/></>:name}</Link>;
 }
-function FeatureSearch({children}){
+function FeatureSearch({children,tools=false}){
  const [query,setQuery]=useState('');
  const navigate=useNavigate();
- const matches=findFeatures(query);
+ const matches=findFeatures(query).filter(f=>!tools||f.category!=='Personal');
  return <>
  <FieldSearch label="Search features" placeholder="Search features (e.g. Translate, Compare)" value={query} onChange={setQuery} submit={()=>matches.length&&navigate(matches[0].path)}>
  {query.trim()&&<Motion effect="reveal" className="home-matches">{matches.length?matches.map(({id})=><Feature key={id} id={id} detail/>):<Feedback>No matching features. Try Camera or Library.</Feedback>}</Motion>}
@@ -74,14 +77,21 @@ function FeatureSearch({children}){
  </>;
 }
 function Tools({rows}){
- const used=[...new Set(rows.map(r=>r.data.kind==='results'?'camera':featureId(r.data.kind)))].filter(id=>byId[id]?.available).slice(0,4);
+ const [stars,setStars]=useState(()=>readList('luminous.toolStars').filter(id=>byId[id]?.available&&byId[id]?.category!=='Personal'));
+ const {notify}=useNotifications();
+ function favorite(id){
+   try{setStars(saveOrder('luminous.toolStars',id,currentOwner()))}
+   catch{notify({title:'Unable to save favourite',type:'error'})}
+ }
+ const used=[...new Set(rows.map(r=>r.data.kind==='results'?'camera':featureId(r.data.kind)))].filter(id=>byId[id]?.available&&!stars.includes(id)).slice(0,4);
  return <Motion effect="page" className="tools-page">
  <h1>Tools</h1>
- <FeatureSearch>
+ <FeatureSearch tools>
+ {!!stars.length&&<Panel title="Favourites"><Grid home ids={stars}/></Panel>}
  {!!used.length&&<Panel title="Recently used"><Grid home ids={used}/></Panel>}
- {[...new Set(registry.map(f=>f.category))].map(category=><details key={category} open={category==='Discover'}>
+ {[...new Set(registry.filter(f=>f.category!=='Personal').map(f=>f.category))].map(category=><details key={category} open={category==='Discover'}>
  <summary>{category}</summary>
- <div className="home-matches">{registry.filter(f=>f.category===category&&f.available).map(f=><Feature key={f.id} id={f.id} detail/>)}</div>
+ <div className="home-matches">{registry.filter(f=>f.category===category&&f.available).map(f=><div className="tool-choice" key={f.id}><Feature id={f.id} detail/><button aria-label={'Favourite '+f.name} aria-pressed={stars.includes(f.id)} onClick={()=>favorite(f.id)}><Star size={17} fill={stars.includes(f.id)?'currentColor':'none'}/></button></div>)}</div>
  </details>)}
  </FeatureSearch>
  </Motion>;
@@ -126,6 +136,9 @@ export default function Home({tools=false}){
   const [opened,setOpened]=useState(false);
   const [edit,setEdit]=useState(false);
   const ids=prefs.shortcuts;
+  const pinned=readList('luminous.toolPins');
+  let custom=[];
+  try{custom=JSON.parse(personalStorage().getItem(scoped('luminous.tools.v1'))||'[]').filter(t=>pinned.includes(t?.spec?.id)&&typeof t?.spec?.plan?.title==='string')}catch{/* No stored shortcuts */}
   const suggestion=prefs.suggestShortcuts&&!prefs.privateSession?suggested(ids):null;
   const remove=id=>{dismiss(id);setRows(recent())};
   useEffect(()=>{
@@ -151,6 +164,7 @@ export default function Home({tools=false}){
       <section>
         <div className="personal-row"><h2>Quick Actions</h2><button aria-label="Edit shortcuts" onClick={()=>setEdit(true)}><SlidersHorizontal size={16}/> Customize</button></div>
         <Grid home ids={show?ids:ids.slice(0,4)}/>
+        {!!custom.length&&<div className="pinned-tools">{custom.map(t=><Link key={t.spec.id} to={'/chat?library=1&savedTool='+encodeURIComponent(t.spec.id)}><Icon id="tools"/>{t.spec.plan.title}</Link>)}</div>}
         {ids.length>4&&<button onClick={()=>expand(!show)}>{show?'Show less':'All shortcuts'}</button>}
         {suggestion&&shortcuts[suggestion]&&<button onClick={()=>setPrefs(saveUserPreferences({shortcuts:[...ids,suggestion]}))}>+ Add {shortcuts[suggestion][0]}</button>}
       </section>

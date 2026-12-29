@@ -2,6 +2,8 @@ import {shortcuts} from '../../shared/personal.js';
 import {Sparkles,Folder,Calculator,GraduationCap,Orbit,Box,Camera,Columns2,Heart,Languages,Settings,ShoppingBag,Star,User,Wrench,Bookmark,SlidersHorizontal,ScanText,ScanLine} from 'lucide-react';
 
 const extra={
+  visual:['Visual explanations','/chat?q=Explain%20with%20a%20diagram%3A%20','purple'],
+  watch:['Shopping list','/shopping?saved=1','green'],
 
   capture:['Smart Capture','/scan','blue'],ocr:['Extract text','/scan?prompt=Extract%20the%20visible%20text','blue'],
   settings:['Settings','/settings','blue'],profile:['Profile','/profile','purple'],
@@ -9,10 +11,10 @@ const extra={
 };
 const groups={
  Discover:{camera:[Camera,'Identify objects from photos','scan photo gallery'],capture:[ScanLine,'Scan and understand an object','auto detect smart scan'],inside:[Box,'Explore what’s inside an object','see through inside 3d xray model']},
- Understand:{chat:[Sparkles,'Ask a question or start a conversation','ask ai live voice assistant chat ask luminous luminux'],translate:[Languages,'Translate text with your camera','translation language translator'],ocr:[ScanText,'Read text from a photo','ocr copy document transcription']},
+ Understand:{visual:[Sparkles,'Ask for a diagram or graph','visual chart illustration explain'],chat:[Sparkles,'Ask a question or start a conversation','ask ai live voice assistant chat ask luminous luminux'],translate:[Languages,'Translate text with your camera','translation language translator'],ocr:[ScanText,'Read text from a photo','ocr copy document transcription']},
  Decide:{shopping:[ShoppingBag,'Find products within your budget','smart buying products shop deals'],compare:[Columns2,'Compare objects side by side','comparison versus differences']},
  Create:{emi:[Calculator,'Estimate loan payments','finance calculator'],cgpa:[GraduationCap,'Calculate your grade average','gpa calculator grades'],pendulum:[Orbit,'Explore a pendulum simulation','physics interactive simulation']},
- Organize:{history:[Folder,'Reopen scans and activity','library history folders'],saved:[Bookmark,'Find bookmarked discoveries','bookmarks saved folders'],tools:[Wrench,'Open saved interactive tools','calculators widgets'],liked:[Heart,'See liked results','favorites favourites'],collections:[Star,'Browse your shopping list','collections shopping saved products']},
+ Organize:{watch:[ShoppingBag,'Revisit product research','watchlist products shopping'],history:[Folder,'Reopen scans and activity','library history folders'],saved:[Bookmark,'Find bookmarked discoveries','bookmarks saved folders'],tools:[Wrench,'Open saved interactive tools','calculators widgets'],liked:[Heart,'See liked results','favorites favourites'],collections:[Star,'Organize saved items into folders','collections shopping saved products']},
  Personal:{profile:[User,'Manage your account','login sign in'],settings:[Settings,'Adjust the app','preferences'],custom:[SlidersHorizontal,'Customize appearance and shortcuts','theme quick actions'],guide:[Orbit,'Learn to use Luminous','help tutorials']}
 };
 export const registry=Object.entries(groups).flatMap(([category,items])=>Object.entries(items).map(([id,[Icon,description,keywords]])=>{

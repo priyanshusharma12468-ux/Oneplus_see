@@ -4,10 +4,10 @@ export const shortcuts={
   chat:['Ask AI','/chat','violet'],camera:['Camera','/scan','blue'],shopping:['Smart Buy','/shopping','green'],
   history:['History','/history','purple'],compare:['Compare','/compare','pink'],
   translate:['Translate','/scan?mode=translate','blue'],inside:['SeeThrough','/scan?mode=inside','green'],
-  tools:['Saved tools','/chat?library=1','violet'],saved:['Saved','/history?tab=saved','blue'],
+  tools:['Saved tools','/library?tab=tools','violet'],saved:['Saved','/history?tab=saved','blue'],
   emi:['EMI calculator','/chat?tool=emi','blue'],cgpa:['CGPA calculator','/chat?tool=cgpa','green'],
   pendulum:['Pendulum','/chat?tool=pendulum','violet'],
-  liked:['Liked','/history?tab=liked','pink'],collections:['Shopping list','/shopping?saved=1','green']
+  liked:['Liked','/history?tab=liked','pink'],collections:['Collections','/library?tab=folders','green']
 };
 export const defaults=['camera','chat','shopping','inside'];
 export function cleanShortcuts(ids){

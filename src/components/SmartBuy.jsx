@@ -1,3 +1,4 @@
+import {unique} from '../../shared/recommendations.js';
 import {Link} from 'react-router-dom';
 import {currentOwner} from '../utils/identity.js';
 import { LuminousMark } from './LuminousMark.jsx';
@@ -24,7 +25,7 @@ function CompareQuotes({budget}) {
 }
 function Stores({links}){
   return (<div className="osee-buy-links-list">
-    {links.map((link) => (
+    {unique(links).map((link) => (
       <a
         key={`${link.store}-${link.url}`}
         href={link.url}
@@ -50,7 +51,7 @@ function Stores({links}){
   </div>);
 }
 
-export default function SmartBuy({product,links,storesOnly,imageUrl,compact=false}){
+export default function SmartBuy({scanId,product,links,storesOnly,imageUrl,compact=false}){
   const [model,setModel]=useState(String(product || '').slice(0,160));
   const [guide,setGuide]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -108,7 +109,7 @@ export default function SmartBuy({product,links,storesOnly,imageUrl,compact=fals
   }
   if(storesOnly) return <Stores links={links||stores}/>;
   if(compact)return <>
-    <Link className="buy-launch" to="/shopping" state={{owner:currentOwner(),filters:{category:name}}}>
+    <Link className="buy-launch" to="/shopping" state={{owner:currentOwner(),scanId,filters:{category:name}}}>
       <ShoppingBag size={19}/>Smart Buy<ChevronRight size={18}/>
     </Link>
     <Stores links={stores}/>

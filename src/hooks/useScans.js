@@ -11,7 +11,7 @@ import {
 } from '../utils/localScans.js';
 import {
   clearAllScanCollections,
-  loadScanCollections,
+  loadScanCollections,reconcileFlags,
   removeScanFromAllCollections,
   setScanCollectionFlag,
   toggleScanCollectionFlag,
@@ -60,8 +60,15 @@ export function useScans({ autoFetch = true } = {}) {
           libraryService.listSaved().catch(() => ({ savedItems: [] })),
         ]);
         if(signal?.aborted || owner!==currentOwner()) return;
-        const rawScans = [...(scansRes.scans || []), ...loadLocalScans()];
+        const local=loadLocalScans();
+        const index=new Map(local.map(s=>[s.id,s]));
+        const rawScans=[...(scansRes.scans||[]).map(s=>{
+          const saved=index.get(s.id);
+          return {...saved,...s,detectedQr:saved?.detectedQr||s.detectedQr,scanMode:s.scanMode||saved?.scanMode};
+        }),...local];
+        for(const id of scansRes.removed||[])if(index.has(id)){recordDeletedId(id);removeLocalScan(id);removeScanFromAllCollections(id)}
         const deletedIds = readDeletedIds();
+        for(const id of scansRes.removed||[])deletedIds.add(id);
         const seenIds = new Set();
         const liveScans = rawScans
           .filter((item) => {
@@ -71,6 +78,7 @@ export function useScans({ autoFetch = true } = {}) {
             return true;
           })
           .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        reconcileFlags(scansRes.scans||[]);
         if(scansRes.scans?.length) cacheScans(liveScans);
         setScans(liveScans.length > 0 ? liveScans : showSamples ? SAMPLE_LIBRARY_PREVIEWS : []);
         const activeSaved = (savedRes.savedItems || []).filter((item) => !deletedIds.has(item.scan_id));

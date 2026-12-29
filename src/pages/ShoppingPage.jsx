@@ -1,3 +1,4 @@
+import {loadLocalScans} from '../utils/localScans.js';
 import {Hint} from '../guide/Offer.jsx';
 import {dismiss} from '../personal/activity.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
@@ -38,10 +39,12 @@ function Session({owner}){
   const restored=prior?null:resumeRow?.data;
   const seed=restored?.filters||prior?.r||(location.state?.owner===owner?location.state.filters:null);
   const {notify}=useNotifications();
+  const [original]=useState(()=>location.state?.owner===owner&&location.state?.scanId?loadLocalScans().find(s=>s.id===location.state.scanId):null);
   const [shelf,setShelf]=useState(loadShelf);
   const [r,setR]=useState(()=>({...blank,...seed,specs:fields(seed?.category||'',seed?.specs)}));
   const [query,setQuery]=useState(prior?.query||restored?.query||'');
   const [snapshot]=useState(()=>{
+    if(!prior&&location.state?.owner===owner&&location.state?.libraryReport)return location.state.libraryReport;
     if(!restored)return null;
     const saved=shelf.saved.find(s=>s.at===restored.reportAt);
     if(saved)return saved;
@@ -263,6 +266,7 @@ function Session({owner}){
         {error&&!searched&&<p role="alert">{error}</p>}
         {status&&taskType!=='research'&&!chat&&<div className="shop-row" role="status"><LuminousMark size={24} state="thinking"/>{status}<button onClick={()=>request.current?.abort()}>Cancel</button></div>}
         {report.notice&&!searched&&<p role="status">{report.notice}</p>}
+        {original&&<div className="shop-glass original-product">{original.imageUrl&&<img src={original.imageUrl} alt="Original scan"/>}<div><small>From your scan / {original.category}</small><strong>{original.title}</strong></div></div>}
         <Filters r={r} change={patch=>reset({...r,...patch})} query={query} setQuery={setQuery}
           busy={!!status} run={()=>query.trim()?run('parse',query):run()} parse={(text,file)=>run('parse',text,r,false,file)}/>
         <div ref={results} className="shop-results" aria-live="polite">

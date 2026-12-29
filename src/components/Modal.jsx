@@ -1,16 +1,9 @@
 import { Presence } from './Motion.jsx';
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import {useDialogFocus} from '../hooks/useDialogFocus.js';
 
 export function Modal({ open, onClose, title, children, footer = null }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const panel=useDialogFocus(open,onClose);
 
   return (
     <Presence show={open} effect="fade"
@@ -20,7 +13,7 @@ export function Modal({ open, onClose, title, children, footer = null }) {
       aria-label={title}
       onClick={onClose}
     >
-      <div
+      <div ref={panel}
         className="modal-card"
         onClick={(e) => e.stopPropagation()}
       >

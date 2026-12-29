@@ -49,7 +49,7 @@
 .ask-ideas span {flex:1;overflow-wrap:anywhere}
 .ask-ideas svg {flex:none;color:var(--ask-ink)}
 .ask-ideas button:nth-child(2) svg:first-child {color:#297ccb}
-.ask-ideas button:nth-child(3) svg:first-child {color:#b87520}
+.ask-ideas button:nth-child(3) svg:first-child {color:#537191}
 .ask-ideas svg:last-child {color:var(--text-tertiary)}
 .ask-more summary {cursor:pointer;color:var(--ask-ink);font-size:14px;padding:10px}
 .ask-page .chat-composer {gap:6px;padding:6px;border-radius:30px;background:color-mix(in srgb,var(--bg-surface) 89%,transparent);box-shadow:var(--ask-rim),0 6px 16px #4038770d}

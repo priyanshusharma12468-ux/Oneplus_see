@@ -1,19 +1,25 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {motion,useMotionValue,useReducedMotion,useTransform} from 'framer-motion';
+import {Bookmark,Heart,Clock,Star,Folder,MoreHorizontal,Scan,MessageCircle,ShoppingBag,Languages,Layers,Search,Box,ArrowLeft,Plus,Pin} from 'lucide-react';
+import {useNavigate,useSearchParams} from 'react-router-dom';
+import {Modal} from '../components/Modal.jsx';
+import {Motion} from '../components/Motion.jsx';
+import {play} from '../performance/animation.js';
+import {folderIcons} from '../personal/folderIcons.js';
+import FolderSheet from '../components/FolderSheet.jsx';
+import {useScans} from '../hooks/useScans.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {currentOwner} from '../utils/identity.js';
+import {loadScanCollections} from '../utils/scanCollections.js';
+import {libraryItems} from '../personal/libraryItems.js';
+import {folders,storeFolders,matches,expireLabel,readList,saveOrder} from '../personal/catalog.js';
+import {chatService} from '../services/chatService.js';
+import {changeFlag} from '../services/libraryFlags.js';
+import {updateMind} from '../services/intelligence.js';
+import {loadShelf,storeShelf} from '../shopping/service.js';
+import {AdaptiveAnswer} from '../interfaces/AdaptiveAnswer.jsx';
+import {cached} from '../performance/cache.js';
 import '../styles/account.css';
-import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
-import { Share, Box, Languages, Copy, RotateCw, Scan, Bookmark, Clock, Heart, Search, Star, Trash2 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { EmptyState } from '../components/EmptyState.jsx';
-import { Modal } from '../components/Modal.jsx';
-import { ScanButton } from '../components/ScanButton.jsx';
-import { SkeletonLoader } from '../components/SkeletonLoader.jsx';
-import { useNotifications } from '../hooks/useNotifications.js';
-import { useScans } from '../hooks/useScans.js';
-import { pageVariants } from '../utils/motion.js';
-
-const scanComparison = item => Boolean(item.comparison || item.scanMode==='compare' || item.mode==='compare');
 
 export function HistoryCard({ children, style, onClick, ...props }) {
   const Card = onClick ? motion.button : motion.div;
@@ -45,256 +51,219 @@ export function HistoryCard({ children, style, onClick, ...props }) {
   );
 }
 
-const filterTones = {saved:'blue', translate:'green', compare:'purple', inside:'blue', liked:'pink', important:'gold'};
-const HISTORY_BOXES = [
-  {id:'compare', label:'Compare', icon:Copy, emptyTitle:'No comparisons yet', emptyDescription:'Use Compare to see two items side by side.'},
-  {
-    id: 'saved',
-    label: 'Saved',
-    icon: Bookmark,
-    emptyTitle: 'No saved scans yet',
-    emptyDescription: 'Tap the bookmark icon on any scan to save it here.',
-  },
-  {
-    id: 'liked',
-    label: 'Liked',
-    icon: Heart,
-    emptyTitle: 'No liked scans yet',
-    emptyDescription: 'Tap the heart icon on scans you liked to keep them here.',
-  },
-  {
-    id: 'important',
-    label: 'Starred',
-    icon: Star,
-    emptyTitle: 'No important scans yet',
-    emptyDescription: 'Star important documents, medicines, or QR scans to find them fast.',
-  },
-  {
-    id: 'all',
-    label: 'All',
-    icon: Clock,
-    emptyTitle: 'No scan history yet',
-    emptyDescription: 'Capture or upload a photo in Scan to see your Luminous results here.',
-  },
-];
 
-export default function LibraryPage() {
-  const navigate = useNavigate();
 
-  const [searchParams, setSearchParams] = useSearchParams();
-  const prefersReducedMotion = useReducedMotion();
-  const { notify } = useNotifications();
-  const {
-    scans,
-    loading,
-    error,
-    deleteScan,
-    clearAllScans,
-    savedScanIdSet,
-    likedScanIdSet,
-    importantScanIdSet,
-    toggleSavedScan,
-    toggleLikedScan,
-    toggleImportantScan,
-  } = useScans();
+const tabs={all:'History',saved:'Saved',folders:'Collections'};
+function period(time,now){
+ if(!time)return 'Undated';
+ const d=new Date(now);d.setHours(0,0,0,0);
+ if(time>=d)return 'Today';
+ d.setDate(d.getDate()-1);
+ if(time>=d)return 'Yesterday';
+ d.setDate(d.getDate()-6);
+ return time>=d?'Previous seven days':'Older';
+}
+const glyph={chat:MessageCircle,answer:MessageCircle,tool:Layers,translation:Languages,research:ShoppingBag,product:ShoppingBag,model:Box};
+function ContentCard({item:r,open,flag,manage,more,busy,remove,assign,pin,refresh}){
+  const Icon=glyph[r.kind]||Scan;
+  const toggle=(name,Symbol,label)=><button className="lib-flag" disabled={busy} aria-pressed={!!r[name]} aria-label={label+' '+r.title}
+    onClick={e=>{play(e.currentTarget,[{scale:'1'},{scale:'.86'},{scale:'1'}],{duration:170});flag(r,name,!r[name])}}>
+    <Symbol size={18} fill={r[name]?'currentColor':'none'}/></button>;
+  return <article className="lib-card">
+    <div className="lib-row">
+      <button className="lib-open" onClick={()=>open(r)}>
+        {r.image?.startsWith('data:image/')?<img loading="lazy" alt="" src={r.image}/>:<Icon className="feature-icon" data-tone={r.kind==='tool'?'purple':'blue'}/>}
+        <span><b>{r.title}</b><small>{r.important?'Starred / ':''}{r.type}{r.kind==='scan'&&r.data.category?' / '+r.data.category:''}{r.time?' / '+new Date(r.time).toLocaleDateString():''}</small>{r.expiry&&<small>{r.expiry}</small>}</span>
+      </button>
+      {r.fixed?<Bookmark size={16} aria-label="Saved" fill="currentColor"/>:toggle('saved',Bookmark,'Bookmark')}
+      {toggle('liked',Heart,'Like')}
+      <button className="lib-flag" aria-expanded={more} aria-label={'Options for '+r.title} onClick={manage}><MoreHorizontal size={18}/></button>
+    </div>
+    {more&&<Motion effect="menu" className="lib-actions">
+      <button disabled={busy} onClick={()=>assign(r)}>Change collection</button>
+      {r.kind==='tool'&&<button onClick={()=>{saveOrder('luminous.toolPins',r.id,currentOwner());refresh()}}>{pin?'Remove shortcut':'Add to Quick Actions'}</button>}
+      {r.kind==='scan'&&<>
+        {toggle('important',Star,'Star')}
+        <button onClick={async()=>{const text=[r.title,r.data.summary].join('\n');try{if(navigator.share)await navigator.share({text});else await navigator.clipboard.writeText(text)}catch{/* cancelled */}}}>Share</button>
+        <button onClick={()=>remove(r)}>Delete scan</button>
+      </>}
+    </Motion>}
+  </article>
+}
 
-  const initialTab = searchParams.get('tab');
-  const activeBox = HISTORY_BOXES.some(box=>box.id===initialTab) ? initialTab : 'all';
-  const [shown,setShown]=useState(24);
+export default function LibraryPage(){return <Library key={currentOwner()}/>}
+function Library(){
+  const [owner]=useState(currentOwner);
+  const navigate=useNavigate();
+  const [params,setParams]=useSearchParams();
+  const tab=params.get('tab')||'all';
+  const folder=params.get('folder');
+  const primary=['saved','liked','tools','important'].includes(tab)?'saved':tab==='folders'?'folders':'all';
   const row=useResume('history');
-  const [search,setSearch]=useState(row?.data.query||'');
-  useActivity('history',{kind:'history',tab:activeBox,query:search},activeBox==='all'?'Scan history':activeBox+' collection','.osee-app-scroll',row,!loading);
-  const [pendingDelete, setPendingDelete] = useState(null);
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const handleSelectBox = (boxId) => {
-    setShown(24);
-    if (boxId === 'all') {
-      searchParams.delete('tab');
-      setSearchParams(searchParams, { replace: true });
-    } else {
-      setSearchParams({ tab: boxId }, { replace: true });
-    }
-  };
-
-  async function share(scan) {
-    const text = [scan.title,scan.summary].filter(Boolean).join('\n');
-    try {
-      if (navigator.share) await navigator.share({text});
-      else {
-        await navigator.clipboard.writeText(text);
-        notify({title:'Scan copied',type:'success'});
-      }
-    } catch (err) {
-      if (err.name!=='AbortError') notify({title:'Could not share scan',type:'error'});
-    }
+  const [term,search]=useState(row?.data.query||'');
+  const [sort,order]=useState('Newest');
+  const [filter,select]=useState(params.get('filter')||'All types');
+  const [shown,limit]=useState(24);
+  const [menu,toggle]=useState('');
+  const [sheet,setSheet]=useState(null);
+  const [detail,preview]=useState(null);
+  const [notice,tell]=useState(null);
+  const [pending,confirm]=useState(null);
+  const [busy,wait]=useState(false);
+  const [version,bump]=useState(0);
+  const [patches,patch]=useState({});
+  const [chats,setChats]=useState([]);
+  const [offline,setOffline]=useState(false);
+  const [model,setModel]=useState(false);
+  const {scans,loading,error,deleteScan,fetchScans}=useScans();
+  const refresh=()=>bump(n=>n+1);
+  useActivity('history',{kind:'history',tab,query:term},'Library','.osee-app-scroll',row,!loading);
+  useEffect(()=>{
+    let live=true;
+    const update=()=>chatService.listConversations().then(r=>{if(live&&currentOwner()===owner){setChats(r.conversations||[]);setOffline(false)}}).catch(()=>{if(live)setOffline(true)});
+    update();
+    cached(['recent-glb'],()=>null).then(blob=>{if(live)setModel(Boolean(blob))}).catch(()=>{});
+    const sync=()=>{if(!live||owner!==currentOwner())return;update();fetchScans();patch({});refresh()};
+    window.addEventListener('luminous-folder-refresh',refresh);
+    window.addEventListener('focus',sync);
+    window.addEventListener('storage',sync);
+    return ()=>{live=false;window.removeEventListener('luminous-folder-refresh',refresh);window.removeEventListener('focus',sync);window.removeEventListener('storage',sync)};
+  },[owner,fetchScans]);
+  const state=useMemo(()=>{
+    const all=libraryItems(scans,chats);
+    if(model)all.push({key:'model:recent',kind:'model',type:'3D model',title:'Latest cached SeeThrough model'});
+    return {all,groups:folders(),pins:readList('luminous.toolPins'),likes:readList('luminous.libLikes'),flags:loadScanCollections(),version};
+  },[scans,chats,model,version]);
+  const {groups,flags}=state;
+  const group=groups.find(g=>g.id===folder);
+  const [now]=useState(Date.now);
+  const items=state.all.map(r=>{
+    const data={...r.data,...patches[r.key]};
+    const remote=['scan','chat'].includes(r.kind);
+    const fixed=['tool','translation','research','model'].includes(r.kind);
+    const filed=groups.some(g=>g.items.includes(r.key));
+    const saved=remote?(data.flags?.saved??(r.kind==='scan'&&flags.saved.includes(r.id))):r.saved;
+    const liked=remote?(data.flags?.liked??(r.kind==='scan'&&flags.liked.includes(r.id))):r.liked??state.likes.includes(r.key);
+    const important=data.flags?.important??flags.important.includes(r.id);
+    const expiry=remote&&!saved&&!liked&&!important&&!filed?expireLabel(data.expiresAt,now):'';
+    return {...r,data,liked,saved,important,expiry,filed,fixed};
+  });
+  const byKey=new Map(items.map(r=>[r.key,r]));
+  const topics=[...new Set(items.filter(r=>r.kind==='scan').map(r=>r.data.category).filter(Boolean))];
+  const matchesTab=r=>({saved:r.saved,liked:r.liked,folders:group?.items.includes(r.key),tools:r.kind==='tool',compare:r.type==='Comparison',important:r.important,inside:r.kind==='model',translate:r.type==='Translation',all:true})[tab];
+  const results=items.filter(r=>matchesTab(r)&&matches(r,term,groups)&&(filter==='All types'||filter===r.type||filter==='Topic / '+r.data?.category||(filter==='Expiring soon'&&r.expiry)||(filter==='Starred'&&r.important)))
+    .sort((a,b)=>sort==='Name'?a.title.localeCompare(b.title):((b.time||0)-(a.time||0))*(sort==='Oldest'?-1:1));
+  function go(id,folder){
+    setParams(folder?{tab:id,folder}:{tab:id},{replace:!folder});limit(24);toggle('');search('');select('All types');tell(null);
   }
-
-  const filtered = useMemo(() => {
-    const bucketScans = scans.filter((item) => {
-      const sid = item.id || item.scanId;
-      if (activeBox === 'compare') return scanComparison(item);
-      if (activeBox === 'saved') return savedScanIdSet.has(sid);
-      if (activeBox === 'liked') return likedScanIdSet.has(sid);
-      if (activeBox === 'important') return importantScanIdSet.has(sid);
-      return true;
-    });
-
-    const needle = search.trim().toLowerCase();
-    if (!needle) return bucketScans;
-    return bucketScans.filter(
-      (item) =>
-        (item.title || '').toLowerCase().includes(needle) ||
-        (item.summary || '').toLowerCase().includes(needle) ||
-        (item.category || '').toLowerCase().includes(needle)
-    );
-  }, [scans, activeBox, search, savedScanIdSet, likedScanIdSet, importantScanIdSet]);
-
-  const activeBoxConfig = HISTORY_BOXES.find((b) => b.id === activeBox) || HISTORY_BOXES.find(box=>box.id==='all');
-
-  const confirmDelete = async () => {
-    if ((!pendingDelete && !confirmClearAll) || deleting) return;
-    setDeleting(true);
-    try {
-      if (confirmClearAll) {
-        await clearAllScans();
-        notify({ title: 'History cleared', type: 'info' });
-        setConfirmClearAll(false);
-      } else if (pendingDelete) {
-        await deleteScan(pendingDelete.id || pendingDelete.scanId);
-        notify({ title: 'Removed from history', type: 'info' });
-        setPendingDelete(null);
-      }
-    } catch (err) {
-      notify({ title: 'Delete failed', message: err.message, type: 'error' });
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  return (
-    <motion.div
-      className="archive"
-      variants={prefersReducedMotion ? undefined : pageVariants}
-      initial={prefersReducedMotion ? false : 'initial'}
-      animate="animate"
-      exit={prefersReducedMotion ? undefined : 'exit'}
-    >
-      <header className="archive-heading">
-        <h1><Clock className="feature-icon"/>History</h1>
-        <label><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} type="search"
-          placeholder="Search your scans…" aria-label="Search scan history"/></label>
-      </header>
-      <div className="archive-filters">
-        <button onClick={()=>navigate('/shopping?saved=1')}>Shopping</button>
-        {['all','saved','translate','compare','inside','liked','important'].map(id=>{
-          const box=HISTORY_BOXES.find(b=>b.id===id);
-          const Icon=box?.icon || (id==='translate'?Languages:Box);
-          return <button key={id} aria-pressed={activeBox===id}
-            onClick={()=>box?handleSelectBox(id):navigate('/?mode='+id+'&saved=1')}>
-            {id!=='all' && <Icon className="feature-icon" data-tone={filterTones[id]}/>}{box?.label || (id==='translate'?'Translate':'3D')}
-          </button>;
-        })}
-      </div>
-      {loading && <SkeletonLoader count={3} />}
-
-      {!loading && error && (
-        <EmptyState icon={Clock} title="Could not load history" description={error} />
-      )}
-
-      {!loading && !error && filtered.length === 0 && (
-        <EmptyState
-          icon={activeBoxConfig.icon}
-          title={search ? 'No matching scans' : activeBoxConfig.emptyTitle}
-          description={search ? 'Try another search keyword.' : activeBoxConfig.emptyDescription}
-          action={
-            activeBox !== 'all' && scans.length > 0 ? (
-              <ScanButton onClick={() => handleSelectBox('all')}>Show All History</ScanButton>
-            ) : (
-              <ScanButton onClick={() => navigate('/scan')}>Open Scan</ScanButton>
-            )
-          }
-        />
-      )}
-
-      {!loading && !error && ['Today','Earlier'].map(group=>{
-        const today=new Date().toDateString();
-        const rows=filtered.slice(0,shown).filter(scan=>(new Date(scan.createdAt).toDateString()===today)===(group==='Today'));
-        if (!rows.length) return null;
-        return <section className="archive-group" key={group}>
-          <h2>{group}<small>{rows.length} {rows.length===1?'scan':'scans'}</small></h2>
-          {rows.map(scan=>{
-            const id=scan.id||scan.scanId;
-            const open=()=>navigate('/results/'+id,{state:{owner:currentOwner(),scan}});
-            const date=new Date(scan.createdAt);
-            return <HistoryCard key={id}>
-              <button className="archive-open" onClick={open}>
-                {scan.imageUrl?<img loading="lazy" src={scan.imageUrl} alt=""/>:<Scan/>}
-                <span><strong>{scan.title}</strong>
-                  <time>{Number.isFinite(+date) && date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>
-                  <small>{scanComparison(scan)?'Compare':scan.scanMode==='nutrition'?'Nutrition':scan.category||'Explore'}</small>
-                </span>
-              </button>
-              <div className="archive-actions">
-                <button aria-label={'Save '+scan.title} aria-pressed={savedScanIdSet.has(id)}
-                  onClick={async()=>{try{await toggleSavedScan(id)}catch{notify({title:'Could not update bookmark',type:'error'})}}}><Bookmark/></button>
-                <button aria-label={'Share '+scan.title} onClick={()=>share(scan)}><Share/></button>
-                <button aria-label={'Delete '+scan.title} onClick={()=>setPendingDelete(scan)}><Trash2/></button>
-                <button className="reopen" onClick={open}><RotateCw/> Reopen</button>
-              </div>
-              <div className="archive-flags">
-                <button aria-label={'Like '+scan.title} aria-pressed={likedScanIdSet.has(id)} onClick={()=>toggleLikedScan(id)}><Heart/></button>
-                <button aria-label={'Star '+scan.title} aria-pressed={importantScanIdSet.has(id)} onClick={()=>toggleImportantScan(id)}><Star/></button>
-              </div>
-            </HistoryCard>;
-          })}
-        </section>;
+  function open(r){
+    const d=r.data;
+    if(r.kind==='scan')navigate('/results/'+encodeURIComponent(r.id),{state:{owner,scan:d}});
+    else if(r.kind==='chat')navigate('/chat/'+encodeURIComponent(r.id));
+    else if(r.kind==='tool')navigate('/chat?library=1&savedTool='+encodeURIComponent(r.id));
+    else if(r.kind==='model')navigate('/scan?mode=inside&saved=1');
+    else if(r.kind==='product'||r.kind==='research'){
+      const libraryReport=r.kind==='research'?d:{at:r.time,filters:d.filters,report:{main:[d.product],stretch:[],reasons:[]}};
+      navigate('/shopping',{state:{owner,filters:d.filters,libraryReport}});
+    }else preview(r);
+  }
+  async function flag(r,bucket,value,quiet=false){
+    if(busy||owner!==currentOwner())throw Error('Please retry.');
+    if(bucket==='saved'&&!value&&r.filed){tell({text:'Remove this item from its collections before removing the bookmark.',item:r});return}
+    let device=false;
+    wait(true);
+    try{
+      if(['scan','chat'].includes(r.kind)){
+        const next=await changeFlag(r.kind,r.data,bucket,value);
+        device=next.local;
+        patch(old=>({...old,[r.key]:{...next,flags:{...r.data.flags,...next.flags,[bucket]:value}}}));
+      }else if(r.kind==='answer'){
+        updateMind(s=>{const a=s.solutions.find(x=>x.time===r.time);a[bucket]=value});
+      }else if(r.kind==='product'){
+        const shelf=loadShelf(),w=shelf.watch.find(x=>x.key===r.data.key);
+        w[bucket==='saved'?'bookmark':'liked']=value;
+        if(!w.liked&&w.bookmark===false)shelf.watch=shelf.watch.filter(x=>x!==w);
+        storeShelf(shelf,owner);
+      }else saveOrder('luminous.libLikes',r.key,owner);
+      refresh();
+      if(!quiet)tell({text:(bucket==='saved'?'Bookmark':bucket==='liked'?'Like':'Star')+(value?' added':' removed')+(device?' on this device':''),item:bucket==='saved'&&value?r:null,undo:r.kind==='product'?null:{key:r.key,bucket,value:!value}});
+    }catch(err){
+      if(quiet)throw err;
+      tell({text:err.message||'Update failed. Retry.'});
+    }finally{wait(false)}
+  }
+  function changeGroups(list){try{storeFolders(list,owner);refresh()}catch(e){tell({text:e.message})}}
+  function move(g,delta){
+    const next=groups.slice(),i=next.indexOf(g);
+    if(i+delta<0||i+delta>=groups.length)return;
+    next.splice(i,1);next.splice(i+delta,0,g);changeGroups(next);
+  }
+  const assign=item=>setSheet({item:item.key});
+  const browsing=tab==='folders'&&!group;
+  return <div className="archive">
+    <header className="archive-heading"><h1><Clock className="feature-icon"/>Library</h1>
+      <label><Search size={16}/><input type="search" aria-label="Search library" placeholder="Search library" value={term} onChange={e=>{search(e.target.value);limit(24)}}/></label>
+    </header>
+    <div className="archive-filters">{Object.entries(tabs).map(([id,label])=><button key={id} aria-pressed={primary===id} onClick={()=>go(id)}>{label}</button>)}</div>
+    {!group&&primary!=='folders'&&<div className="archive-filters">
+      {Object.entries({important:'Starred',liked:'Liked',tools:'Saved tools'}).map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>go(tab===id?'saved':id)}>{label}</button>)}
+    </div>}
+    {notice&&<Motion effect="reveal" role="status" className="lib-status">{notice.text}
+      {notice.item&&<button onClick={()=>assign(notice.item)}>Change collection</button>}
+      {notice.undo&&byKey.has(notice.undo.key)&&<button disabled={busy} onClick={()=>{const u=notice.undo;tell(null);flag(byKey.get(u.key),u.bucket,u.value,true).catch(e=>tell({text:e.message}))}}>Undo</button>}
+      <button onClick={()=>tell(null)}>Dismiss</button>
+    </Motion>}
+    {browsing?<div className="lib-groups">
+      <button className="lib-next" onClick={()=>setSheet({})}><Plus size={16}/> New collection</button>
+      {groups.filter(g=>(g.name+' '+g.description).toLowerCase().includes(term.toLowerCase())).sort((a,b)=>Number(!!b.pin)-Number(!!a.pin)).map(g=>{
+        const Icon=folderIcons[g.icon]||Folder,cover=byKey.get(g.cover)?.image;
+        return <Motion key={g.id} className="lib-card" effect="reveal">
+          <div className="lib-row"><button className="lib-open" onClick={()=>go('folders',g.id)}>
+            {cover?.startsWith('data:image/')?<img src={cover} alt=""/>:<Icon className="feature-icon" data-tone={g.tone}/>}
+            <span><b>{g.name}</b><small>{g.items.filter(k=>byKey.has(k)).length} items {g.description}</small></span>
+            {g.pin&&<Pin size={16}/>}</button>
+            <button aria-label={'Manage '+g.name} onClick={()=>toggle(menu===g.id?'':g.id)}><MoreHorizontal/></button></div>
+          {menu===g.id&&<div className="lib-actions">
+            <button onClick={()=>setSheet({edit:g})}>Edit</button>
+            <button onClick={()=>changeGroups(groups.map(x=>x===g?{...x,pin:!x.pin}:x))}>{g.pin?'Unpin':'Pin'}</button>
+            <button onClick={()=>move(g,-1)}>Earlier</button><button onClick={()=>move(g,1)}>Later</button>
+            <button onClick={()=>confirm({folder:g})}>Delete</button></div>}
+        </Motion>
       })}
-      {scans.length>0 && <button className="archive-clear" onClick={()=>setConfirmClearAll(true)}>Clear all history</button>}
-      {filtered.length>shown && <button className="account-row account-glass" onClick={()=>setShown(n=>n+24)}>Load more scans</button>}
-      <Modal
-        open={Boolean(pendingDelete) || confirmClearAll}
-        onClose={() => {
-          if (deleting) return;
-          setPendingDelete(null);
-          setConfirmClearAll(false);
-        }}
-        title={confirmClearAll ? 'Clear All History?' : 'Delete Scan?'}
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                setPendingDelete(null);
-                setConfirmClearAll(false);
-              }}
-              disabled={deleting}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={confirmDelete}
-              disabled={deleting}
-            >
-              {deleting ? 'Deleting...' : confirmClearAll ? 'Clear All' : 'Delete'}
-            </button>
-          </>
-        }
-      >
-        <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-          {confirmClearAll ? (
-            'Remove all scans from your history?'
-          ) : (
-            <>
-              Remove <strong>{pendingDelete?.title}</strong> from your scan history?
-            </>
-          )}
-        </p>
-      </Modal>
-    </motion.div>
-  );
+      {!!topics.length&&<><h2>Topics</h2>{topics.map(t=><button className="lib-next" key={t} onClick={()=>{go('all');select('Topic / '+t)}}>{t}</button>)}</>}
+      {!groups.length&&<p className="lib-note">Create a collection, then choose Change collection on an item.</p>}
+    </div>:<>
+      {group&&<button className="lib-next" onClick={()=>go('folders')}><ArrowLeft size={16}/> {group.name}</button>}
+      <div className="lib-controls">
+        <select aria-label="Filter library" value={filter} onChange={e=>select(e.target.value)}>{['All types','Expiring soon',...topics.map(t=>'Topic / '+t),...new Set(items.map(r=>r.type))].map(k=><option key={k}>{k}</option>)}</select>
+        <select aria-label="Sort library" value={sort} onChange={e=>order(e.target.value)}>{['Newest','Oldest','Name'].map(k=><option key={k}>{k}</option>)}</select>
+      </div>
+      {tab==='all'&&<p className="lib-note">Unsaved scans and chats may expire after seven days. Save or like to keep them. Device-only items stay in this browser.</p>}
+      {(error||offline)&&<small className="lib-note">Some history is unavailable. Showing available items.</small>}
+      <Motion className="lib-list" key={tab+folder} effect="tab">
+        {results.slice(0,shown).map((r,i)=><div key={r.key}>{tab==='all'&&sort!=='Name'&&(!i||period(results[i-1].time,now)!==period(r.time,now))&&<h2 className="lib-date">{period(r.time,now)}</h2>}<ContentCard item={r} open={open} flag={flag} more={menu===r.key} busy={busy} assign={assign} manage={()=>toggle(menu===r.key?'':r.key)} remove={confirm} pin={state.pins.includes(r.id)} refresh={refresh}/></div>)}
+        {!results.length&&<p>{loading?'Loading library...':term?'No matches':group?'This collection is empty.':'Nothing here yet.'}</p>}
+        {results.length>shown&&<button className="lib-next" onClick={()=>limit(shown+24)}>Show more</button>}
+        {tab==='all'&&<button className="lib-next" onClick={()=>navigate('/scan')}>Open camera</button>}
+        {tab==='tools'&&<button className="lib-next" onClick={()=>navigate('/chat?library=1')}>Manage saved tools</button>}
+        {tab==='all'&&scans.length>0&&<button className="archive-clear" onClick={()=>confirm({clear:true})}>Clear unprotected scans</button>}
+      </Motion>
+    </>}
+    {sheet&&<FolderSheet {...sheet} covers={items.filter(i=>i.image&&sheet.edit?.items.includes(i.key))} close={()=>setSheet(null)} onSaved={()=>{refresh();tell({text:'Collections updated'})}} beforeSave={async()=>{const item=byKey.get(sheet.item);if(item&&!item.saved)await flag(item,'saved',true,true)}}/>}
+    <Modal open={!!detail} onClose={()=>preview(null)} title={detail?.title}>
+      {detail?.kind==='answer'?<AdaptiveAnswer id={detail.data.id} answer={detail.detail} question={detail.title} output={detail.data.output} sources={detail.data.sources}/>:<p dir="auto">{detail?.data.translated}</p>}
+    </Modal>
+    <Modal open={!!pending} onClose={()=>confirm(null)} title={pending?.folder?'Delete collection?':pending?.clear?'Clear unprotected scans?':'Delete scan?'} footer={<>
+      <button className="btn btn-secondary" onClick={()=>confirm(null)}>Cancel</button>
+      <button className="btn btn-danger" disabled={busy} onClick={async()=>{
+        wait(true);
+        try{
+          if(pending.folder)changeGroups(groups.filter(g=>g!==pending.folder));
+          else if(pending.clear){for(const r of items)if(r.kind==='scan'&&!r.saved&&!r.liked&&!r.important&&!r.filed)await deleteScan(r.id)}
+          else await deleteScan(pending.id);
+        }catch(e){tell({text:e.message})}finally{confirm(null);wait(false)}
+      }}>Delete</button></>}>
+      {pending?.folder?'Bookmarks will remain in All Saved.':'This cannot be undone.'}
+    </Modal>
+  </div>
 }

@@ -1,3 +1,4 @@
+import {unique} from '../../../shared/recommendations.js';
 import { plan, compactHistory } from './adaptive.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { VisionAgent } from '../agents/visionAgent.js';
@@ -333,7 +334,7 @@ export class AIOrchestrator {
       survey: res.data.survey,
       reasoning: context.strategy.level,
       productQuery: res.data.productQuery,
-      suggestedQuestions: res.data.suggestedQuestions,
+      suggestedQuestions: unique(res.data.suggestedQuestions),
       logEntry: res.logEntry,
     };
   }
@@ -351,7 +352,7 @@ export class AIOrchestrator {
         summary: comp.summary || 'Side-by-side comparison complete.',
         details: (comp.details || []).filter((item) => item && item.label && item.value),
         agentsUsed,
-        suggestedQuestions: comp.suggestedQuestions || [],
+        suggestedQuestions: unique(comp.suggestedQuestions),
         confidence: typeof comp.confidence === 'number' ? comp.confidence : null,
         sources,
         nutritionProfile: null,
@@ -447,7 +448,7 @@ export class AIOrchestrator {
       ...(vision.suggestedQuestions || []),
       ...(knowledge?.suggestedQuestions || []),
     ];
-    const suggestedQuestions = Array.from(new Set(questionPool)).slice(0, 4);
+    const suggestedQuestions = unique(questionPool).slice(0, 4);
 
     const nutritionProfile = food
       ? {

@@ -4,8 +4,8 @@ import { Link, useLocation } from 'react-router-dom';
 
 const NAV_ITEMS = [
   { to:'/home', label:'Home', icon:House, tone:'gold', end:true },
-  { to:'/tools', label:'Tools', icon:LayoutGrid, tone:'blue' },
   { to:'/history', label:'Library', icon:Bookmark, tone:'violet' },
+  { to:'/tools', label:'Tools', icon:LayoutGrid, tone:'blue' },
   { to: '/settings', label: 'Settings', icon: Settings, tone:'pink' },
 ];
 

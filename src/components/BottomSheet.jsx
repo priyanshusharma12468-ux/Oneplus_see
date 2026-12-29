@@ -1,16 +1,9 @@
 import { Presence } from './Motion.jsx';
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import {useDialogFocus} from '../hooks/useDialogFocus.js';
 
 export function BottomSheet({ open, onClose, title, children }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const panel=useDialogFocus(open,onClose);
 
   return (
     <Presence show={open} effect="fade"
@@ -20,7 +13,7 @@ export function BottomSheet({ open, onClose, title, children }) {
       aria-label={title}
       onClick={onClose}
     >
-      <div
+      <div ref={panel}
         className="sheet-panel"
         onClick={(e) => e.stopPropagation()}
       >

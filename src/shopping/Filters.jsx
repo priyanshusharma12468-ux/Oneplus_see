@@ -41,7 +41,7 @@ export default function Filters({r,change,parse,run,busy,query,setQuery}){
   return <form className="shop-glass shop-form" onSubmit={e=>{e.preventDefault();run()}}>
     <fieldset disabled={busy}>
       <div className="shop-row">
-        <strong>What are you looking for?</strong>
+        <strong>Product information</strong>
         <select aria-label="Shopping market" value={r.region} onChange={e=>change({region:e.target.value,min:null,max:null})}>
           {Object.entries(markets).map(([key,value])=><option key={key} value={key}>{key} · {value}</option>)}
         </select>
@@ -56,15 +56,17 @@ export default function Filters({r,change,parse,run,busy,query,setQuery}){
         }}/>
         <small>Send a clear product label to Gemini. Review the model before searching.</small>
       </label>
-      <div className="shop-divider">Requirements</div>
+
       <label>Product or category<input value={r.category} maxLength={180} placeholder="Try any product"
         onChange={e=>change({category:e.target.value,specs:fields(e.target.value,fields(r.category)[0]?.name===fields(e.target.value)[0]?.name?r.specs:[])})}/></label>
+      <div className="shop-divider">Budget and price</div>
       <div className="shop-grid">{number('min','Minimum · '+markets[r.region])}{number('max','Maximum · '+markets[r.region])}</div>
       {r.max!=null&&<output>Maximum {new Intl.NumberFormat(undefined,{style:'currency',currency:markets[r.region]}).format(r.max)}</output>}
       {r.min&&r.max&&r.min>r.max?<small role="alert">Maximum must be at least the minimum.</small>:null}
       <input type="range" aria-label="Adjust maximum budget" min={r.min||1} step="0.01" max={ceiling} value={r.max||ceiling}
         onChange={e=>change({max:Number(e.target.value)})}/>
       <label className="shop-check"><input type="checkbox" checked={r.flexible} onChange={e=>change({flexible:e.target.checked})}/>Show over-budget options separately</label>
+      <div className="shop-divider">Your preferences</div>
       {text('purpose','Primary use','Work, travel, daily use…')}
       {chips('must')}
       <details>

@@ -130,6 +130,8 @@ export default function Workbench({request,template,onAsk,library=false,onClose}
   const [saved,setSaved]=useState(readTools);
   const row=useResume('tools');
   const [state,set]=useState(()=>{
+    const requested=new URLSearchParams(location.search).get('savedTool');
+    if(requested)return saved.find(x=>x.spec.id===requested)||null;
     const savedTool=saved.find(x=>x.spec.id===row?.data.tool);
     let draft;
     try{draft=snapshot.safeParse(row?.data.values)}catch{return savedTool||null}

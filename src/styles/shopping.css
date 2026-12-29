@@ -118,3 +118,9 @@
 .shop-sellers .shop-row{justify-content:space-between}
 .shop-sellers small{display:block;color:var(--text-secondary)}
 .shop-sellers a{min-height:44px;display:flex;align-items:center;gap:6px;color:var(--accent-lens)}
+
+.original-product{display:flex;align-items:center;gap:12px;padding:12px;overflow-wrap:anywhere}
+.original-product img{width:72px;height:72px;border-radius:14px;object-fit:cover}
+.shop-product h3,.shop-form .shop-divider{font-size:16px;margin-block:12px 6px;font-weight:650;color:var(--text-primary)}
+.shopping .shop-form label{font-size:14px}
+.shopping .shop-form input:not([type=range],[type=checkbox]),.shopping .shop-form textarea,.shopping .shop-form select{font-size:16px;min-height:44px}

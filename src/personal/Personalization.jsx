@@ -58,7 +58,7 @@ export default function Personalization({prefs,setPrefs,toggle}){
         <p>Private sessions pause Continue, shortcut usage tracking and synchronization on this device.</p>
         <button onClick={()=>{clearDrafts();tell('Unfinished drafts cleared')}}>Clear drafts</button>
         <button onClick={()=>{clearActivities();tell('Continue list cleared')}}>Clear recent activities</button>
-        {user&&!user.isLocal?<><div className="account-glass">{toggle('cloudSync','Sync across signed-in devices','Sync preferences, shortcuts and shopping drafts. Enable on each device. Newer cloud revisions win conflicts.')}</div>
+        {user&&!user.isLocal?<><div className="account-glass">{toggle('cloudSync','Sync across signed-in devices','Sync preferences, shortcuts, shopping drafts and collection names and references where available. Enable on each device. Newer cloud revisions win conflicts.')}</div>
         {prefs.cloudSync&&<><p role="status">{sync||'Enable sync on your other devices too.'}</p>
         <button onClick={()=>window.dispatchEvent(new Event('luminous-retry'))}>Retry sync</button></>}</>:<p>This session uses local storage. Cloud sync requires a cloud account.</p>}
       </>}

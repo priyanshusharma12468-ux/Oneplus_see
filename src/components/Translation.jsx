@@ -173,7 +173,7 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
         {doc && <>
           <div className="tr-line"><small>{doc.category}{doc.handwritten?' · Handwritten':''} · {doc.style||'Local'}</small>
             <button disabled={busy} onClick={()=>{clear();setText(doc.original);setUsePhoto(false);setLocal(offline || Boolean(doc.offline));}}>Edit</button>
-            <button disabled={current||busy} onClick={()=>store([doc,...saved])}><Bookmark/>{current?'Saved':'Save'}</button>
+            <button disabled={current||busy} onClick={()=>store([{...doc,savedAt:Date.now()},...saved])}><Bookmark/>{current?'Saved':'Save'}</button>
           </div>
           {!doc.offline && <nav className="tr-line">{['Read','Explain','Learn','Ask','Reply'].map(name=>
             <button disabled={busy || (offline && ['Ask','Reply'].includes(name))} key={name} aria-pressed={tab===name} onClick={()=>changeTab(name)}>{name}</button>)}</nav>}

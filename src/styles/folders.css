@@ -1,0 +1,31 @@
+.folder-form,.lib-list,.lib-groups{display:grid;gap:10px;min-width:0}
+.folder-form>div,.lib-controls,.lib-actions,.lib-row,.lib-status{display:flex;align-items:center;gap:6px}
+.folder-form>div,.lib-actions,.lib-status{flex-wrap:wrap}
+.folder-form :is(input,button,select),.lib-controls :is(button,select),.lib-actions button,.lib-status button,.lib-next{
+ min-width:0;min-height:44px;border-radius:16px;border:var(--stroke);padding:8px 12px;background:var(--bg-subtle);color:var(--text-primary);font-size:14px;overflow-wrap:anywhere
+}
+.folder-form button{display:flex;gap:10px;align-items:center;justify-content:center}
+.folder-form button[aria-pressed=true],.lib-actions button[aria-pressed=true]{border-color:var(--accent-lens);color:var(--accent-lens)}
+.folder-form .btn-primary{background:var(--action-soft);color:var(--action-ink)}
+.lib-controls>*{flex:1}
+.lib-controls{margin:8px 0 14px}
+.lib-card{border:var(--stroke);background:var(--bg-surface);border-radius:20px;padding:10px;min-width:0}
+.lib-row button,.lib-row a{min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--text-primary)}
+.lib-row .lib-open{flex:1;min-width:0;text-align:left;justify-content:flex-start}
+.lib-open>span{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.lib-open b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-open small,.lib-note{font-size:12px;color:var(--text-secondary);line-height:1.45}
+.lib-row img,.lib-row .feature-icon{flex:none;width:44px;height:48px;object-fit:cover;border-radius:14px}
+.lib-row .lib-flag{width:36px;flex:none}
+.lib-flag[aria-pressed=true]{color:var(--accent-lens)}
+.lib-actions{padding-top:8px;border-top:var(--stroke);margin-top:6px}
+.lib-status{background:var(--bg-subtle);border-radius:16px;padding:8px;font-size:13px;margin-block:8px}
+.lib-list{grid-template-columns:minmax(0,1fr)}
+.lib-list p{overflow-wrap:anywhere;white-space:pre-wrap}
+.lib-card summary{cursor:pointer}
+@media(max-width:360px){.lib-row{gap:1px}.lib-row .lib-flag{width:31px}.lib-row img,.lib-row .feature-icon{width:34px;height:38px}.lib-card{padding:7px}}
+
+body>.sheet-backdrop:has(.folder-form){z-index:10000}
+body:has(.modal-backdrop,.sheet-backdrop) .osee-minimal-nav{visibility:hidden}
+
+.lib-list>div{min-width:0}.lib-date{font-size:17px;margin:10px 0}.lib-row .lib-open{width:0}.archive .archive-filters button{min-height:40px;font-size:13px}

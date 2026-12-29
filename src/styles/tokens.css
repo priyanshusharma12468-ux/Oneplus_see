@@ -1,36 +1,36 @@
 :root {
   color-scheme:light;
-  /* Warm neutrals shared with the mountain home screen. */
+  /* Neutral surfaces and blue action states. */
   --aqua:var(--accent-lens);
-  --action:linear-gradient(135deg,#995737,#72391f);
-  --action-soft:linear-gradient(135deg,#ffefdf,#ffddc6);
-  --action-ink:#652d16;
-  --action-edge:#a760383b;
-  --action-shadow:inset 0 1px 2px #fff5,0 4px 12px #7f3f1f20;
-  --page-wash:radial-gradient(ellipse 95% 47% at 90% 0%,color-mix(in srgb,#eeaa77 var(--glow-strength,22%),transparent),transparent),var(--bg-page);
-  --glass:linear-gradient(120deg,#ffffffcd,transparent 58%),#fff9f5dc;
-  --glass-edge:#633d2929;
+  --action:linear-gradient(135deg,#2363dc,#134cb8);
+  --action-soft:linear-gradient(135deg,#edf4ff,#dbeaff);
+  --action-ink:#123987;
+  --action-edge:#3762a93b;
+  --action-shadow:inset 0 1px 2px #fff5,0 4px 12px #2c476420;
+  --page-wash:radial-gradient(ellipse 95% 47% at 90% 0%,color-mix(in srgb,#90aece var(--glow-strength,22%),transparent),transparent),var(--bg-page);
+  --glass:linear-gradient(120deg,#ffffffcd,transparent 58%),#ffffffdc;
+  --glass-edge:#32425429;
   --glass-shadow:inset 0 1px 1px #fff,0 4px 16px #1526370d;
 
   /* Color Palette — Apple / Google Lens inspired crisp white & soft neutral surfaces */
   --bg-page: #fff;
   --bg-surface: #ffffff;
-  --bg-subtle: #faf6f3;
-  --bg-muted: #f4ece7;
+  --bg-subtle: #fafafa;
+  --bg-muted: #f5f5f7;
 
-  --text-primary: #251d19;
-  --text-secondary: #60544e;
-  --text-tertiary: #72645e;
+  --text-primary: #1d1d1f;
+  --text-secondary: #68686f;
+  --text-tertiary: #68686f;
   --text-inverse: #ffffff;
 
-  --border-subtle: #e9dfd9;
-  --border-strong: #d8c8bf;
+  --border-subtle: #e5e5ea;
+  --border-strong: #c3cad3;
 
   /* Restrained accents */
-  --accent-primary: #251d19;
+  --accent-primary: #1d1d1f;
   --accent-primary-hover: #1f2937;
-  --accent-lens: #8a4627;
-  --accent-lens-soft: #b6663115;
+  --accent-lens: #1557c6;
+  --accent-lens-soft: #4f6d8d15;
   --accent-success: #059669;
   --accent-success-soft: rgba(5, 150, 105, 0.09);
   --accent-warning: #d97706;
@@ -67,12 +67,12 @@
 [data-theme='dark'] {
   color-scheme:dark;
   --aqua:var(--accent-lens);
-  --action:linear-gradient(135deg,#905033,#60321f);
-  --action-soft:linear-gradient(135deg,#583321,#39231c);
-  --action-ink:#ffdabf;
-  --action-edge:#ffbd8e50;
-  --action-shadow:inset 0 1px 2px #ffc29942,0 4px 14px #0004;
-  --page-wash:radial-gradient(ellipse 96% 38% at 90% 0%,#9f563524,transparent),var(--bg-page);
+  --action:linear-gradient(135deg,#245cca,#183e97);
+  --action-soft:linear-gradient(135deg,#193056,#16233b);
+  --action-ink:#d5e7ff;
+  --action-edge:#a4c2e250;
+  --action-shadow:inset 0 1px 2px #aac7e642,0 4px 14px #0004;
+  --page-wash:radial-gradient(ellipse 96% 38% at 90% 0%,#42608024,transparent),var(--bg-page);
   --accent-danger:#ff9999;
   --glass:linear-gradient(120deg,#ffffff0e,transparent 58%),#141414df;
   --glass-edge:#ffffff29;
@@ -86,15 +86,15 @@
   --text-primary: #f3f4f6;
   --text-secondary: #b4bcc8;
   --text-tertiary: #8a94a6;
-  --text-inverse: #251d19;
+  --text-inverse: #1d1d1f;
 
   --border-subtle: #292929;
   --border-strong: #424242;
 
   --accent-primary: #f3f4f6;
   --accent-primary-hover: #ffffff;
-  --accent-lens: #f6ba8e;
-  --accent-lens-soft: #ffb17c24;
+  --accent-lens: #94bcff;
+  --accent-lens-soft: #99b7d724;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);

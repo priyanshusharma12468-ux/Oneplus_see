@@ -1,3 +1,4 @@
+import {scanIntent} from '../../../shared/recommendations.js';
 import {planOutput,outputGuide,regionGuide} from '../../../shared/output.js';
 import {answerGuide} from '../../../shared/search.js';
 import { surveyQuestion } from '../orchestrator/adaptive.js';
@@ -61,7 +62,7 @@ export class VisionAgent extends BaseAgent {
     const response = await aiProvider.generate({
       model: context.strategy?.model || this.model,
       reasoning: context.strategy?.level,
-      systemInstruction: SYSTEM_INSTRUCTION + regionGuide + (context.prompt?outputGuide(context.prompt):'') + (context.prompt?answerGuide(context.prompt):'') + '\n' + (context.strategy?.instruction || '') + (context.guidance || ''),
+      systemInstruction: SYSTEM_INSTRUCTION + ' '+scanIntent(context.prompt)[1]+' Separate visible evidence from inference. Avoid repeated platform recommendations.' + regionGuide + (context.prompt?outputGuide(context.prompt):'') + (context.prompt?answerGuide(context.prompt):'') + '\n' + (context.strategy?.instruction || '') + (context.guidance || ''),
       prompt: promptText + (context.strategy?.context || ''),
       image: context.image,
       responseMimeType: 'application/json',

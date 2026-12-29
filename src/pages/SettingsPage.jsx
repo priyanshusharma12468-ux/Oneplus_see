@@ -1,4 +1,4 @@
-import {BookOpen} from 'lucide-react';
+import {BookOpen,User} from 'lucide-react';
 import Personalization from '../personal/Personalization.jsx';
 import { useAnimation } from '../hooks/useAnimation.js';
 import {StorageSettings} from '../components/StorageSettings.jsx';
@@ -161,14 +161,15 @@ export default function SettingsPage(){
         <Choices label="Theme" value={theme} options={[['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]]} onChange={setTheme}/>
       </section>
       {[
-        ['Your experience',['custom']],
-        ['Camera and AI',['camera','intelligence','personal']],
-        ['Look and feel',['appearance','feedback']],
-        ['Device and privacy',['performance','storage','data']],
+        ['Account',['data']],
+        ['Personalization',['custom','appearance','feedback']],
+        ['AI and scanner',['camera','intelligence','personal','performance','storage']],
+        ['Support',[]],
       ].map(([heading,ids])=>
         <section key={heading}>
           <h2>{heading}</h2>
           <div className="account-glass">
+            {heading==='Account'&&<Link className="account-row" to="/profile"><span className="account-badge"><User/></span><span className="account-copy"><strong>Profile</strong><small>Account information and sign-in</small></span><ChevronRight/></Link>}
             {ids.map(id=>{
               const [,title,Icon,tone,hint]=categories.find(row=>row[0]===id);
               return <Link key={id} className="account-row" data-tone={tone} to={'/settings/'+id}>
@@ -177,7 +178,7 @@ export default function SettingsPage(){
                 <ChevronRight/>
               </Link>;
             })}
-            {ids.includes('custom')&&<Link className="account-row" data-tone="blue" to="/guide">
+            {heading==='Support'&&<Link className="account-row" data-tone="blue" to="/guide">
               <span className="account-badge"><BookOpen/></span><span className="account-copy"><strong>Help &amp; tutorials</strong><small>Learn Luminous with interactive samples</small></span><ChevronRight/>
             </Link>}
             {ids.includes('personal')&&<Link className="account-row" data-tone="pink" to="/profile/intelligence">

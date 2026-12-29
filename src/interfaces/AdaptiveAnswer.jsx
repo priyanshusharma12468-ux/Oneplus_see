@@ -1,3 +1,4 @@
+import {unique} from '../../shared/recommendations.js';
 import {createPortal} from 'react-dom';
 import {Component,lazy,memo,Suspense,useEffect,useRef,useState} from 'react';
 import {evidence,readOutput} from '../../shared/output.js';
@@ -15,7 +16,7 @@ class Guard extends Component {
 }
 
 export function Sources({sources}){
-  const links=evidence(sources);
+  const links=unique(evidence(sources));
   if(!links.length)return null;
   return <details className="response-sources">
     <summary>Sources ({links.length})</summary>
