@@ -12,6 +12,7 @@ import { AuthContext } from './authContextValue.js';
 export function AuthProvider({children}) {
   const [session,setSession]=useState(null);
   const [ready,setReady]=useState(false);
+  const [delayed,setDelayed]=useState(false);
   const connect=useRef(null);
   function activate(next){
     setOwner(next?.user.id, next?.localGuestToken);
@@ -50,6 +51,11 @@ export function AuthProvider({children}) {
     };
   },[]);
   useEffect(()=>{
+    if(ready)return;
+    const timer=setTimeout(()=>setDelayed(true),8000);
+    return ()=>clearTimeout(timer);
+  },[ready]);
+  useEffect(()=>{
     if(!ready)return;
     if(window.requestIdleCallback){
       const task=window.requestIdleCallback(()=>cleanScanCache(),{timeout:4000});
@@ -81,7 +87,15 @@ export function AuthProvider({children}) {
     activate(null);
   }
   const user=session?.user;
+  if(!ready)return <main className="luminous-boot" role="status">
+    <img src="/favicon.svg" width="52" height="52" alt=""/>
+    <strong>{delayed?'Still restoring your session':'Opening Luminous…'}</strong>
+    {delayed&&<>
+      <a href="/home">Try again</a>
+      <button type="button" onClick={()=>activate(null)}>Continue as guest</button>
+    </>}
+  </main>;
   return <AuthContext.Provider value={{user,session,isAuthenticated:Boolean(user),authenticate,signOut}}>
-    {ready && <Fragment key={user?.id || 'guest'}>{children}</Fragment>}
+    <Fragment key={user?.id || 'guest'}>{children}</Fragment>
   </AuthContext.Provider>;
 }

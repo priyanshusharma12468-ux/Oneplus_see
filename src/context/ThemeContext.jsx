@@ -12,9 +12,9 @@ export function ThemeProvider({children}){
     function refresh(){const p=loadUserPreferences();set(p.theme);applyPreferenceEffects(p)}
     function onChange(e){set(e.detail.theme)}
     refresh();
-    media.addEventListener('change',refresh);
+    media.addEventListener?.('change',refresh);
     window.addEventListener('osee-prefs-changed',onChange);
-    return ()=>{window.removeEventListener('osee-prefs-changed',onChange);media.removeEventListener('change',refresh)};
+    return ()=>{window.removeEventListener('osee-prefs-changed',onChange);media.removeEventListener?.('change',refresh)};
   },[]);
   useEffect(()=>{
     if(!user||user.isLocal)return;
