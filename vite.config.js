@@ -8,6 +8,29 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react(), {
+    // Keep shared layout and theme rules with the document even when a mobile
+    // browser misses a stylesheet request. Route styles still load on demand.
+    name: 'luminous-shell-styles',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        let included = false;
+        const result = html.replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/g, tag => {
+          const path = tag.match(/\bhref="\/([^"]+)"/)?.[1];
+          const sheet = bundle?.[path];
+          if (sheet?.type !== 'asset') return tag;
+          const css = Buffer.from(sheet.source).toString('utf8');
+          if (!css.includes('--font-sans:')) return tag;
+          if (/<\/style/i.test(css)) throw Error('Invalid shell stylesheet');
+          included = true;
+          return `<style data-luminous-shell>${css}</style>`;
+        });
+        if (!included) throw Error('Missing shared Luminous styles in production HTML');
+        return result;
+      },
+    },
+  }, {
     name: 'offline-assets',
     enforce:'post',
     generateBundle(_,bundle){

@@ -48,7 +48,7 @@
 .discovery-grid>:not(div),.discovery-grid>div:has(.lib-actions) {grid-column:1/-1}
 .discovery-grid .lib-card {padding:0;overflow:hidden;height:100%}
 .discovery-grid .lib-row {position:relative;display:flex;flex-wrap:wrap;gap:0;justify-content:space-evenly}
-.discovery-grid .lib-open {display:grid;flex:0 0 100%;width:100%;gap:0;grid-template-columns:minmax(0,1fr)}
+.discovery-grid .lib-row .lib-open {display:grid;flex:0 0 100%;width:100%;gap:0;grid-template-columns:minmax(0,1fr)}
 .discovery-cover {background:var(--wash);place-items:center;overflow:hidden;border-radius:12px;flex:none}
 .discovery-grid .discovery-cover {width:100%;height:clamp(96px,30vw,150px);border-radius:0}
 .discovery-grid .discovery-cover img {width:100%;height:100%;border-radius:0;min-height:0;object-fit:cover}
