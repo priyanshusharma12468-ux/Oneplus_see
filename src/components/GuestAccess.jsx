@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
-import {CircleCheck,MessageSquare,Scan,Sparkles,User} from 'lucide-react';
+import {ArrowRight,Bookmark,Cloud,Crown,Infinity as Unlimited,LockOpen,LogIn,UserPlus,MessageSquare,Scan,Sparkles,User} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {getApiBaseUrl} from '../services/apiClient.js';
 import {dismissLimit,prepareLogin,refreshUsage,showLimit,snapshot,subscribe} from '../services/guestAccess.js';
@@ -33,6 +33,8 @@ export function GuestUsage({compact=false}){
 export function GuestSheet(){
   const {user,signOut}=useAuth();
   const [kind,setKind]=useState('');
+  const usage=useSyncExternalStore(subscribe,snapshot);
+  useEffect(()=>{if(kind&&!usage)refreshUsage(getApiBaseUrl()).catch(()=>{})},[kind,usage]);
   const dialog=useRef(null);
   const navigate=useNavigate();
   const location=useLocation();
@@ -52,12 +54,24 @@ export function GuestSheet(){
   return <dialog ref={dialog} className="guest-sheet" aria-labelledby="guest-title" onCancel={close}
     onClick={e=>{if(e.target===dialog.current)close()}}>
     <div>
-      <Sparkles size={36}/>
-      <h2 id="guest-title">Keep discovering.</h2>
-      <p>{copy[kind]} Sign in or create a free account to continue.</p>
-      <ul>{['Scan objects','Chat with Luminous AI','Keep available scans and chats'].map(text=><li key={text}><CircleCheck size={17}/>{text}</li>)}</ul>
-      <button onClick={()=>login('create')}>Create Free Account</button>
-      <button onClick={()=>login('signin')}>Sign In</button>
+      <div className="guest-art" aria-hidden="true"><Sparkles/></div>
+      <h2 id="guest-title">Keep Discovering <Sparkles size={21}/></h2>
+      <p>{copy[kind]} Sign in or create a free account to continue exploring Luminous.</p>
+      {usage&&<div className="guest-meters">
+        {[[Scan,'Scans',usage.scans,2],[MessageSquare,'Messages',usage.chats,6]].map(([Icon,label,value,max])=>
+          <label key={label}><Icon size={18}/>{label}<b>{value} / {max}</b><progress value={value} max={max}/></label>)}
+      </div>}
+      <div className="guest-perks">
+        <strong><Crown size={18}/> With a free account</strong>
+        <ul>
+          <li><Unlimited/>More scans and AI chats</li>
+          <li><Bookmark/>Save and organize discoveries</li>
+          <li><Cloud/>Sync across devices</li>
+        </ul>
+        <LockOpen aria-hidden="true"/>
+      </div>
+      <button onClick={()=>login('create')}><UserPlus/>Create Free Account<ArrowRight/></button>
+      <button onClick={()=>login('signin')}><LogIn/>Sign In</button>
       <button onClick={close}>Maybe Later</button>
     </div>
   </dialog>;

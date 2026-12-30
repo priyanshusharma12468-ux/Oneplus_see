@@ -514,7 +514,7 @@
 /* Toast notifications */
 .toast-stack {
   position: fixed;
-  top: calc(var(--topbar-height) + var(--safe-top) + 8px);
+  top: calc(var(--safe-top) + 12px);
   right: 16px;
   left: 16px;
   z-index: 70;
@@ -533,18 +533,32 @@
 }
 
 .toast-item {
-  pointer-events: auto;
-  width: 100%;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  padding: 12px 14px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 13px;
+  pointer-events:auto;
+  width:min(100%,390px);
+  margin-inline:auto;
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:10px 8px 10px 12px;
+  background:var(--bg-surface);
+  border:1px solid var(--border-subtle);
+  border-radius:21px;
+  box-shadow:0 8px 28px #0a173323,0 2px 6px #0a17330f;
+  font-size:14px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
 }
+.toast-symbol {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:38px;
+  height:38px;
+  border-radius:14px;
+  background:color-mix(in srgb,currentColor 13%,transparent);
+}
+.toast-item[data-type=success] .toast-symbol{background:linear-gradient(145deg,#11b88b26,#10b98115)}
+.toast-item .btn-icon{border-radius:50%;color:var(--text-secondary);flex:none}
 
 /* Skeleton Loader */
 .skeleton {
@@ -1545,8 +1559,6 @@
 @media (prefers-reduced-motion:no-preference) {
   .osee-floating-actions button {transition:scale .18s ease-out,background-color .2s ease}
   .osee-floating-actions button:active {scale:.91}
-  .osee-action-circle[aria-pressed=true] svg {animation:result-pop .28s ease-out}
-  @keyframes result-pop {0% {transform:scale(.8)} 55% {transform:scale(1.2)} 100% {transform:scale(1)}}
 }
 @media (max-width:359px) {
   .result-tools {padding-inline:5px}
@@ -3858,7 +3870,6 @@
   padding:12px 18px;color:white;background:#10172ac9;border:1px solid #ffffff65;
   border-radius:30px;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:auto;
 }
-.osee-mobile-viewport .scan360-choice.scan360-open {bottom:calc(26% + 54px);min-height:44px}
 .osee-mobile-viewport .scan360-choice[aria-pressed=true] {background:#5140bdda}
 
 /* Glass highlights stay painted. Motion changes only their composited surface. */

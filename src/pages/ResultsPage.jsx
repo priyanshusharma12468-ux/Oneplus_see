@@ -57,7 +57,7 @@ import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
 import { MarkdownText } from '../components/MarkdownText.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { useNotifications } from '../hooks/useNotifications.js';
-import {changeFlag} from '../services/libraryFlags.js';
+import {animateFlag,useLibraryFlags} from '../hooks/useLibraryFlags.js';
 import {folders} from '../personal/catalog.js';
 import FolderSheet from '../components/FolderSheet.jsx';
 import { SAMPLE_LIBRARY_PREVIEWS } from '../services/mockData.js';
@@ -292,9 +292,11 @@ export default function ResultsPage() {
   useActivity('results',scan&&!scan.isSample&&!scan.shoppingProducts?{kind:'results',scan:scan.scanId||scan.id,expanded}:null,
     scan?.title||'Scan result','.osee-result-scroll',resumeRow,Boolean(scan));
   const currentScanKey = scan?.scanId || scan?.id || id || 'default';
-  const isSaved = collections.saved.includes(currentScanKey);
-  const isLiked = collections.liked.includes(currentScanKey);
-  const isImportant = collections.important.includes(currentScanKey);
+  const {pending,write}=useLibraryFlags();
+  const updating=pending['scan:'+currentScanKey]||{};
+  const isSaved = updating.saved??collections.saved.includes(currentScanKey);
+  const isLiked = updating.liked??collections.liked.includes(currentScanKey);
+  const isImportant = updating.important??collections.important.includes(currentScanKey);
   const decodedQr =
     scan?.detectedQr || (decodedQrState?.scanKey === currentScanKey ? decodedQrState.qr : null);
   const translationResult =
@@ -341,25 +343,23 @@ export default function ResultsPage() {
   }, [scan?.imageUrl,scan?.detectedQr,scan?.qrChecked,currentScanKey]);
 
   const [filing,fileInto]=useState(false);
-  const [saving,waitForSave]=useState(false);
   const [revision,setRevision]=useState(null);
-  async function change(bucket,value){
-    if(!scan||scan.isSample||saving)return;
+  async function change(bucket,value,event){
+    if(!scan||scan.isSample||updating[bucket]!==undefined)return;
     if(bucket==='saved'&&!value&&folders().some(f=>f.items.includes('scan:'+currentScanKey))){
       fileInto(true);return;
     }
-    waitForSave(true);
+    animateFlag(event.currentTarget,value);
     try{
-      const result=await changeFlag('scan',{...scan,id:currentScanKey,revision:revision?.id===currentScanKey?revision.value:scan.revision},bucket,value);
+      const result=await write('scan',{...scan,id:currentScanKey,revision:revision?.id===currentScanKey?revision.value:scan.revision},bucket,value);
       setRevision({id:currentScanKey,value:result.revision});
       setCollections(loadScanCollections());
       notify({type:'success',title:(bucket==='saved'?'Bookmark':bucket==='liked'?'Like':'Star')+(value?' added':' removed')+(result.local?' on this device':'')});
     }catch(err){notify({title:'Library update failed',message:err.message,type:'error'})}
-    finally{waitForSave(false)}
   }
-  const handleSave=()=>change('saved',!isSaved);
-  const handleToggleLike=()=>change('liked',!isLiked);
-  const handleToggleImportant=()=>change('important',!isImportant);
+  const handleSave=event=>change('saved',!isSaved,event);
+  const handleToggleLike=event=>change('liked',!isLiked,event);
+  const handleToggleImportant=event=>change('important',!isImportant,event);
 
   const handleSharePdf = async (downloadOnly = false) => {
     if (!scan || exportingPdf) return;

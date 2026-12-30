@@ -149,7 +149,7 @@ dialog.journey:not([open]){display:none}
 [data-theme=light] .journey::backdrop{background:#f5f2f2}
 [data-theme=light] .journey-welcome:before,[data-theme=light] .journey-end:before{
   content:"";position:absolute;z-index:-1;left:0;width:100%;height:53cqw;bottom:auto;top:0;box-shadow:none;border:0;border-radius:0;
-  background:url('../personal/daylight.png') right -5cqw/285cqw auto no-repeat;
+  background:url('../personal/daylight.webp') right -5cqw/285cqw auto no-repeat;
   background-position:96% -5cqw;mask-image:linear-gradient(black 65%,transparent)
 }
 [data-theme=light] .journey-end:before{top:auto;bottom:100px;mask-image:linear-gradient(transparent,#000 40% 72%,transparent)}

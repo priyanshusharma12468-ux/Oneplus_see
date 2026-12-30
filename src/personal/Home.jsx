@@ -1,24 +1,23 @@
 import {readList,saveOrder} from './catalog.js';
-import {currentOwner,personalStorage,scoped} from '../utils/identity.js';
+import {currentOwner} from '../utils/identity.js';
 import {Camera,Folder,Scan,Star,Info,Search} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {useNotifications} from '../hooks/useNotifications.js';
-import {Editor} from './ShortcutEditor.jsx';
-export {Editor};
+export {Editor} from './ShortcutEditor.jsx';
 import {useEffect,useState} from 'react';
 import './home.css';
 import '../styles/discover.css';
 import {Bell,ArrowRight,ChevronRight,History,X,SlidersHorizontal} from 'lucide-react';
 import {BottomNavigation} from '../components/BottomNavigation.jsx';
 import {Motion} from '../components/Motion.jsx';
-import {FieldSearch,Feedback} from '../components/Controls.jsx';
+import {Feedback} from '../components/Controls.jsx';
 import {byId,findFeatures} from './features.js';
-import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
+import {Link,Navigate,useLocation} from 'react-router-dom';
 import {LuminousMark} from '../components/LuminousMark.jsx';
 import {shortcuts} from '../../shared/personal.js';
-import {loadUserPreferences,saveUserPreferences} from '../utils/preferences.js';
+import {loadUserPreferences} from '../utils/preferences.js';
 import {loadLocalScans} from '../utils/localScans.js';
-import {recent,dismiss,destination,suggested} from './activity.js';
+import {recent,dismiss,destination} from './activity.js';
 
 
 const featureId=kind=>kind==='pair'?'compare':kind;
@@ -65,17 +64,6 @@ const pages={'AI Search':'/chat',Camera:'/scan?idle=1','Smart Buying':'/shopping
 function Feature({id,detail=false}){
  const {name,path,tone,Icon,description}=byId[id];
  return <Link to={path} data-color={tone} data-feature={id}><Icon strokeWidth={2.15}/>{detail?<><span>{name}<small>{description}</small></span><ChevronRight/></>:name}</Link>;
-}
-function FeatureSearch({children,tools=false}){
- const [query,setQuery]=useState('');
- const navigate=useNavigate();
- const matches=findFeatures(query).filter(f=>!tools||f.category!=='Personal');
- return <>
- <FieldSearch label="Search features" placeholder="Search features (e.g. Translate, Compare)" value={query} onChange={setQuery} submit={()=>matches.length&&navigate(matches[0].path)}>
- {query.trim()&&<Motion effect="reveal" className="home-matches">{matches.length?matches.map(({id})=><Feature key={id} id={id} detail/>):<Feedback>No matching features. Try Camera or Library.</Feedback>}</Motion>}
- </FieldSearch>
- {!query.trim()&&children}
- </>;
 }
 const toolGroups=[
  ['Visual','Visual intelligence',['camera','inside','visual','capture']],
@@ -142,6 +130,10 @@ function ExplorerHeader(){
       </div>}
     </header>;
 }
+function preloadScanner(){
+  import('../pages/ScannerPage.jsx').catch(()=>{ /* Navigation can retry. */ });
+}
+
 function Intro(){
   return <div className="explorer-intro"><small>Your AI Explorer</small>
       <h1>Discover the world<br/>with <span>clarity.</span></h1>
@@ -162,14 +154,7 @@ export default function Home({tools=false}){
   const location=useLocation();
   const [prefs,setPrefs]=useState(loadUserPreferences);
   const [rows,setRows]=useState(recent);
-  const [show,expand]=useState(false);
   const [opened,setOpened]=useState(false);
-  const [edit,setEdit]=useState(false);
-  const ids=prefs.shortcuts;
-  const pinned=readList('luminous.toolPins');
-  let custom=[];
-  try{custom=JSON.parse(personalStorage().getItem(scoped('luminous.tools.v1'))||'[]').filter(t=>pinned.includes(t?.spec?.id)&&typeof t?.spec?.plan?.title==='string')}catch{/* No stored shortcuts */}
-  const suggestion=prefs.suggestShortcuts&&!prefs.privateSession?suggested(ids):null;
   const remove=id=>{dismiss(id);setRows(recent())};
   useEffect(()=>{
     function refresh(){setPrefs(loadUserPreferences());setRows(recent())}
@@ -192,7 +177,7 @@ export default function Home({tools=false}){
       <ExplorerHeader/>
       <Intro/>
       <div className="scan-feature">
-        <div className="scan-photo">
+        <div className="scan-photo" onPointerDown={preloadScanner} onFocus={preloadScanner}>
           <Link to="/scan"><Scan aria-hidden="true"/>Start scanning</Link>
           <Link to="/scan?mode=auto" state={{openCamera:true}}><Camera aria-hidden="true"/>Open camera</Link>
         </div>
@@ -205,20 +190,11 @@ export default function Home({tools=false}){
         {opened&&available?<Continuation rows={rows} remove={remove}/>:<RecentLink key={available?rows[0].id:'library'} row={available?rows[0]:null}/>}
       </section>
     </div>
-    <FeatureSearch/>
-      <section>
-        <div className="personal-row"><h2>Quick Actions</h2><button aria-label="Edit shortcuts" onClick={()=>setEdit(true)}><SlidersHorizontal size={16}/> Customize</button></div>
-        <Grid home ids={show?ids:ids.slice(0,4)}/>
-        {!!custom.length&&<div className="pinned-tools">{custom.map(t=><Link key={t.spec.id} to={'/chat?library=1&savedTool='+encodeURIComponent(t.spec.id)}><Icon id="tools"/>{t.spec.plan.title}</Link>)}</div>}
-        {ids.length>4&&<button onClick={()=>expand(!show)}>{show?'Show less':'All shortcuts'}</button>}
-        {suggestion&&shortcuts[suggestion]&&<button onClick={()=>setPrefs(saveUserPreferences({shortcuts:[...ids,suggestion]}))}>+ Add {shortcuts[suggestion][0]}</button>}
-      </section>
       <Link className="explorer-custom" to="/settings/custom">
         <strong><SlidersHorizontal/> Make Luminous Yours</strong>
-        <span>Choose your quick actions, interests<br/> and experience.</span><ArrowRight/>
+        <span>Set your interests and<br/> startup preferences.</span><ArrowRight/>
       </Link>
       </>}
-      {edit&&<Editor ids={ids} close={()=>setEdit(false)} save={shortcuts=>{setPrefs(saveUserPreferences({shortcuts}));setEdit(false)}}/>}
     </div>
     <BottomNavigation home/>
   </main></div>;

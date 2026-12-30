@@ -100,7 +100,7 @@ export function useCamera() {
 
       // Defer auto-start briefly so React StrictMode's immediate unmount cancels cleanly
       // before touching OS camera hardware; explicit clicks can pass { immediate: true }.
-      const delayMs = hadActiveStream ? 120 : immediate ? 0 : 80;
+      const delayMs = hadActiveStream ? 120 : immediate || import.meta.env.PROD ? 0 : 80;
       if (delayMs > 0) {
         await new Promise((r) => setTimeout(r, delayMs));
       }
@@ -380,9 +380,9 @@ export function useCamera() {
       lastModified: Date.now(),
     });
 
-    stopCamera();
+    // Scanner releases the stream when the optimized preview replaces the video.
     return file;
-  }, [isActive, stopCamera, baseZoom]);
+  }, [isActive, baseZoom]);
 
   // Reset mountedRef on mount (essential for React StrictMode double-mount!) and stop stream on unmount
   useEffect(() => {

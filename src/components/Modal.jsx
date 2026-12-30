@@ -2,7 +2,7 @@ import { Presence } from './Motion.jsx';
 import { X } from 'lucide-react';
 import {useDialogFocus} from '../hooks/useDialogFocus.js';
 
-export function Modal({ open, onClose, title, children, footer = null }) {
+export function Modal({ open, onClose, title, heading = title, children, footer = null }) {
   const panel=useDialogFocus(open,onClose);
 
   return (
@@ -18,7 +18,7 @@ export function Modal({ open, onClose, title, children, footer = null }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 650 }}>{title}</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 650 }}>{heading}</h2>
           <button
             type="button"
             className="btn btn-ghost btn-icon"

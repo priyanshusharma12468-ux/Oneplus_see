@@ -1,11 +1,8 @@
-import {Selection} from '../components/Selection.jsx';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {ArrowLeft,Search,BookOpen,Cloud,User,Sparkle} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel} from '../utils/identity.js';
-import {languages} from '../utils/translation.js';
-import {choices} from '../../shared/personal.js';
 import '../styles/settingsViews.css';
 
 import {categories} from './settingsCategories.js';
@@ -53,7 +50,7 @@ export function SettingsHome({prefs}){
 }
 
 function PanelArt({name,height,alt}){
-  return <img className="pref-art" src={`/settings/${name}.png`} width="700" height={height} alt={alt}/>;
+  return <img className="pref-art" fetchPriority="high" decoding="async" src={`/settings/${name}.webp`} width="700" height={height} alt={alt}/>;
 }
 
 const banners={
@@ -90,20 +87,6 @@ export function Intro({section,profile}){
       <strong>{profile.name}</strong><small>{profile.fps?profile.fps+' fps target':'Adaptive target'}</small>
     </div>)}
   </>;
-}
-
-export function LanguageSettings({prefs,change}){
-  return <section className="account-glass">
-    <div className="choice-field account-row">AI response language
-      <Selection label="AI response language" value={prefs.answerLanguage} onChange={v=>change('answerLanguage',v)}
-        variant="search" options={choices.answerLanguage}/>
-    </div>
-    <div className="choice-field account-row">Translate into
-      <Selection label="Translate into" value={prefs.defaultTranslateLanguage}
-        onChange={v=>change('defaultTranslateLanguage',v)} variant="search"
-        options={Object.entries(languages).map(([code,name])=>({value:name,label:name,keywords:code}))}/>
-    </div>
-  </section>;
 }
 
 export function SyncSettings({prefs,toggle}){

@@ -19,7 +19,7 @@ import {
   ArrowLeftRight,
   ArrowUp,
   Camera,
-  User, ChevronRight, ChevronDown,
+  User, House, ChevronDown,
   ChevronUp,
   Clock,
   Image as ImageIcon,
@@ -63,7 +63,7 @@ const LiveTranslation = lazy(() => import('../components/LiveTranslation.jsx'));
 const opensEditor = mode => mode === 'translate' || mode === 'inside';
 const SeeThrough = lazy(() => import('../components/SeeThrough.jsx'));
 
-const primaryModes = OSEE_MODES.filter(({id}) => ['auto', 'compare', 'inside'].includes(id));
+const primaryModes = OSEE_MODES.filter(({id}) => ['auto', 'compare'].includes(id));
 
 export default function ScannerPage() {
   const navigate = useNavigate();
@@ -113,7 +113,7 @@ export default function ScannerPage() {
   const [pipExpanded, setPipExpanded] = useState(true);
 
   const productNames = initialPrefs.liveProductNames === true && !/^(guest|local):/.test(currentOwner());
-  const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
+  const requestedMode = searchParams.get('mode') || (initialPrefs.defaultMode === 'inside' ? 'auto' : initialPrefs.defaultMode);
   const [mode, setMode] = useState(OSEE_MODES.some(item => item.id === requestedMode) ? requestedMode : 'auto');
   const [offlineTranslation,setOfflineTranslation] = useState(!navigator.onLine);
   const [modeNotice,setModeNotice]=useState(null);
@@ -440,7 +440,10 @@ export default function ScannerPage() {
         triggerFeedback('shutter');
         const captured = await capturePhoto(frameRatio, hdrOn);
         if (captured) {
-          await assignCompareSlot(activeCompareSlot, captured);
+          const other = activeCompareSlot === 'A' ? 'B' : 'A';
+          if (await assignCompareSlot(activeCompareSlot, captured) && compareSlots[other].file) {
+            stopCamera();
+          }
         }
         return;
       }
@@ -685,7 +688,7 @@ export default function ScannerPage() {
           <button type="button" aria-label="Ask Luminous"
             aria-expanded={showPromptBar} disabled={analyzing}
             onClick={()=>setShowPromptBar(open=>!open)}>
-            <AskLabel paused={showPromptBar||!!prompt||analyzing}/>
+            <AskLabel paused={toolsOpen||showPromptBar||!!prompt||analyzing}/>
           </button>
           </div>
         </Motion> : <>
@@ -694,7 +697,6 @@ export default function ScannerPage() {
             <button type="button" className="osee-cam-chip osee-cam-chip--edge" onClick={retake}>Reset</button>
           )}
           <div className="osee-cam-cluster">
-            <button type="button" className="scan-back" aria-label="Back" onClick={()=>window.history.state?.idx?navigate(-1):navigate("/home")}><ArrowLeft size={18}/></button>
             <AskVoice dictationOnly disabled={analyzing} onText={text=>{
               setPrompt(value=>(value+' '+text).trim().slice(0,1000));
               setShowPromptBar(true);
@@ -728,7 +730,7 @@ export default function ScannerPage() {
               aria-expanded={showPromptBar}
               aria-label="Ask Luminous"
             >
-              <AskLabel paused={showPromptBar||!!prompt||analyzing}/>
+              <AskLabel paused={toolsOpen||showPromptBar||!!prompt||analyzing}/>
             </button>
 
             <button
@@ -761,7 +763,7 @@ export default function ScannerPage() {
           >
             {() => <>
               <GuestUsage compact/>
-              <button className="osee-cam-popover-item" data-tool="home" onClick={()=>navigate('/home')}>Home</button>
+              <button className="osee-cam-popover-item" data-tool="home" onClick={()=>navigate('/home')}><House size={16}/> Home</button>
               <button className="osee-cam-popover-item" data-tool="profile" onClick={()=>navigate('/profile')}><User size={16}/> Profile</button>
               <button
                 type="button"
@@ -783,7 +785,7 @@ export default function ScannerPage() {
                 }}
               >
                 <Settings size={15} />
-                <span>Settings</span><ChevronRight className="shortcut-arrow" size={15} />
+                <span>Settings</span>
               </button>
             </>}
           </Presence>
@@ -963,8 +965,6 @@ export default function ScannerPage() {
             aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>
             {advanced?'360° Scan · Capture front first':'360° Scan'}
           </button>}
-          {mode==='inside' && advanced && !previewUrl && !analyzing && <button className="scan360-choice scan360-open"
-            onClick={()=>{stopCamera();setExploring(true);}}>Open 3D model</button>}
           {mode==='translate' && !previewUrl && !analyzing && (
             <Suspense fallback={null}>
               <LiveTranslation capture={handleShutterPress} notice={notice} state={translationState} setState={setTranslationState} offline={offlineTranslation} videoRef={videoRef} zoom={digitalZoomScale} ratio={frameRatio}

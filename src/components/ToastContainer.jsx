@@ -19,9 +19,9 @@ export function ToastContainer() {
         return (
           <Motion
             key={toast.id}
-            className="toast-item"
+            className="toast-item" data-type={toast.type}
           >
-            <Icon size={18} color={color} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span className="toast-symbol" style={{color}}><Icon size={20}/></span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{toast.title}</div>
               {toast.message && (
@@ -35,9 +35,9 @@ export function ToastContainer() {
               onClick={() => dismissNotification(toast.id)}
               className="btn btn-ghost btn-icon"
               aria-label="Dismiss notification"
-              style={{ width: 28, height: 28, minHeight: 28 }}
+              style={{ width: 40, height: 40, minHeight: 40 }}
             >
-              <X size={14} />
+              <X size={17} />
             </button>
           </Motion>
         );

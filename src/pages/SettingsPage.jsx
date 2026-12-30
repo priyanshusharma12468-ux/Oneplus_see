@@ -1,6 +1,6 @@
 import {Selection} from '../components/Selection.jsx';
 import {categories} from '../components/settingsCategories.js';
-import {AccountHead,SettingsHome,SettingLink,Intro,LanguageSettings,SyncSettings,HelpSettings} from '../components/SettingsViews.jsx';
+import {AccountHead,SettingLink,Intro,SyncSettings,HelpSettings} from '../components/SettingsViews.jsx';
 import Personalization from '../personal/Personalization.jsx';
 import { useAnimation } from '../hooks/useAnimation.js';
 import {StorageSettings} from '../components/StorageSettings.jsx';
@@ -19,6 +19,22 @@ import { profiles, loadUserPreferences, resetUserPreferences, saveUserPreference
 import { LENS_MODE_OPTIONS } from '../utils/oseeOptions.js';
 import {choices} from '../../shared/personal.js';
 import '../styles/account.css';
+
+import {languages} from '../utils/translation.js';
+
+function LanguageSettings({prefs,change}){
+  return <section className="account-glass">
+    <div className="choice-field account-row">AI response language
+      <Selection label="AI response language" value={prefs.answerLanguage} onChange={v=>change('answerLanguage',v)}
+        variant="search" options={choices.answerLanguage}/>
+    </div>
+    <div className="choice-field account-row">Translate into
+      <Selection label="Translate into" value={prefs.defaultTranslateLanguage}
+        onChange={v=>change('defaultTranslateLanguage',v)} variant="search"
+        options={Object.entries(languages).map(([code,name])=>({value:name,label:name,keywords:code}))}/>
+    </div>
+  </section>;
+}
 
 const topics=['Technology','Education','Shopping','Travel','Food','Science','Fashion','Nature','Engineering'];
 const textSizes=['Small','Default','Large','Extra large'];
@@ -121,7 +137,7 @@ export default function SettingsPage(){
   useEffect(()=>{const update=e=>setPrefs(e.detail);window.addEventListener('osee-prefs-changed',update);return ()=>window.removeEventListener('osee-prefs-changed',update)},[]);
   const profile=profiles[prefs.performance] || profiles.balanced;
   const category=categories.find(([id])=>id===section);
-  if(section && !category) return <Navigate replace to="/settings"/>;
+  if(!category) return <Navigate replace to="/settings"/>;
 
   function change(field,value){
     setPrefs(saveUserPreferences({[field]:value}));
@@ -138,10 +154,8 @@ export default function SettingsPage(){
     </button>;
   }
   return <div ref={panel} data-reveal="settings" className="account-page prism-settings pref-page">
-    {!section?<SettingsHome prefs={prefs}/>:<>
       <AccountHead title={section==='custom'?'Settings':category[1]} to="/settings"/>
       <Intro section={section} profile={profile}/>
-    </>}
     {section==='sync'&&<SyncSettings prefs={prefs} toggle={toggle}/>}
     {section==='help'&&<HelpSettings/>}
     {section==='language'&&<LanguageSettings prefs={prefs} change={change}/>}
@@ -151,7 +165,7 @@ export default function SettingsPage(){
           options={choices.theme.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}))}/>
       </section>
       <section className="account-glass">
-        <img src="/settings/glass.png" className="pref-glass" width="644" height="200" alt=""/>
+        <img src="/settings/glass.webp" className="pref-glass" width="644" height="200" alt=""/>
         {toggle('glanceEffectEnabled','Liquid Glass','Translucent navigation')}
       </section>
       <section className="account-glass pref-sizing">

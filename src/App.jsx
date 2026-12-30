@@ -37,6 +37,7 @@ const ScannerPage = lazy(() => import('./pages/ScannerPage.jsx'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
 const ChatPage = lazy(() => import('./pages/ChatPage.jsx'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage.jsx'));
+const SettingsIndex = lazy(() => import('./pages/SettingsIndex.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const IntelligencePage = lazy(() => import('./pages/IntelligencePage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
@@ -105,7 +106,8 @@ export default function App() {
                   <Route path="/library" element={<LibraryPage />} />
                   <Route path="/profile/intelligence" element={<IntelligencePage />} />
                   <Route path="/profile" element={<ProfilePage />} />
-                  <Route path="/settings/:section?" element={<SettingsPage />} />
+                  <Route path="/settings" element={<SettingsIndex />} />
+                  <Route path="/settings/:section" element={<SettingsPage />} />
                   <Route path="/chat" element={<ChatPage />} />
                   <Route path="/chat/:conversationId" element={<ChatPage />} />
                 </Route>

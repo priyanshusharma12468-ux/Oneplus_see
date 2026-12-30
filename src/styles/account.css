@@ -141,15 +141,8 @@
 .account-row[aria-pressed=true] {color:var(--ink)}
 .storage-meter {width:100%;height:9px;accent-color:#7864e7}
 
-.mind section,.mind form,.mind-survey {display:grid;gap:12px;min-width:0}
+.mind section,.mind form {display:grid;gap:12px;min-width:0}
 .mind section {padding:18px}
-.mind-survey {padding:4px;--ink:var(--aqua)}
-.mind-survey p {font-size:17px;font-weight:600;line-height:1.4}
-.mind-survey small,.mind-survey summary {color:var(--text-secondary)}
-.mind-survey summary {cursor:pointer;padding-block:8px}
-.mind-survey [aria-label="Answer"] {gap:6px}
-.mind-survey [aria-label="Answer"] button {flex:1;background:var(--bg-subtle);border-radius:22px}
-.mind-survey [aria-label="Answer"] button:first-child {background:var(--accent-primary);color:var(--text-inverse)}
 .mind h2 {margin:0;display:flex;align-items:center;gap:8px}
 .mind label,.mind summary {font-size:15px;font-weight:600;line-height:1.4}
 .mind label {display:grid;gap:7px}
@@ -187,15 +180,9 @@
 .mind-checkin ul {font-size:14px;padding-left:18px;line-height:1.5;margin:10px 0}
 .mind-tip {background:var(--bg-subtle);border-radius:16px;padding:12px}
 .mind-tip .btn {color:var(--ink);padding-inline:0;white-space:normal}
-.mind-survey {max-height:68dvh;overflow:auto}
-.mind-survey fieldset {border:none;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.mind-survey fieldset label {display:flex;align-items:center;gap:6px;line-height:1.25;font-size:14px;min-height:44px}
-.mind-survey fieldset input[type=checkbox] {flex:none;accent-color:var(--ink)}
-.mind-survey fieldset .input-field {grid-column:1/-1}
-.mind-survey legend {font-weight:600;font-size:14px}
 
-.mind section a,.mind-survey button {color:var(--ink);font-weight:600}
-.mind-survey button {text-transform:capitalize}
+.mind section a {color:var(--ink);font-weight:600}
+.mind-survey button {text-transform:capitalize;font-weight:600}
 .mind textarea {min-height:85px;resize:vertical}
 .mind details {border-top:1px solid var(--border-subtle);overflow-wrap:anywhere}
 .mind summary {cursor:pointer;padding:12px 0}
@@ -203,6 +190,30 @@
 .mind-data span {background:var(--bg-page);border-radius:15px;padding:12px;font-size:13px}
 .mind-data b {display:block;color:var(--ink);font-size:18px;margin-top:5px}
 
-.mind-survey label {display:block;padding:9px 0}
 .mind-survey [role=group] {display:flex;justify-content:space-between}
 .mind-survey [role=group] button {min-width:0;padding:10px}
+
+.modal-card:has(.mind-survey){max-height:90dvh;overscroll-behavior:contain;padding:18px;border-radius:24px}
+.survey-heading,.survey-info,.survey-note{display:flex;align-items:center;gap:10px}
+.survey-heading{font-size:16px;line-height:1.3}
+.survey-heading>svg{width:37px;height:37px;padding:8px;border-radius:12px;background:#8094bc1a}
+.survey-heading span{border-left:1px solid var(--border-subtle);padding-left:10px}
+.survey-heading small,.mind-survey small{font-size:12px;font-weight:400;color:var(--text-secondary)}
+.survey-heading small,.survey-score{display:block;margin-top:3px}
+.mind-survey p,.mind-survey legend{font-size:16px;line-height:1.36;font-weight:650}
+.mind-survey p{padding:7px 0}
+.survey-star{background:none;border:none;color:var(--text-secondary);display:grid;place-items:center;flex:1}
+.survey-star[data-filled=true]{color:#e69a21}
+.survey-score{text-align:center;padding-bottom:15px;border-bottom:1px solid var(--border-subtle)}
+.mind-survey fieldset{border:0;margin:14px 0;padding:0;min-width:0}
+.survey-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 13px}
+.survey-options label,.survey-note{padding:10px;border:1px solid #8493b45c;background:#8094bc10;border-radius:14px}
+.survey-options label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px;padding:7px;font-size:12px;line-height:1.2;min-height:46px;cursor:pointer}
+.survey-options input{width:15px;height:15px;accent-color:var(--action-ink);margin:0}
+.survey-options label:has(:checked),.survey-note:focus-within{background:#759aff22;border-color:#7894e6}
+.survey-note textarea{width:100%;font:inherit;font-size:16px;resize:vertical;border:none;outline:none;background:none;color:inherit}
+.survey-info{margin-bottom:15px;gap:6px}
+.mind-survey [aria-label=Answer]{gap:8px}
+.mind-survey [aria-label=Answer] button{flex:1;border-radius:22px;background:#8493b423;color:inherit}
+.mind-survey [aria-label=Answer] button:first-child{background:var(--text-primary);color:var(--bg-surface)}
+@media(max-width:350px){.survey-options svg{display:none}.survey-options label{grid-template-columns:1fr auto;padding:7px}}
