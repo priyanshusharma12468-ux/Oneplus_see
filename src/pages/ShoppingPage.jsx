@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {loadLocalScans} from '../utils/localScans.js';
 import {Hint} from '../guide/Offer.jsx';
 import {dismiss} from '../personal/activity.js';
@@ -295,9 +296,8 @@ function Session({owner}){
           {report.summary&&<div className="shop-glass shop-summary"><b>Budget insight</b><p>{report.summary}</p></div>}
           {!!report.main.length&&<><div className="shop-row"><h2>{report.partial?'Early matches':'Your shortlist'}</h2>
             {!status&&<button onClick={()=>run('research','',r,true)}>Refresh prices</button>}</div>
-            {!status&&<div className="shop-row"><label>Rank locally<select value={r.priority} onChange={e=>reorder(e.target.value)}>
-              {['Balanced','Value','Performance','Battery','Durability','Reviews'].map(v=><option key={v}>{v}</option>)}
-            </select></label><button disabled={!visible.length} onClick={saveReport}>Save research</button></div>}
+            {!status&&<div className="shop-row"><div className="choice-field">Rank locally<Selection label={'Rank locally'} value={r.priority} onChange={nextValue=>reorder(nextValue)}
+              options={['Balanced','Value','Performance','Battery','Durability','Reviews']}/></div><button disabled={!visible.length} onClick={saveReport}>Save research</button></div>}
             <div className="shop-rail">{report.main.filter(p=>!hidden.includes(p.key)).slice(0,limit).map(card)}</div>
             {report.main.filter(p=>!hidden.includes(p.key)).length>limit&&<button onClick={()=>setLimit(limit+3)}>More matches</button>}</>}
           {!report.main.length&&!!report.reasons.length&&<div className="shop-glass shop-summary"><h2>No confirmed match</h2>
@@ -319,9 +319,8 @@ function Session({owner}){
         <h2>Saved products</h2>
         <label className="shop-check"><input type="checkbox" checked={shelf.alerts} onChange={e=>update({...shelf,alerts:e.target.checked})}/>Notify me of drops when I recheck</label>
         <small>Prices are recorded only on successful searches. No background checks. Targets apply to the same variant in the same market.</small>
-        {!shelf.watch.length?<p>Bookmark a recommendation to track it here.</p>:<select aria-label="Filter collection" value={collection} onChange={e=>setCollection(e.target.value)}>
-          <option value="">All collections</option>{[...new Set(shelf.watch.map(row=>row.collection))].filter(Boolean).map(c=><option key={c}>{c}</option>)}
-        </select>}
+        {!shelf.watch.length?<p>Bookmark a recommendation to track it here.</p>:<Selection label="Filter collection" value={collection} onChange={nextValue=>setCollection(nextValue)}
+          options={[{value:'',label:'All collections'},...[...new Set(shelf.watch.map(row=>row.collection))].filter(Boolean)]}/>}
         {shelf.watch.filter(row=>!collection||row.collection===collection).map(({key,product:p,collection:name,target,region,prices,filters,liked})=>
           <article key={key} className="shop-glass shop-form"><div className="shop-row"><h2>{p.model}</h2>
             <button aria-label="Remove from saved and liked" onClick={()=>{setCollection('');update({...shelf,watch:shelf.watch.filter(i=>i.key!==key)})}}><X size={16}/></button></div>

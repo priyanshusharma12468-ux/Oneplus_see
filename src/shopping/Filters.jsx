@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {budgetFrom} from '../../shared/shopping.js';
 import {useState} from 'react';
 import {Plus, X, SlidersHorizontal, Sparkles, Search} from 'lucide-react';
@@ -42,9 +43,8 @@ export default function Filters({r,change,parse,run,busy,query,setQuery}){
     <fieldset disabled={busy}>
       <div className="shop-row">
         <strong>Product information</strong>
-        <select aria-label="Shopping market" value={r.region} onChange={e=>change({region:e.target.value,min:null,max:null})}>
-          {Object.entries(markets).map(([key,value])=><option key={key} value={key}>{key} · {value}</option>)}
-        </select>
+        <Selection label="Shopping market" value={r.region} onChange={nextValue=>change({region:nextValue,min:null,max:null})} variant={'search'}
+          options={Object.entries(markets).map(([value,currency])=>({value,label:value+' · '+currency}))}/>
       </div>
       <textarea value={query} onChange={e=>setQuery(e.target.value)} maxLength={1200} rows={3} aria-label="Describe your shopping needs"
         placeholder="A laptop for programming under ₹1 lakh with OLED and at least 16 GB RAM…"/>
@@ -81,9 +81,8 @@ export default function Filters({r,change,parse,run,busy,query,setQuery}){
         {['brands','exclude','without','optional','retailers'].map(chips)}
         {text('performance','Performance expectations','Speed, comfort, efficiency…')}
         <div className="shop-grid">{number('years','Years of use')}
-          <label>Prioritize<select value={r.priority} onChange={e=>change({priority:e.target.value})}>
-            {['Balanced','Value','Performance','Durability','Reviews','Battery'].map(v=><option key={v}>{v}</option>)}
-          </select></label></div>
+          <div className="choice-field">Prioritize<Selection label={'Prioritize'} value={r.priority} onChange={nextValue=>change({priority:nextValue})}
+            options={['Balanced','Value','Performance','Durability','Reviews','Battery']}/></div></div>
         <label>Other requirements<textarea maxLength={600} value={r.notes} onChange={e=>change({notes:e.target.value})}/></label>
       </details>
       {r.max&&r.min>r.max?<p role="alert">Maximum must be at least the minimum.</p>:null}

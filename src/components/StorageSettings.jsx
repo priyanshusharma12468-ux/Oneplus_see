@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {cacheBytes} from '../performance/cache.js';
 import {useCallback,useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -109,11 +110,10 @@ export function StorageSettings({prefs,toggle}){
     <section><h2>Offline Languages</h2><div className="account-glass">
       {window.Translator ? <>
         {[['From',from,setFrom],['To',to,setTo]].map(([label,value,set])=>
-          <label className="account-row" key={label}><span className="account-copy">{label}</span>
-            <select disabled={busy} value={value} onChange={e=>{set(e.target.value);setPack('');setMessage('');}}>
-              {Object.entries(languages).map(([code,name])=><option key={code} value={code}>{name}</option>)}
-            </select>
-          </label>)}
+          <div className="choice-field account-row" key={label}><span className="account-copy">{label}</span>
+            <Selection label={label+' language'} disabled={busy} value={value} onChange={nextValue=>{set(nextValue);setPack('');setMessage('');}} variant={'search'}
+              options={Object.entries(languages).map(([value,label])=>({value,label}))}/>
+          </div>)}
         <button className="account-row" disabled={busy || from===to || pack!=='downloadable'} onClick={()=>run('language')}>
           <Download/>
           <span className="account-copy">

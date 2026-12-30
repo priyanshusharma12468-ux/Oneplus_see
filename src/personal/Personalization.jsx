@@ -1,5 +1,6 @@
+import {Selection} from '../components/Selection.jsx';
 import {useEffect,useState} from 'react';
-import {PanelsTopLeft,History,ShieldCheck,SlidersHorizontal,FileX,RotateCcw,CircleCheck,Circle} from 'lucide-react';
+import {PanelsTopLeft,History,ShieldCheck,SlidersHorizontal,FileX,RotateCcw} from 'lucide-react';
 import {choices,personalDefaults} from '../../shared/personal.js';
 import {useAuth} from '../context/authContextValue.js';
 import {saveUserPreferences} from '../utils/preferences.js';
@@ -19,7 +20,6 @@ const labels={theme:'Theme',accent:'Accent',typeScale:'Text size',motion:'Animat
  explanationStyle:'Explanation style',visuals:'Visuals',practice:'Practice questions',examples:'Interactive examples',videos:'YouTube recommendations',
  related:'Related topics',followups:'Follow-up suggestions',performance:'Profile'};
 const names={auto:'Automatic',simple:'Beginner',professional:'Standard',saver:'Performance · save battery',high:'Ultra'};
-const destinations=['Home','Library','Tools'];
 const launchHints={
   'Offer to continue':'Offer to resume your previous activity when available.',
   'Resume last':'Reopen the latest activity when available.',
@@ -46,24 +46,12 @@ export default function Personalization({prefs,setPrefs,toggle}){
     </header>
     <section><h2><PanelsTopLeft/>Startup</h2>
       <div className="account-glass launch-box">
-        <div role="group" aria-label="Landing page">Landing page
-          <div className="launch-options">{destinations.map(page=>{
-            const selected=prefs.landing===page;
-            const Indicator=selected?CircleCheck:Circle;
-            return <button className="account-row" key={page} aria-pressed={selected} onClick={()=>change({landing:page})}>
-              <span className={'launch-mini '+page} aria-hidden="true"><i/><i/><i/><i/></span>
-              {page}<Indicator size={14}/>
-            </button>;
-          })}</div>
-          <details open={!destinations.includes(prefs.landing)}><summary>Other landing pages</summary>
-            <select aria-label="Landing page" value={prefs.landing} onChange={e=>change({landing:e.target.value})}>
-              {choices.landing.map(page=><option key={page}>{page}</option>)}
-            </select>
-          </details>
+        <div>Landing page
+          <Selection label="Landing page" variant="landing" value={prefs.landing}
+            options={choices.landing} onChange={landing=>change({landing})}/>
         </div>
-        <label>On launch<select value={prefs.startup} onChange={e=>change({startup:e.target.value})}>
-          {choices.startup.map(option=><option key={option}>{option}</option>)}
-        </select></label>
+        <div className="choice-field">On launch<Selection label={'On launch'} value={prefs.startup} onChange={nextValue=>change({startup:nextValue})}
+          options={choices.startup}/></div>
         <p>{prefs.privateSession?'Private sessions start on Home.':launchHints[prefs.startup]}</p>
       </div>
     </section>
@@ -94,11 +82,9 @@ export default function Personalization({prefs,setPrefs,toggle}){
       <div className="personal-row"><h2>{title}</h2><button aria-label={'Reset '+title}
         onClick={()=>change(Object.fromEntries(keys.map(k=>[k,personalDefaults[k]])))}>Reset</button></div>
       <div className="account-glass">
-        {keys.map(k=>choices[k]?<label className="personal-row" key={k}>{labels[k]}
-          {k==='accent'&&<span className="accent-dot"/>}
-          <select aria-label={labels[k]} value={prefs[k]} onChange={e=>change({[k]:e.target.value})}>
-            {choices[k].map(v=><option value={v} key={v}>{names[v]||v[0].toUpperCase()+v.slice(1)}</option>)}
-          </select></label>:<div key={k}>{toggle(k,labels[k])}</div>)}
+        {keys.map(k=>choices[k]?<div className="choice-field personal-row" key={k}>{labels[k]}
+          <Selection label={labels[k]} value={prefs[k]} onChange={nextValue=>change({[k]:nextValue})} variant={({accent:'swatches',theme:'theme',performance:'profiles',answerLanguage:'search'})[k]}
+            options={choices[k].map(value=>({value,label:names[value]||value[0].toUpperCase()+value.slice(1)}))}/></div>:<div key={k}>{toggle(k,labels[k])}</div>)}
       </div>
       {title==='Performance'&&<p>Battery saving reduces camera resolution and analysis frequency. Ultra uses more power.</p>}
     </section>)}

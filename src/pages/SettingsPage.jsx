@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {categories} from '../components/settingsCategories.js';
 import {AccountHead,SettingsHome,SettingLink,Intro,LanguageSettings,SyncSettings,HelpSettings} from '../components/SettingsViews.jsx';
 import Personalization from '../personal/Personalization.jsx';
@@ -6,7 +7,7 @@ import {StorageSettings} from '../components/StorageSettings.jsx';
 import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import {
-  Check, Download, RotateCcw, ShieldCheck, Trash2, Leaf, Gauge, Zap, WandSparkles,
+  Check, Download, RotateCcw, ShieldCheck, Trash2,
 } from 'lucide-react';
 import { useTheme } from '../context/themeContextValue.js';
 import { useNotifications } from '../hooks/useNotifications.js';
@@ -22,11 +23,8 @@ import '../styles/account.css';
 const topics=['Technology','Education','Shopping','Travel','Food','Science','Fashion','Nature','Engineering'];
 const textSizes=['Small','Default','Large','Extra large'];
 function Choices({label,value,options,onChange}){
-  return <div role="group" aria-label={label} className="settings-choices">
-    {options.map(([id,title,Icon])=><button key={id} aria-pressed={id===value} onClick={()=>onChange(id)}>
-      {Icon && <Icon size={17}/>}{title}
-    </button>)}
-  </div>;
+  return <Selection label={label} variant="segments" value={value} onChange={onChange}
+    options={options.map(([value,label])=>({value,label}))}/>;
 }
 
 function DataSettings({name,onReset}){
@@ -149,10 +147,8 @@ export default function SettingsPage(){
     {section==='language'&&<LanguageSettings prefs={prefs} change={change}/>}
     {section==='appearance'&&<>
       <section><h2>Choose a theme</h2>
-        <div className="pref-themes">{[['light','Light'],['dark','Dark'],['system','System']].map(([id,label])=>
-          <button key={id} className="account-glass" aria-pressed={theme===id} onClick={()=>setTheme(id)}>
-            <img className="pref-sample" src={`/settings/${id}.png`} alt=""/>{label}<i/>
-          </button>)}</div>
+        <Selection label="Theme" variant="theme" value={theme} onChange={setTheme}
+          options={choices.theme.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}))}/>
       </section>
       <section className="account-glass">
         <img src="/settings/glass.png" className="pref-glass" width="644" height="200" alt=""/>
@@ -166,8 +162,9 @@ export default function SettingsPage(){
         <div className="pref-scale">{textSizes.map(size=><button key={size} aria-pressed={size===prefs.typeScale} onClick={()=>change('typeScale',size)}>{size}</button>)}</div>
       </section>
       <section className="account-glass">
-        {['motion','glass','accent'].map((field,i)=><label className="account-row" key={field}><span className="account-copy">{['Animations','Glass intensity','Accent'][i]}</span>
-          <select value={prefs[field]} onChange={e=>change(field,e.target.value)}>{choices[field].map(v=><option key={v}>{v}</option>)}</select></label>)}
+        {['motion','glass','accent'].map((field,i)=><div className="choice-field account-row" key={field}><span className="account-copy">{['Animations','Glass intensity','Accent'][i]}</span>
+          <Selection label={['Animations','Glass intensity','Accent'][i]} value={prefs[field]} onChange={nextValue=>change(field,nextValue)} variant={field==='accent'?'swatches':undefined}
+            options={choices[field]}/></div>)}
       </section>
     </>}
     {section==='custom'&&<Personalization prefs={prefs} setPrefs={setPrefs} toggle={toggle}/>}
@@ -189,12 +186,12 @@ export default function SettingsPage(){
       <p className="settings-help">Your selected topics and style are sent with scans. Your question always comes first.</p>
     </>}
     {section==='performance' && <>
-      <section><h2>Performance profiles</h2><div className="pref-options">
-        {Object.entries(profiles).map(([id,item])=>{const Icon={auto:WandSparkles,saver:Leaf,balanced:Gauge,high:Zap}[id];return <button key={id} className="account-row account-glass" aria-pressed={id===prefs.performance} onClick={()=>change('performance',id)}>
-          <span className="account-badge" data-tone={id==='saver'?'green':'blue'}><Icon/></span><span className="account-copy"><strong>{item.name}</strong><small>{item.height ? item.frequency+' · '+item.height+'p · '+item.fps+' FPS target' : 'Adapts to device, network and frame time'}</small></span>
-          <i/>
-        </button>})}
-      </div></section>
+      <section><h2>Performance profiles</h2>
+        <Selection label="Performance profile" variant="profiles" value={prefs.performance}
+          onChange={v=>change('performance',v)}
+          options={Object.entries(profiles).map(([value,item])=>({value,label:item.name,
+            hint:item.height ? item.frequency+' · '+item.height+'p · '+item.fps+' FPS target' : 'Adapts to device, network and frame time'
+          }))}/></section>
       <section className="account-glass">
         {[['Browser refresh',cadence?cadence+' fps':'Measuring…'],['Live text tracking',profile.fps?'Up to '+profile.fps/2+' fps':'Adaptive'],['Preferred camera resolution',profile.height?profile.height+'p':'Adaptive'],['Analysis frequency',profile.frequency],['Visual effects',profile.effects],['Estimated battery use',profile.battery]].map(([label,value])=>
           <div key={label} className="account-row"><span className="account-copy">{label}</span><strong>{value}</strong></div>)}

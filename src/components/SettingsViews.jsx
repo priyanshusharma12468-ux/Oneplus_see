@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {ArrowLeft,Search,BookOpen,Cloud,User,Sparkle} from 'lucide-react';
@@ -92,16 +93,17 @@ export function Intro({section,profile}){
 }
 
 export function LanguageSettings({prefs,change}){
-  const [query,set]=useState('');
-  const list=Object.entries(languages).filter(([code,name])=>(code+' '+name).toLowerCase().includes(query.trim().toLowerCase()));
-  return <>
-    <label className="account-glass account-row"><span className="account-copy">AI response language</span>
-      <select value={prefs.answerLanguage} onChange={e=>change('answerLanguage',e.target.value)}>{choices.answerLanguage.map(v=><option key={v}>{v}</option>)}</select></label>
-    <section><h2>Translate into</h2><Filter label="Find your language" value={query} set={set}/>
-      <div className="pref-options">{list.map(([code,name])=><button key={code} className="account-row account-glass" aria-pressed={name===prefs.defaultTranslateLanguage} onClick={()=>change('defaultTranslateLanguage',name)}><span className="account-badge">{code.toUpperCase()}</span><span className="account-copy">{name}</span><i/></button>)}
-      {!list.length&&<p role="status">No languages found.</p>}</div>
-    </section>
-  </>;
+  return <section className="account-glass">
+    <div className="choice-field account-row">AI response language
+      <Selection label="AI response language" value={prefs.answerLanguage} onChange={v=>change('answerLanguage',v)}
+        variant="search" options={choices.answerLanguage}/>
+    </div>
+    <div className="choice-field account-row">Translate into
+      <Selection label="Translate into" value={prefs.defaultTranslateLanguage}
+        onChange={v=>change('defaultTranslateLanguage',v)} variant="search"
+        options={Object.entries(languages).map(([code,name])=>({value:name,label:name,keywords:code}))}/>
+    </div>
+  </section>;
 }
 
 export function SyncSettings({prefs,toggle}){

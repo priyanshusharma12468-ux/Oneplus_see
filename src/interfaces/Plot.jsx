@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {lazy,Suspense,useMemo,useState,useDeferredValue} from 'react';
 import {fmt} from './compute.js';
 const Chart=lazy(()=>import('../learning/Chart.jsx'));
@@ -38,7 +39,8 @@ export default function Plot({plan,values,output,step,changeChart}){
   if(!graph&&!points.length)return <small>Add values to view the chart.</small>;
   if(trace&&steps.length&&['line','area'].includes(chart))return <Trace {...{points,step,tool}}/>;
   return <>
-    {!graph&&<label>Chart style<select value={type} onChange={e=>changeChart(e.target.value)}>{types.map(t=><option key={t}>{t}</option>)}</select></label>}
+    {!graph&&<div className="choice-field">Chart style<Selection label={'Chart style'} value={type} onChange={nextValue=>changeChart(nextValue)}
+      options={types}/></div>}
     {type==='gantt'&&!graph?schedule.map((s,i)=><div key={i}>{s.name} · {fmt(s.start)} – {fmt(s.end)}
       <div className="gi-track"><i style={{width:(s.end-s.start)/schedule.at(-1).end*100+'%',marginLeft:s.start/schedule.at(-1).end*100+'%'}}/></div>
     </div>):type==='timeline'&&!graph?<ol>{points.map(([x,y],i)=><li key={i}>{x} · {y} min</li>)}</ol>:

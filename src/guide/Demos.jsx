@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {FocusCorners} from '../components/LiveObjectCard.jsx';
 import {useState,lazy,Suspense} from 'react';
 import {Bookmark,Heart,ArrowUp,Camera} from 'lucide-react';
@@ -99,7 +100,8 @@ function Personal(){
   const color=['#6353cf','#6c42bf','#03669c','#04765c','#af4715','#b62e56','#444'][choices.accent.indexOf(prefs.accent)];
   return <><article key={prefs.motion} className={prefs.motion==='Full'?'guide-reveal':''} style={{background:prefs.theme==='dark'?'#111':'#fff',color:prefs.theme==='dark'?'white':'black',borderColor:color,boxShadow:prefs.glass==='Minimal'?'none':'inset 0 0 '+(prefs.glass==='Full'?80:30)+'px '+color+'35',fontSize:[16,14,18,21][choices.typeScale.indexOf(prefs.typeScale)]}}>
     <b style={{background:color,color:'white',padding:4}}>Sample answer</b><p>A CPU runs instructions.{prefs.responseDetailLevel!=='concise'&&' It processes data.'}{prefs.responseDetailLevel==='detailed'&&' Its cores can divide up the work.'}</p></article>
-    {Object.keys(prefs).map((k,i)=><label key={k}>{['Theme','Accent','Text size','Glass','Motion','Answer length'][i]}<select value={prefs[k]} onChange={e=>set({...prefs,[k]:e.target.value})}>{choices[k].map(v=><option key={v}>{v}</option>)}</select></label>)}
+    {Object.keys(prefs).map((k,i)=><div className="choice-field" key={k}>{['Theme','Accent','Text size','Glass','Motion','Answer length'][i]}<Selection label={['Theme','Accent','Text size','Glass','Motion','Answer length'][i]} value={prefs[k]} onChange={nextValue=>set({...prefs,[k]:nextValue})} variant={k==='theme'?'theme':k==='accent'?'swatches':undefined}
+      options={choices[k]}/></div>)}
     <button onClick={()=>import('../utils/feedback.js').then(m=>m.triggerHaptic('tap'))}>Try haptics if enabled</button></>;
 }
 function Live(){

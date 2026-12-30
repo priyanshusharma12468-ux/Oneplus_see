@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {readMind,updateMind} from '../services/intelligence.js';
 import {currentOwner} from '../utils/identity.js';
 import {useEffect,useRef,useState} from 'react';
@@ -79,7 +80,8 @@ export default function Chart({visual:v,stateKey}){
   return <figure><strong>{v.title}</strong>
     <div className="learn-plot" ref={ref} hidden={failed} role="img" aria-label={v.title}/>
     {failed?'This plot is unavailable.':graph?<><small>Calculated sample · x and y · pinch to zoom, drag to pan. Markers approximate crossings only.</small>
-      <label>Show <select value={overlay} onChange={e=>{setOverlay(e.target.value);save(a,e.target.value);}}><option value="curve">Curve</option><option value="slope">Slope (approx.)</option><option value="area">Integral from 0 (approx.)</option></select></label>
+      <div className="choice-field">Show <Selection label={'Show'} value={overlay} onChange={nextValue=>{setOverlay(nextValue);save(a,nextValue);}}
+        options={[{value:'curve',label:'Curve'},{value:'slope',label:'Slope (approx.)'},{value:'area',label:'Integral from 0 (approx.)'}]}/></div>
       {v.functions.some(f=>/\ba\b/.test(f))&&<label>a = {a}<input type="range" min="-8" max="8" step=".25" value={a} onChange={e=>setA(+e.target.value)} onBlur={e=>save(+e.target.value,overlay)} onPointerUp={e=>save(+e.currentTarget.value,overlay)}/></label>}</>:
       v.local?<small>Calculated from the current inputs</small>:v.kind==='diagram'?<small>Conceptual illustration from this explanation</small>:<small>{v.x} · {v.unit} · {v.type==='histogram'?'Count by bin start · ':''}Source — your question</small>}
   </figure>;

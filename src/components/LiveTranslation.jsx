@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -115,6 +116,11 @@ function LanguagePicker({
       ref={dialog}
       className="tr-picker"
       onCancel={close}
+      onClick={event=>{
+        if(event.target!==event.currentTarget)return;
+        const box=event.currentTarget.getBoundingClientRect();
+        if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)close();
+      }}
       aria-labelledby="tr-title"
       onTouchStart={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
@@ -141,21 +147,11 @@ function LanguagePicker({
       </div>
 
       <div className="it-picker-pair-row">
-        <label className="it-pair-select">
+        <div className="choice-field it-pair-select">
           <span>From</span>
-          <select
-            aria-label="Source language"
-            value={source}
-            onChange={(e) => onSelectSource(e.target.value)}
-          >
-            <option value="auto">Auto detect</option>
-            {Object.entries(languages).map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Selection label="Source language" value={source} onChange={nextValue=> onSelectSource(nextValue)} variant={'search'}
+            options={[{value:'auto',label:'Auto detect'},...Object.entries(languages).map(([value,label])=>({value,label}))]}/>
+        </div>
 
         <button
           type="button"

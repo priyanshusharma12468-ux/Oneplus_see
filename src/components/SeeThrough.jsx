@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import { LuminousMark } from './LuminousMark.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Box, ChevronLeft, ChevronRight, Download, Eye, Layers, Lightbulb, Link2, Minus, Plus, RotateCcw, Settings2, TriangleAlert, Volume2, VolumeX, Waypoints } from 'lucide-react';
@@ -253,10 +254,8 @@ function Explorer({ subject, photo, onClose, scan360 }) {
     if (reading) setTool('Diagram');
     setReading(!reading);
   }
-  const levelPicker=<select aria-label="Learning level" value={level}
-    onChange={event=>{stopVoice();setLevel(Number(event.target.value));}}>
-    {levels.map((label,i)=><option key={label} value={i}>{label}</option>)}
-  </select>;
+  const levelPicker=<Selection label="Learning level" value={level} onChange={nextValue=>{stopVoice();setLevel(Number(nextValue));}} variant={'sheet'}
+    options={levels.map((label,value)=>({value,label}))}/>;
   const voiceButton=window.speechSynthesis && <button aria-label={speaking ? 'Stop narration' : 'Narrate'}
     onClick={narrate}>{speaking?<VolumeX/>:<Volume2/>}</button>;
   return <>
@@ -290,9 +289,8 @@ function Explorer({ subject, photo, onClose, scan360 }) {
       </article>
       <nav aria-label="Read components" className="st-pages st-line">
         <button disabled={!focus} aria-label="Previous part" onClick={()=>turnPage(focus-1)}><ChevronLeft/></button>
-        <select aria-label="Read about a part" value={focus} onChange={e=>turnPage(Number(e.target.value))}>
-          {model.parts.map((item,i)=><option value={i} key={item.name}>{i+1}. {item.name}</option>)}
-        </select>
+        <Selection label="Read about a part" value={focus} onChange={nextValue=>turnPage(Number(nextValue))} variant={'search'}
+          options={model.parts.map((item,value)=>({value,label:(value+1)+'. '+item.name}))}/>
         <button disabled={focus===model.parts.length-1} aria-label="Next part" onClick={()=>turnPage(focus+1)}><ChevronRight/></button>
       </nav>
     </> : <>
@@ -348,11 +346,8 @@ function Explorer({ subject, photo, onClose, scan360 }) {
           <div className="st-line st-part-line" ref={partStrip}>
             {['Evolution','How it works','Flow','Build'].includes(tool)
               ? <strong>{tool === 'Evolution' ? 'Then and now' : tool === 'Build' ? part.name : model.name}</strong>
-              : <select aria-label="Component" className="st-part" value={focus} onChange={event=>pick(+event.target.value)}>
-                  {model.parts.map((p,i) => <option key={p.name} value={i}>
-                    {i+1} · {p.name}{scene.hidden.includes(i) && ' · removed'}
-                  </option>)}
-                </select>}
+              : <Selection label="Component" className="st-part" value={focus} onChange={nextValue=>pick(+nextValue)} variant={'search'}
+                options={model.parts.map((p,value)=>({value,label:(value+1)+' · '+p.name+(scene.hidden.includes(value)?' · removed':'')}))}/>}
             {!details[tool] && levelPicker}
             {voiceButton}
           </div>

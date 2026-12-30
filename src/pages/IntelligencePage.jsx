@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import Library from '../learning/Library.jsx';
 import { loadUserPreferences, saveUserPreferences } from '../utils/preferences.js';
 import { useState } from 'react';
@@ -103,12 +104,10 @@ function Center({owner,guest,cloud}){
     </section>
     <section className="account-glass">
       <h2><Sparkles className="feature-icon"/> Answer preferences</h2>
-      <label>Scan and chat reasoning
-        <select className="input-field" value={state.reasoning} onChange={e=>change(s=>{s.reasoning=e.target.value;})}>
-          {Object.entries({auto:'Adaptive',instant:'Instant',fast:'Fast',balanced:'Balanced',deep:'Deep Think',research:'Research',verification:'Verification'}).map(([key,name])=>
-            <option key={key} value={key}>{name}</option>)}
-        </select>
-      </label>
+      <div className="choice-field">Scan and chat reasoning
+        <Selection label={'Scan and chat reasoning'} value={state.reasoning} onChange={nextValue=>change(s=>{s.reasoning=nextValue;})}
+          options={Object.entries({auto:'Adaptive',instant:'Instant',fast:'Fast',balanced:'Balanced',deep:'Deep Think',research:'Research',verification:'Verification'}).map(([value,label])=>({value,label}))}/>
+      </div>
       <small>{{auto:'Adjusts effort to fit each request.',instant:'Quickly identifies the main subject.',fast:'Prioritizes speed and concise answers.',balanced:'Balances detail and response time.',deep:'Works through complex questions in more depth.',research:'Can use Google Search to check current information.',verification:'Checks claims against evidence and flags uncertainty.'}[state.reasoning]}</small>
       <Link to="/settings/personal">Interests and explanation style →</Link>
     </section>
@@ -121,11 +120,10 @@ function Center({owner,guest,cloud}){
         })}/>
       </label>)}
       <small>{guest?'Guest data lasts for this tab.':'Saved on this browser under your ID.'} Disabling stops future use. Reset removes stored data.</small>
-      <label>Keep notes and feedback
-        <select className="input-field" value={state.days} onChange={e=>change(s=>{s.days=Number(e.target.value);})}>
-          {[7,30,90].map(n=><option key={n} value={n}>{n} days</option>)}
-        </select>
-      </label>
+      <div className="choice-field">Keep notes and feedback
+        <Selection label={'Keep notes and feedback'} value={state.days} onChange={nextValue=>change(s=>{s.days=Number(nextValue);})}
+          options={[7,30,90].map(value=>({value,label:value+' days'}))}/>
+      </div>
     </section>
     {error && <p role="alert">{error}</p>}
     <section className="account-glass">

@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {unique} from '../../shared/recommendations.js';
 import {Bookmark,ChevronDown,ExternalLink,Play,Video,Ellipsis} from 'lucide-react';
 import Player from './Player.jsx';
@@ -44,10 +45,10 @@ export default function Videos({topic,owner,onAsk,explicit}){
   const names={...languages,hinglish:'Hinglish'};
   return <details className="learn-video" open={open} onToggle={e=>{setOpen(e.currentTarget.open);if(!e.currentTarget.open)play('');}}>
     <summary><span><Play size={14} fill="white"/></span>Learn on YouTube<ChevronDown size={17}/></summary>
-    <div className="video-filters"><select aria-label="Video language" value={language} onChange={e=>change(setLanguage,e.target.value)}>
-      {Object.entries(names).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
-    <select aria-label="Video difficulty" value={level} onChange={e=>change(setLevel,e.target.value)}>
-      {['Easy','Moderate','Challenging'].map(x=><option key={x}>{x}</option>)}</select></div>
+    <div className="video-filters"><Selection label="Video language" value={language} onChange={nextValue=>change(setLanguage,nextValue)} variant={'search'}
+      options={Object.entries(names).map(([value,label])=>({value,label}))}/>
+    <Selection label="Video difficulty" value={level} onChange={nextValue=>change(setLevel,nextValue)}
+      options={['Easy','Moderate','Challenging']}/></div>
     {items?.length===0&&<small role="status">{status==='unconfigured'?'Video recommendations are not configured. Use the YouTube search link below.':
       status==='unavailable'?'Recommendations are temporarily unavailable. Try searching YouTube directly.':'No matching videos. Try another language or level.'}</small>}
     {!items?<div className="video-pending" role="status"><Video size={20}/>Finding videos…</div>:<div className="learn-rail">{unique(items).filter(v=>!hidden.includes(v.id)).map(v=>{

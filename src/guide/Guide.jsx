@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {Writing} from './Writing.jsx';
 import {Journey,Finish} from './Journey.jsx';
 import './journey.css';
@@ -64,7 +65,8 @@ function Voice({text}){
     synth.resume();synth.speak(u);set('playing');
   }
   return <><button onClick={listen}><Volume2 size={15}/>{status==='idle'?'Listen':status==='playing'?'Pause audio':'Resume audio'}</button>
-    {status==='idle'?<select aria-label="Narrator language and voice" value={name} onChange={e=>choose(e.target.value)}><option value="">Voice</option>{voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.lang} · {v.name}</option>)}</select>:
+    {status==='idle'?<Selection label="Narrator language and voice" value={name} onChange={nextValue=>choose(nextValue)} variant={'search'}
+      options={[{value:'',label:'Voice'},...voices.map(v=>({value:v.voiceURI,label:v.lang+' · '+v.name}))]}/>:
     <button onClick={()=>{current.current=null;synth.cancel();set('idle')}}>Mute</button>}</>;
 }
 

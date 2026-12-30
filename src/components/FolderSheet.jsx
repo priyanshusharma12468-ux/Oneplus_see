@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {createPortal} from 'react-dom';
 import {useState} from 'react';
 import {BottomSheet} from './BottomSheet.jsx';
@@ -44,7 +45,8 @@ export default function FolderSheet({item,edit,close,onSaved,beforeSave,covers=[
         <input aria-label="Description" placeholder="Description (optional)" maxLength={160} value={draft.description||''} onChange={e=>setDraft({...draft,description:e.target.value})}/>
         <div>{folderIcons.map((Icon,i)=><button type="button" key={i} aria-label={['Folder','Star','Heart','Book','Briefcase','Camera'][i]} aria-pressed={draft.icon===i} onClick={()=>setDraft({...draft,icon:i})}><Icon size={18}/></button>)}</div>
         <div>{tones.map(t=><button key={t} type="button" aria-label={t} aria-pressed={draft.tone===t} onClick={()=>setDraft({...draft,tone:t})}><Folder className="feature-icon" data-tone={t}/></button>)}</div>
-        {!!covers.length&&<label>Cover<select value={draft.cover||''} onChange={e=>setDraft({...draft,cover:e.target.value})}><option value="">Use icon</option>{covers.map(c=><option key={c.key} value={c.key}>{c.title}</option>)}</select></label>}
+        {!!covers.length&&<div className="choice-field">Cover<Selection label={'Cover'} value={draft.cover||''} onChange={nextValue=>setDraft({...draft,cover:nextValue})} variant={'search'}
+          options={[{value:'',label:'Use icon'},...covers.map(c=>({value:c.key,label:c.title}))]}/></div>}
       </>:<>
         <input type="search" placeholder="Search collections" aria-label="Search collections" value={query} onChange={e=>search(e.target.value)}/>
         {list.filter(f=>f.name.toLowerCase().includes(query.toLowerCase())).map(f=><button key={f.id} type="button" aria-pressed={ids.includes(f.id)} onClick={()=>setIds(ids.includes(f.id)?ids.filter(id=>id!==f.id):[...ids,f.id])}><Folder className="feature-icon" data-tone={f.tone}/>{f.name}{ids.includes(f.id)&&<Check size={16}/>}</button>)}

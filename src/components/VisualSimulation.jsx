@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import { StatusMark, LuminousMark } from './LuminousMark.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Download, ImagePlus, Lasso, Mic, Move, SlidersHorizontal, SquareDashed, Undo2, WandSparkles, X } from 'lucide-react';
@@ -310,9 +311,8 @@ export default function VisualSimulation({ photo, onClose, trackLight }) {
           {options && <div className="vs-options">
             <label>Colour <input type="color" value={colour||'#446ad2'} onChange={e=>setColour(e.target.value)}/></label>
             <button onClick={()=>setColour('')}>{colour || 'Auto'} {colour && '×'}</button>
-            <select aria-label="Material" value={material} onChange={e=>setMaterial(e.target.value)}>
-              <option value="">Material</option>{materials.map(m=><option key={m}>{m}</option>)}
-            </select>
+            <Selection label="Material" value={material} onChange={nextValue=>setMaterial(nextValue)} variant={'sheet'}
+              options={[{value:'',label:'Material'},...materials]}/>
             <input aria-label="Approximate dimensions" maxLength={60} placeholder="Size, e.g. 180 cm wide" value={size} onChange={e=>setSize(e.target.value)}/>
             <p>Dimensions are approximate. Place the selection where the change should appear.</p>
           </div>}

@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {useState} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {ArrowLeft,Camera,ShoppingBag} from 'lucide-react';
@@ -42,16 +43,15 @@ export default function ComparePage(){
    <Link className="ui-action" to="/shopping"><ShoppingBag size={16}/>Smart Buy</Link></div>
    {!options.size&&<Feedback>Compare two photos or choose products from Smart Buy. Saved products will appear here.</Feedback>}
    {!!options.size&&<Panel title="Choose two products">
-    <label>Market<select value={region} onChange={e=>{setRegion(e.target.value);setKeys([])}}>
-      {[...new Set([region,...saved.map(w=>w.region),...(source?.region?[source.region]:[])])].map(r=><option key={r}>{r}</option>)}
-    </select></label>
-    {[0,1].map(i=><label key={i}>Product {i+1}<select value={keys[i]||''} onChange={e=>select(i,e.target.value)}>
-     <option value="">Select a product</option>{[...options.values()].map(p=><option key={p.key} value={p.key} disabled={keys[1-i]===p.key}>{p.model}</option>)}
-    </select></label>)}
+    <div className="choice-field">Market<Selection label={'Market'} value={region} onChange={nextValue=>{setRegion(nextValue);setKeys([])}}
+      options={[...new Set([region,...saved.map(w=>w.region),...(source?.region?[source.region]:[])])]}/></div>
+    {[0,1].map(i=><div className="choice-field" key={i}>Product {i+1}<Selection label={'Product '+(i+1)} value={keys[i]||''} onChange={nextValue=>select(i,nextValue)} variant={'search'}
+      options={[{value:'',label:'Select a product'},...[...options.values()].map(p=>({value:p.key,label:p.model,disabled:keys[1-i]===p.key}))]}/></div>)}
    </Panel>}
    {scan&&<Panel title={scan.title}>
     <p>{scan.summary} Prices reflect the saved listings. Check current availability before buying.</p>
-    <label>Focus on<select value={focus} onChange={e=>setPriority(e.target.value)}>{metrics.map(m=><option key={m.feature}>{m.feature}</option>)}</select></label>
+    <div className="choice-field">Focus on<Selection label={'Focus on'} value={focus} onChange={nextValue=>setPriority(nextValue)}
+      options={metrics.map(m=>m.feature)}/></div>
     <div className="pair-row"><b>{a.model}</b><b>{b.model}</b></div>
     {metrics.filter(m=>m.feature===focus).map(metric)}
     <div className="pair-row">{[a,b].map(p=><div key={p.key}><p>{p.benefit}</p><small>{p.tradeoff}</small></div>)}</div>

@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import { StatusMark } from './LuminousMark.jsx';
 import { scoped, personalStorage } from '../utils/identity.js';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -36,9 +37,10 @@ function Prices({prices}){
     return ()=>controller.abort();
   },[prices,currency]);
   return <article><div className="tr-line"><strong>Prices</strong>
-    <select value={currency} aria-label="Preferred currency" onChange={e=>{
-      setLines([]);setCurrency(e.target.value);personalStorage().setItem(scoped('lumio.currency'),e.target.value);
-    }}>{(Intl.supportedValuesOf?.('currency')||['INR','USD','GBP','EUR','JPY','AUD','CAD']).map(c=><option key={c}>{c}</option>)}</select>
+    <Selection value={currency} label="Preferred currency" onChange={nextValue=>{
+      setLines([]);setCurrency(nextValue);personalStorage().setItem(scoped('lumio.currency'),nextValue);
+    }} variant={'search'}
+      options={Intl.supportedValuesOf?.('currency')||['INR','USD','GBP','EUR','JPY','AUD','CAD']}/>
     </div>
     {lines.map((line,i)=><p key={i}>{line}</p>)}
     <small>Printed prices · {prices.map(p=>p.quote).join(', ')} · Indicative rates from Frankfurter</small>
@@ -148,13 +150,11 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
       </> : <>
         {usePhoto && <img className="tr-photo" src={photo} alt="Text to translate"/>}
         <div className="tr-line">
-          {local && !doc ? <select aria-label="Source language" value={source} disabled={busy} onChange={e=>setSource(e.target.value)}>
-            {Object.entries(languages).map(([code,name])=><option key={code} value={code}>{name}</option>)}
-          </select> : <strong>{languages[doc?.language]||doc?.language||'Detect language'}</strong>}
+          {local && !doc ? <Selection label="Source language" value={source} disabled={busy} onChange={nextValue=>setSource(nextValue)} variant={'search'}
+            options={Object.entries(languages).map(([value,label])=>({value,label}))}/> : <strong>{languages[doc?.language]||doc?.language||'Detect language'}</strong>}
           <span>→</span>
-          <select aria-label="Translate into" disabled={busy} value={target} onChange={e=>{clear();setTarget(e.target.value);}}>
-            {Object.values(languages).map(l=><option key={l}>{l}</option>)}
-          </select>
+          <Selection label="Translate into" disabled={busy} value={target} onChange={nextValue=>{clear();setTarget(nextValue);}} variant={'search'}
+            options={Object.values(languages)}/>
         </div>
         {!doc && <>
           {!usePhoto && <textarea aria-label="Source text" placeholder="Type or paste text" maxLength={8000} value={text}
@@ -162,9 +162,8 @@ export default function Translation({offline,setOffline,file,photo,onClose,targe
           <div className="tr-line">
             {file && <button disabled={busy} onClick={()=>{setNotice('');setUsePhoto(!usePhoto);}}>{usePhoto?'Type text':'Use photo'}</button>}
             <button disabled={busy} aria-pressed={local} onClick={()=>{setNotice('');setOffline(!local);setLocal(!local);}}>Offline {local?'on':'off'}</button>
-            {!local && <select disabled={busy} aria-label="Explanation style" value={style} onChange={e=>setStyle(e.target.value)}>
-              {['Simple','Detailed','Technical','Child-friendly'].map(s=><option key={s}>{s}</option>)}
-            </select>}
+            {!local && <Selection disabled={busy} label="Explanation style" value={style} onChange={nextValue=>setStyle(nextValue)} variant={'sheet'}
+              options={['Simple','Detailed','Technical','Child-friendly']}/>}
           </div>
           <small>{local?'Downloads the selected language pair if supported. Offline photo reading also needs a browser text detector.':'Gemini reads printed text and legible handwriting. Check uncertain words against the original.'}</small>
           <button className="tr-primary" disabled={busy||(!usePhoto&&!local&&!text.trim())} onClick={()=>run('read')}>

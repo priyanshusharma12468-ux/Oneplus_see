@@ -22,10 +22,13 @@
   background:color-mix(in srgb,var(--bg-surface) 91%,transparent);
   color:var(--text-primary);border:1px solid var(--st-border,var(--border-subtle));border-radius:26px;
   box-shadow:var(--camera-rim),0 24px 70px #060b2238;
-  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)
+  background:var(--bg-surface)
 }
 .tr-picker[open] {display:flex;flex-direction:column}
-.tr-picker::backdrop {background:#05071880;backdrop-filter:blur(5px)}
+.tr-picker::backdrop {background:#05071860}
+@media(max-width:639px) {
+  .tr-picker[open] {width:100%;margin:auto auto 0;max-height:85dvh;overflow:auto;border-radius:24px 24px 0 0;padding-bottom:calc(15px + env(safe-area-inset-bottom,0px))}
+}
 .tr-picker .camera-mode-notice {top:-37px}
 .tr-picker h2 {display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.035em}
 .tr-picker h2 svg {color:#9587ff;width:24px}
@@ -487,15 +490,8 @@
   font-size: 11px;
   color: var(--text-secondary);
 }
-.it-pair-select select {
-  width: 100%;
-  background: transparent;
-  border: 0;
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 650;
-  outline: none;
-}
+.it-pair-select .pick-root {width:100%}
+:root .it-pair-select button.pick-trigger {padding:4px;min-height:34px;background:transparent;border:none;font-size:13px}
 .it-pair-target-badge strong {
   font-size: 13px;
   color: var(--text-primary);

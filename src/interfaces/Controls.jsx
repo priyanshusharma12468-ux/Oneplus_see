@@ -1,3 +1,4 @@
+import {Selection} from '../components/Selection.jsx';
 import {lazy,Suspense,useState} from 'react';
 import {fmt} from './compute.js';
 
@@ -18,12 +19,13 @@ export function Controls({definition,values,update}){
     const props={label:f.label,value,onChange:change,min:f.min,max:f.max,step:f.step};
     if(f.kind==='radio')return <fieldset key={key}><legend>{f.label}</legend>{f.options.map(o=><label key={o}>
       <input type="radio" checked={o===value} onChange={()=>change(o)}/>{o}</label>)}</fieldset>;
-    return <label key={key}>{f.label}
+    return <div className="choice-field" key={key}>{f.label}
       {f.kind==='range'?<><output>{value}</output><input type="range" {...props} onChange={e=>change(Number(e.target.value))}/></>:
-        f.kind==='select'?<select value={value} onChange={e=>change(e.target.value)}>{f.options.map(o=><option key={o}>{o}</option>)}</select>:
+        f.kind==='select'?<Selection label={f.label} value={value} onChange={nextValue=>change(nextValue)}
+          options={f.options}/>:
         ['switch','checkbox'].includes(f.kind)?<input type="checkbox" role={f.kind==='switch'?'switch':undefined} checked={value} onChange={e=>change(e.target.checked)}/>:
         f.kind==='number'?<Numeric {...props}/>:<input type={f.kind} maxLength={120} value={value} onChange={e=>change(e.target.value)}/>}
-    </label>;
+    </div>;
   })}</div>;
 }
 

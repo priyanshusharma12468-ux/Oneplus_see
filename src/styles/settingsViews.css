@@ -18,7 +18,7 @@
 .pref-filter {display:flex;align-items:center;gap:12px;border:var(--line);border-radius:15px;padding:0 14px;background:var(--bg-surface);color:var(--text-secondary)}
 .pref-filter input {border:0;background:transparent;color:var(--text-primary);font:inherit;font-size:16px;min-width:0;width:100%;height:45px;outline:none}
 .pref-filter:focus-within {border-color:var(--ink);box-shadow:0 0 0 3px var(--wash)}
-.pref-art,.pref-sample,.pref-glass {display:block;width:100%;height:auto}
+.pref-art,.pref-glass {display:block;width:100%;height:auto}
 .pref-art {border-radius:22px}
 
 .pref-glass {width:calc(100% - 26px);margin:13px auto 0;border-radius:14px}
@@ -38,16 +38,7 @@
 .pref-tile .account-copy {flex:unset;font-size:15px}
 .pref-tile .account-copy small {font-size:12px}
 .pref-tile:active {scale:.98}
-.pref-themes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.pref-themes button {display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;padding:9px 8px 12px;font-size:14px}
-.pref-sample {border-radius:10px;aspect-ratio:96/89}
-.pref-options {display:grid;gap:9px;margin-top:10px}
-.pref-page :is(.pref-options,.pref-themes) [aria-pressed] i {display:block;width:16px;height:16px;flex:none;border-radius:50%;border:1px solid var(--text-secondary)}
-.pref-themes i {margin-inline:40%}
-.prism .pref-page :is(.pref-options,.pref-themes) [aria-pressed=true].account-glass {background:var(--wash);color:var(--text-primary);border:1px solid var(--ink);box-shadow:none}
-.prism .pref-page .pref-options [aria-pressed=true] .account-copy strong {color:var(--text-primary)}
-.prism .pref-page .pref-options [aria-pressed=true] .account-copy small {color:var(--text-secondary)}
-.pref-page :is(.pref-options,.pref-themes) [aria-pressed=true] i {border:5px solid var(--ink)}
+
 .pref-type {text-align:center;margin:18px auto}
 .pref-response {padding:13px}
 .pref-example {padding:12px;margin-top:10px;background:var(--wash);border-radius:12px}
@@ -101,7 +92,6 @@
 .prism-settings.pref-page .pref-tile {padding:13px;gap:12px;min-height:111px}
 .prism-settings.pref-page .pref-tile .account-copy strong {font-size:12px}
 
-.prism-settings.pref-page .pref-themes button {font-size:11px;gap:6px;padding:7px}
 .prism-settings.pref-page .pref-sizing {padding:10px 13px}
 .prism .prism-settings.pref-page .pref-sizing input {display:block;width:100%;margin:0;accent-color:var(--ink)}
 .pref-scale {display:flex;justify-content:space-between}
