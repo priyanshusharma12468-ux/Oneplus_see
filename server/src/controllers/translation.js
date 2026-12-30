@@ -111,6 +111,7 @@ export async function translate(req,res,next) {
     if (follow) {
       const answer=z.object({answer:line,originalDraft:line.catch('')}).safeParse(raw);
       if (!answer.success) throw new ApiError(502,'NO_ANSWER','No answer returned. Try rephrasing.');
+      await req.completeGuest?.();
       return sendSuccess(res,answer.data);
     }
     if (raw?.original==='') return sendSuccess(res,{translation:null});

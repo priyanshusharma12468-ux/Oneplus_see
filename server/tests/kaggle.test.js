@@ -22,6 +22,8 @@ test('automatic notebook only consumes the supplied grid and delivers the assemb
 
 test('ninth photo submission, queue, processing and binary return work independently of AI',async t=>{
   const app=createApp();
+  const {getSupabasePublic}=await import('../src/config/supabase.js');
+  t.mock.method(getSupabasePublic().auth,'getUser',async id=>({data:{user:{id}}}));
   const files=new Map();
   let state='QUEUED',kernel,overloaded=true;
   const json=data=>Response.json(data);
@@ -89,7 +91,7 @@ test('ninth photo submission, queue, processing and binary return work independe
   assert.equal((await request(app).get(api)).body.kaggle,true);
   const grid=Buffer.from([255,216,255,192,0,17,8,7,128,7,128,3,1,34,0,2,17,1,3,17,1,255,217]);
   const guest='a'.repeat(64);
-  const submit=()=>request(app).post(api).set('X-Luminous-Guest',guest).field('partcrafter','auto').attach('image',grid,'views.jpg');
+  const submit=()=>request(app).post(api).set('Authorization','Bearer '+guest).field('partcrafter','auto').attach('image',grid,'views.jpg');
   const delayed=await submit();
   assert.equal(delayed.status,202);
   assert.equal(delayed.body.gpuIssue,'GPU_CAPACITY');
@@ -99,11 +101,11 @@ test('ninth photo submission, queue, processing and binary return work independe
   const reply=await submit();
   assert.equal(reply.status,202);
   const id=reply.body.job;
-  const second=await request(app).post(api).set('X-Luminous-Guest',guest).field('partcrafter','auto').attach('image',grid,'views.jpg');
+  const second=await request(app).post(api).set('Authorization','Bearer '+guest).field('partcrafter','auto').attach('image',grid,'views.jpg');
   assert.equal(second.status,202);
   assert.ok(second.body.retryMs>0);
   assert.equal(second.body.job,undefined);
-  const bad=await request(app).post(api).set('X-Luminous-Guest',guest).field('partcrafter','auto')
+  const bad=await request(app).post(api).set('Authorization','Bearer '+guest).field('partcrafter','auto')
     .attach('image',grid.subarray(0,12),'bad.jpg');
   assert.equal(bad.status,400);
   assert.match(id,/^[a-f0-9]{32}$/);
@@ -114,7 +116,7 @@ test('ninth photo submission, queue, processing and binary return work independe
   assert.equal(attached,true);
   assert.equal(removed,1);
   const name=[...files.keys()].find(n=>/^[a-f0-9]{32}\.json$/.test(n)).slice(0,-5);
-  const poll=(owner=guest)=>request(app).get(api+'/'+id+'?provider=kaggle').set('X-Luminous-Guest',owner);
+  const poll=(owner=guest)=>request(app).get(api+'/'+id+'?provider=kaggle').set('Authorization','Bearer '+owner);
   assert.equal((await poll()).body.stage,'queued');
   state='RUNNING';
   assert.equal((await poll()).body.stage,'running');
@@ -149,7 +151,7 @@ test('ninth photo submission, queue, processing and binary return work independe
     const accepted=await submit();
     state=status;
     const before=removed;
-    const failure=await request(app).get(api+'/'+accepted.body.job+'?provider=kaggle').set('X-Luminous-Guest',guest);
+    const failure=await request(app).get(api+'/'+accepted.body.job+'?provider=kaggle').set('Authorization','Bearer '+guest);
     assert.equal(failure.status,422);
     assert.equal(failure.body.error.code,code);
     assert.equal(removed,before+1);

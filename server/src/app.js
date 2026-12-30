@@ -51,6 +51,7 @@ export function createApp() {
       },
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      exposedHeaders: ['X-Luminous-Usage'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Job-Id', 'X-Luminous-Guest'],
     })
   );

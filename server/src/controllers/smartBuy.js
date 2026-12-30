@@ -181,6 +181,7 @@ export async function smartBuy(req, res, next) {
     ].slice(0, 8);
 
     res.set('Cache-Control', 'no-store');
+    await req.completeGuest?.();
     return sendSuccess(res, {
       guide: {
         ...guide,

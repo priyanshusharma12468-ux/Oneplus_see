@@ -125,7 +125,7 @@ export const aiController = {
       }));
 
       const controller=new AbortController();
-      const streaming=req.headers?.accept==='application/x-ndjson';
+      const streaming=!req.completeGuest && req.headers?.accept==='application/x-ndjson';
       let last='';
       if(streaming)res.on('close',()=>controller.abort());
       function onText(raw){
@@ -161,6 +161,7 @@ export const aiController = {
         created_at: new Date().toISOString(),
       };
 
+      await req.completeGuest?.();
       const nextList = [...existingMessages, userMessage, assistantMessage];
       if(!hosted)memoryStore.messages.set(conversation.id, nextList);
       conversation.updated_at = assistantMessage.created_at;
@@ -242,6 +243,7 @@ export const aiController = {
         explicitAgents: agents || null,
       });
 
+      await req.completeGuest?.();
       scan.result = result;
       scan.logs = logs;
 

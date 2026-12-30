@@ -1,3 +1,4 @@
+import {guestFetch} from './guestAccess.js';
 import { intelligentRequest } from './intelligence.js';
 import { loadUserPreferences } from '../utils/preferences.js';
 import { currentOwner } from '../utils/identity.js';
@@ -60,7 +61,7 @@ export const scanService = {
 
     let response;
     try {
-      response = await fetch(`${getApiBaseUrl()}/api/scan?stream=true`, {
+      response = await guestFetch(getApiBaseUrl(),'/api/scan?stream=true', {
         method: 'POST',
         headers: { ...await identityHeaders(), Accept: 'text/event-stream' },
         body: formData,

@@ -35,6 +35,7 @@ export async function detectRegions(req, res, next) {
     const raw = Array.isArray(parsedJson?.regions) ? parsedJson.regions : [];
     const regions = raw.map(item => region.safeParse(item)).filter(r => r.success).map(r => r.data).slice(0,6);
     res.set('Cache-Control','no-store');
+    if(regions.length)await req.completeGuest?.();
     return sendSuccess(res, { regions });
   } catch (error) { next(error); }
 }
@@ -71,6 +72,7 @@ export async function simulate(req, res, next) {
       throw new ApiError(502, 'INVALID_RENDER', 'No usable image was returned. Try a different edit.');
     }
     res.set('Cache-Control','no-store');
+    await req.completeGuest?.();
     return res.type(type).send(bytes);
   } catch (error) { next(error); }
 }

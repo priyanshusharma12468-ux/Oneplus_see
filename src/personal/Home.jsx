@@ -1,6 +1,6 @@
 import {readList,saveOrder} from './catalog.js';
 import {currentOwner,personalStorage,scoped} from '../utils/identity.js';
-import {Star,Info,Search} from 'lucide-react';
+import {Camera,Folder,Scan,Star,Info,Search} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {useNotifications} from '../hooks/useNotifications.js';
 import {Editor} from './ShortcutEditor.jsx';
@@ -144,15 +144,15 @@ function ExplorerHeader(){
 }
 function Intro(){
   return <div className="explorer-intro"><small>Your AI Explorer</small>
-      <h1>Understand<br/>the world around <span>you</span></h1>
+      <h1>Discover the world<br/>with <span>clarity.</span></h1>
     </div>;
 }
 function RecentLink({row}){
   const [image]=useState(()=>row?.data.scan&&loadLocalScans().find(scan=>scan.id===row.data.scan)?.imageUrl);
-  return <Link className="explorer-recent" to={destination(row)}>
-    <span className="recent-art">{!row?<History/>:(image?.startsWith('data:image/')?<img src={image} alt=""/>:<Icon id={row.data.kind}/>)}</span>
-    <span><strong>{row?.title||'Scan history'}</strong>
-      <small>{row?new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'View past scans'}</small></span>
+  return <Link className="explorer-recent" to={row?destination(row):'/history'}>
+    <span className="recent-art">{!row||row.data.kind==='history'?<Folder className="feature-icon" data-tone="violet"/>:(image?.startsWith('data:image/')?<img src={image} alt=""/>:<Icon id={row.data.kind}/>)}</span>
+    <span><strong>{row?.title||'Library'}</strong>
+      <small>{row?new Date(row.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'View your discoveries'}</small></span>
     <ArrowRight/>
   </Link>;
 }
@@ -185,11 +185,26 @@ export default function Home({tools=false}){
     if(target)return <Navigate replace to={target}/>;
   }
   const available=(!launch||prefs.startup!=='Fresh session')&&rows.length>0;
-  return <div className="osee-app-stage"><main className="osee-app-frame personal-home nova">
+  return <div className="osee-app-stage"><main className={'osee-app-frame personal-home nova'+(tools?'':' scan-home')}>
     <div className="nova-scroll" key={location.pathname} id="explorer-top">
-    {!tools&&<ExplorerHeader/>}
     {tools?<Tools rows={rows}/>:<>
-    <Intro/>
+    <div className="scan-welcome">
+      <ExplorerHeader/>
+      <Intro/>
+      <div className="scan-feature">
+        <div className="scan-photo">
+          <Link to="/scan"><Scan aria-hidden="true"/>Start scanning</Link>
+          <Link to="/scan?mode=auto" state={{openCamera:true}}><Camera aria-hidden="true"/>Open camera</Link>
+        </div>
+        <p><Scan size={15} aria-hidden="true"/>Scan objects, plants, text and more</p>
+      </div>
+      <section className="explorer-continue">
+        <div className="personal-row"><h2>Continue</h2>
+          {available?<button aria-expanded={opened} onClick={()=>setOpened(!opened)}>{opened?'Show less':'View all'} <ArrowRight/></button>:<Link to="/history">View all <ArrowRight/></Link>}
+        </div>
+        {opened&&available?<Continuation rows={rows} remove={remove}/>:<RecentLink key={available?rows[0].id:'library'} row={available?rows[0]:null}/>}
+      </section>
+    </div>
     <FeatureSearch/>
       <section>
         <div className="personal-row"><h2>Quick Actions</h2><button aria-label="Edit shortcuts" onClick={()=>setEdit(true)}><SlidersHorizontal size={16}/> Customize</button></div>
@@ -198,12 +213,6 @@ export default function Home({tools=false}){
         {ids.length>4&&<button onClick={()=>expand(!show)}>{show?'Show less':'All shortcuts'}</button>}
         {suggestion&&shortcuts[suggestion]&&<button onClick={()=>setPrefs(saveUserPreferences({shortcuts:[...ids,suggestion]}))}>+ Add {shortcuts[suggestion][0]}</button>}
       </section>
-      {available&&<section className="explorer-continue">
-        <div className="personal-row"><h2>Continue</h2>
-          {available?<button aria-expanded={opened} onClick={()=>setOpened(!opened)}>{opened?'Show less':'View all'} <ArrowRight/></button>:<Link to="/history">View all <ArrowRight/></Link>}
-        </div>
-        {opened&&available?<Continuation rows={rows} remove={remove}/>:<RecentLink key={rows[0].id} row={rows[0]}/>}
-      </section>}
       <Link className="explorer-custom" to="/settings/custom">
         <strong><SlidersHorizontal/> Make Luminous Yours</strong>
         <span>Choose your quick actions, interests<br/> and experience.</span><ArrowRight/>

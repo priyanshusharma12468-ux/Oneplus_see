@@ -69,6 +69,7 @@ export async function shopping(req,res) {
         if(r.min)next.min=Math.max(r.min,next.min||0);
         if(!requirements.safeParse(next).success)throw new Error('Invalid range');
       }
+      await req.completeGuest?.();
       send(result.data);
       return;
     }

@@ -1,3 +1,4 @@
+import {GuestUsage} from '../components/GuestAccess.jsx';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel} from '../utils/identity.js';
 import { useState } from 'react';
@@ -37,6 +38,7 @@ export default function ProfilePage(){
         {email&&user.email_confirmed_at&&<small><ShieldCheck size={15}/> Verified email</small>}
         <button className="identity-primary" onClick={()=>setDraft(name)}><Pencil size={16}/> Edit profile</button>
       </section>
+      <GuestUsage/>
       <section><h2>Personal information</h2><div className="account-glass">
         <button className="account-row" onClick={()=>setDraft(name)}><span className="account-badge" data-tone="violet"><User/></span><span className="account-copy">Display name<small>{name}</small></span><ChevronRight/></button>
         {email&&<div className="account-row"><span className="account-badge" data-tone="blue"><Mail/></span><span className="account-copy">Email address<small>{email}</small></span></div>}

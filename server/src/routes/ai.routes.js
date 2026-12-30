@@ -1,3 +1,4 @@
+import {meter} from '../middleware/guest.js';
 import {interfaceRequest,interfaceController} from '../learning/interfaces.js';
 import {liveToken} from '../controllers/live.js';
 import {videos,videoInput} from '../learning/videos.js';
@@ -13,7 +14,7 @@ import { agentStatusQuerySchema, runAgentsSchema } from '../schemas/agent.schema
 import { chatRequestSchema, conversationIdParamSchema } from '../schemas/chat.schema.js';
 
 const router = Router();
-router.post('/live/token',authMiddleware,aiRateLimiter,liveToken);
+router.post('/live/token',authMiddleware,aiRateLimiter,meter("live"),liveToken);
 router.post('/learn/interface',authMiddleware,aiRateLimiter,validate(interfaceRequest),interfaceController);
 router.post('/learn',authMiddleware,aiRateLimiter,validate(request),learning);
 router.post('/learn/videos',authMiddleware,aiRateLimiter,validate(videoInput),videos);
@@ -26,7 +27,7 @@ router.post(
   aiRateLimiter,
   optionalUploadImageMiddleware,
   validate(chatRequestSchema),
-  aiController.chat
+  meter(req=>req.file?"both":"chat"), aiController.chat
 );
 router.get('/chat/conversations', authMiddleware, aiController.listConversations);
 router.get(
@@ -36,7 +37,7 @@ router.get(
   aiController.getConversationMessages
 );
 
-router.post('/agents/run', authMiddleware, aiRateLimiter, validate(runAgentsSchema), aiController.runAgents);
+router.post('/agents/run', authMiddleware, aiRateLimiter, validate(runAgentsSchema), meter("scan"), aiController.runAgents);
 router.get('/agents/status', authMiddleware, validate(agentStatusQuerySchema, 'query'), aiController.getAgentStatus);
 router.get('/agents/events/:jobId', authMiddleware, aiController.streamJobEvents);
 

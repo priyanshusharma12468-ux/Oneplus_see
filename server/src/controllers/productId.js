@@ -45,7 +45,9 @@ export async function identifyProduct(req, res, next) {
       prompt: 'Read the visible product label and identify the item.',
       temperature: 0,
     });
-    return sendSuccess(res, { product: productFromEvidence(parsedJson?.product) });
+    const product=productFromEvidence(parsedJson?.product);
+    if(product)await req.completeGuest?.();
+    return sendSuccess(res,{product});
   } catch (error) {
     return next(error);
   }

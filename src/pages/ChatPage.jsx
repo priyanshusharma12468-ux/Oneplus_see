@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {GuestUsage} from '../components/GuestAccess.jsx';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet.jsx';
 import { ChatMessage } from '../components/ChatMessage.jsx';
@@ -249,6 +250,7 @@ export default function ChatPage() {
           aria-label="Chat thread"
           {...dragHandlers}
         >
+          <GuestUsage compact/>
           {attachedScan && (
             <button
               type="button"

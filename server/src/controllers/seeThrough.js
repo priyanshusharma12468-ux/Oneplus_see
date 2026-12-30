@@ -72,6 +72,7 @@ export async function seeThrough(req, res, next) {
         return sendSuccess(res, { model: null });
       }
       const { visible, box, yaw, tilt } = match.data;
+      await req.completeGuest?.();
       return sendSuccess(res, { model: id, name: product?.name || type || generic, visible, box, yaw, tilt, diagram: custom?.data });
     }
     const input = question.safeParse(req.body);
@@ -84,6 +85,7 @@ export async function seeThrough(req, res, next) {
     if (typeof parsedJson?.answer !== 'string' || !parsedJson.answer.trim()) {
       throw new ApiError(502, 'NO_LESSON', 'No explanation was returned. Try another question.');
     }
+    await req.completeGuest?.();
     return sendSuccess(res, { answer: parsedJson.answer.trim().slice(0, 850) });
   } catch (error) {
     next(error);

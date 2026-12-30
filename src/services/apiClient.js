@@ -1,3 +1,4 @@
+import {guestFetch} from './guestAccess.js';
 import { currentOwner, guestId } from '../utils/identity.js';
 const configuredApiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const isLegacyOrLocalConfiguredUrl =
@@ -21,7 +22,7 @@ const API_BASE_URL = (() => {
       return '';
     }
   }
-  return (configuredApiBaseUrl && !isLegacyOrLocalConfiguredUrl ? configuredApiBaseUrl : '') || 'http://localhost:4000';
+  return (configuredApiBaseUrl && !isLegacyOrLocalConfiguredUrl ? configuredApiBaseUrl : '') || (typeof window!=='undefined' && window.location.hostname==='127.0.0.1'?'http://127.0.0.1:4000':'http://localhost:4000');
 })();
 
 export class ApiClientError extends Error {
@@ -101,7 +102,7 @@ async function request(path,{onPartial,...options}) {
 
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await guestFetch(API_BASE_URL,path, {
       ...options,
       headers,
     });

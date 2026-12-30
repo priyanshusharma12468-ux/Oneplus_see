@@ -1,3 +1,4 @@
+import {takeEditor} from '../services/guestAccess.js';
 import {Selection} from '../components/Selection.jsx';
 import {loadLocalScans} from '../utils/localScans.js';
 import {Hint} from '../guide/Offer.jsx';
@@ -5,7 +6,7 @@ import {dismiss} from '../personal/activity.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {url as safeUrl} from '../../shared/interfaces.js';
 import {fields,rank,refine,localRequest,budgetFrom} from '../../shared/shopping.js';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useEffectEvent,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {ArrowLeft,Bookmark,MessageCircle,Send,ShoppingBag,X} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
@@ -223,6 +224,19 @@ function Session({owner}){
       if(request.current===ctrl){request.current=null;setStatus('')}
     }
   }
+  const resumeResearch=useEffectEvent(()=>{
+    const body=takeEditor('/api/smart-buy/research');
+    if(!body)return;
+    const file=body instanceof FormData?body.get('image'):null;
+    const payload=JSON.parse(file?body.get('payload'):body);
+    setR(payload.filters);
+    setChat(payload.task==='ask');
+    run(payload.task,payload.message,payload.filters,false,file);
+  });
+  useEffect(()=>{
+    const timer=setTimeout(()=>resumeResearch(),0);
+    return ()=>clearTimeout(timer);
+  },[]);
   useEffect(()=>{
     if(!prior)return;
     const host=document.querySelector('.shopping-scroll');

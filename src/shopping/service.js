@@ -1,3 +1,4 @@
+import {guestFetch} from '../services/guestAccess.js';
 export {fields} from '../../shared/shopping.js';
 import {storeSearches} from '../utils/smartBuy.js';
 import {getApiBaseUrl,identityHeaders} from '../services/apiClient.js';
@@ -39,7 +40,7 @@ export async function research(payload,signal,receive,file) {
     form.append('image',photo,'product');
     body=form;
   }
-  const res=await fetch(getApiBaseUrl()+'/api/smart-buy/research',{method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(58000)]),
+  const res=await guestFetch(getApiBaseUrl(),'/api/smart-buy/research',{method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(58000)]),
     headers:file?headers:{...headers,'Content-Type':'application/json'},body});
   if(!res.ok){
     const error=await res.json().catch(()=>null);

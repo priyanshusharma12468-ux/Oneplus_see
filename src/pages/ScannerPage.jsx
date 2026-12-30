@@ -8,6 +8,8 @@ import { LuminousMark, StatusMark } from '../components/LuminousMark.jsx';
 import { modeUsed } from '../services/intelligence.js';
 import { Motion, Presence } from '../components/Motion.jsx';
 import { useAnimationPerformance } from '../hooks/useAnimation.js';
+import {takeEditor} from '../services/guestAccess.js';
+import {GuestUsage} from '../components/GuestAccess.jsx';
 import { currentOwner } from '../utils/identity.js';
 import { LENS_MODE_OPTIONS as OSEE_MODES } from '../utils/oseeOptions.js';
 import { brightScene, cameraFrame, toneCurve } from '../utils/cameraFrame.js';
@@ -30,7 +32,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigationType, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
@@ -66,7 +68,9 @@ const primaryModes = OSEE_MODES.filter(({id}) => ['auto', 'compare', 'inside'].i
 export default function ScannerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const reloading=useLocation().key==='default' && performance.getEntriesByType?.('navigation')[0]?.type==='reload';
+  const scanLocation=useLocation();
+  const openRequested=useNavigationType()==='PUSH' && scanLocation.state?.openCamera===true;
+  const reloading=scanLocation.key==='default' && performance.getEntriesByType?.('navigation')[0]?.type==='reload';
   const [initialPrefs] = useState(() => loadUserPreferences());
   const motionLevel = useAnimationPerformance();
   const prefersReducedMotion = motionLevel === 'reduced' || motionLevel === 'performance';
@@ -108,7 +112,7 @@ export default function ScannerPage() {
   const [isPinching, setIsPinching] = useState(false);
   const [pipExpanded, setPipExpanded] = useState(true);
 
-  const productNames = initialPrefs.liveProductNames === true;
+  const productNames = initialPrefs.liveProductNames === true && !/^(guest|local):/.test(currentOwner());
   const requestedMode = searchParams.get('mode') || initialPrefs.defaultMode;
   const [mode, setMode] = useState(OSEE_MODES.some(item => item.id === requestedMode) ? requestedMode : 'auto');
   const [offlineTranslation,setOfflineTranslation] = useState(!navigator.onLine);
@@ -370,13 +374,13 @@ export default function ScannerPage() {
     } else if (searchParams.get('upload') === '1') {
       fileInputRef.current?.click();
     } else if (
-      !reloading && !searchParams.has('idle') && initialPrefs.autoStartCamera &&
+      !reloading && !searchParams.has('idle') && (initialPrefs.autoStartCamera || openRequested) &&
       navigator?.mediaDevices?.getUserMedia
     ) {
       startCamera();
     }
     return stopCamera;
-  }, [reloading, searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera]);
+  }, [reloading, searchParams, previewUrl, exploring, startCamera, stopCamera, initialPrefs.autoStartCamera, openRequested]);
 
   const imported=useRef(false);
   useEffect(()=>{
@@ -387,7 +391,7 @@ export default function ScannerPage() {
       if(!active||imported.current)return;
       imported.current=true;
       try{
-        const source=readPhoto(id,mode);
+        const source=id==='guest'?takeEditor('/api/seethrough')?.get('image'):readPhoto(id,mode);
         if(!source)throw new Error();
         if(mode==='compare'){
           setCompareLayout('two');
@@ -756,6 +760,7 @@ export default function ScannerPage() {
             className="osee-cam-popover osee-cam-popover--right camera-shortcuts"
           >
             {() => <>
+              <GuestUsage compact/>
               <button className="osee-cam-popover-item" data-tool="home" onClick={()=>navigate('/home')}>Home</button>
               <button className="osee-cam-popover-item" data-tool="profile" onClick={()=>navigate('/profile')}><User size={16}/> Profile</button>
               <button

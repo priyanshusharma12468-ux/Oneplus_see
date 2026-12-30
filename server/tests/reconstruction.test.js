@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { createApp } from './fixture.js';
 import { getAIProvider, setAIProvider } from '../src/services/aiProvider.service.js';
 test('multi-view analysis validates geometry before returning an assembly', async()=>{
   const previous=getAIProvider(),app=createApp();

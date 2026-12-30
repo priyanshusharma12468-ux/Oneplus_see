@@ -61,7 +61,7 @@ export async function reconstruct(req,res,next) {
     if(!req.file) throw new ApiError(400,'NO_GRID','Capture all nine views.');
     const {mimeType}=validateUploadedImage(req.file, config.MAX_UPLOAD_BYTES);
     let gpuIssue;
-    if(kaggleEnabled && req.body.partcrafter==='auto' && mimeType==='image/jpeg'){
+    if(!req.completeGuest && kaggleEnabled && req.body.partcrafter==='auto' && mimeType==='image/jpeg'){
       try{
         const job=await submitScan(req.file.buffer,req.user.id);
         return sendSuccess(res,{job,provider:'kaggle',available:true},202);
@@ -84,6 +84,18 @@ export async function reconstruct(req,res,next) {
     const parsed=parseReconstruction(parsedJson);
     if(!parsed.success) throw new ApiError(422,'RETAKE','Check all nine angles and keep one object fully in frame.');
     let job=null;
+    // For guests, return a usable estimate alongside the job. Do not bill a
+    // second scan for an automatic preview or charge a queued job alone.
+    if(req.completeGuest && kaggleEnabled && req.body.partcrafter==='auto' && mimeType==='image/jpeg'){
+      try{
+        job=await submitScan(req.file.buffer,req.user.id);
+        await req.completeGuest();
+        return sendSuccess(res,{model:parsed.data,job,provider:'kaggle',available:true});
+      }catch(error){
+        if(job||error.code==='INVALID_GRID')throw error;
+        gpuIssue='GPU_CONNECTION';
+      }
+    }
     if(available && ['yes','auto'].includes(req.body.partcrafter)){
       try {
         const count=Math.min(8,Math.max(2,parsed.data.parts.length));
@@ -91,6 +103,7 @@ export async function reconstruct(req,res,next) {
         job=z.string().regex(/^[a-f0-9]{32}$/).parse((await reply.json()).job);
       } catch { /* Keep the multi-view model available if the GPU is busy. */ }
     }
+    await req.completeGuest?.();
     sendSuccess(res,{model:parsed.data,job,available:available||kaggleEnabled,gpuIssue});
   } catch(error){next(error);}
 }

@@ -4,6 +4,7 @@ import {resume,destination} from './personal/activity.js';
 import './personal/personal.css';
 import { installMotion } from './performance/animation.js';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
+import {GuestSheet} from './components/GuestAccess.jsx';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell.jsx';
 import { SkeletonLoader } from './components/SkeletonLoader.jsx';
@@ -112,6 +113,7 @@ export default function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes></ResumeGuard>
             </Suspense>
+            <GuestSheet/>
             <Offer/>
             <ToastContainer />
           </BrowserRouter>

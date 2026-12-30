@@ -1,6 +1,7 @@
+import {takeEditor} from '../services/guestAccess.js';
 import {encodeFrame} from '../performance/capture.js';
 import { LuminousMark } from './LuminousMark.jsx';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {currentOwner} from '../utils/identity.js';
 import {cached} from '../performance/cache.js';
 import {cloudOwner,latestModel,recordModel} from '../services/cloudModels.js';
@@ -217,7 +218,15 @@ export default function Scan360({file,onClose}){
     }catch(error){say(error.message);}
     finally{work(false);}
   }
-  async function build(angles=photos){
+  const resumeBuild=useEffectEvent(()=>{
+    const body=takeEditor(path);
+    if(body)build([],body);
+  });
+  useEffect(()=>{
+    const timer=setTimeout(()=>resumeBuild(),0);
+    return ()=>clearTimeout(timer);
+  },[]);
+  async function build(angles=photos,resumed=null){
     const controller=new AbortController();
     request.current=controller;
     function remember(id){
@@ -227,7 +236,7 @@ export default function Scan360({file,onClose}){
     work(true);say('');
     try{
       const body=new FormData();
-      body.append('image',await sheet(angles),'views.jpg');
+      body.append('image',resumed?.get('image')||await sheet(angles),'views.jpg');
       body.append('partcrafter','auto');
       const send=()=>apiFetch(path,{method:'POST',body,signal:controller.signal});
       let data=await send();
@@ -236,7 +245,8 @@ export default function Scan360({file,onClose}){
         work(false);
         const estimate=new FormData();
         estimate.append('image',body.get('image'),'views.jpg');
-        apiFetch(path,{method:'POST',body:estimate,signal:controller.signal})
+        if(data.model)show(data.model);
+        else apiFetch(path,{method:'POST',body:estimate,signal:controller.signal})
           .then(r=>{if(!controller.signal.aborted)show(r.model);}).catch(()=>{});
         if(data.retryMs)setWaiting(true);
         try{

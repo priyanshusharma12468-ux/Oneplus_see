@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { productFromEvidence } from '../src/controllers/productId.js';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { createApp } from './fixture.js';
 import { getAIProvider, setAIProvider } from '../src/services/aiProvider.service.js';
 
 const example = {brand:'Example', model:'Wave 2', label:'Example Wave 2', confidence:0.96};

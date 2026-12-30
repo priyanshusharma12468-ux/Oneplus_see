@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { createApp } from './fixture.js';
 import { GeminiAIProvider, getAIProvider, setAIProvider } from '../src/services/aiProvider.service.js';
 import { config } from '../src/config/env.js';
 

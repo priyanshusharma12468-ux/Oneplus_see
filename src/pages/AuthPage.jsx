@@ -1,3 +1,5 @@
+import {ensureLogin,takeLogin} from '../services/guestAccess.js';
+import {resumeGuest} from '../services/resumeGuest.js';
 import {useEffect,useRef,useState} from 'react';
 import {Link,Navigate,useSearchParams} from 'react-router-dom';
 import {ArrowRight,Mail,Check,ArrowLeft} from 'lucide-react';
@@ -68,12 +70,16 @@ function CodeBoxes({code,update,disabled}){
 }
 
 function SignedIn({next}){
-  const [done,setDone]=useState(false);
+  const [done,setDone]=useState(null);
+  const work=useRef(null);
   useEffect(()=>{
-    const timer=setTimeout(()=>setDone(true),350);
-    return ()=>clearTimeout(timer);
-  },[]);
-  return done?<Navigate replace to={next}/>:<main className="identity-screen"><div className="otp-success" role="status"><Check/> Signed in</div></main>;
+    let active=true;
+    work.current??=resumeGuest(next);
+    work.current.then(result=>{if(active)setDone(result)});
+    return ()=>{active=false};
+  },[next]);
+  if(done?.error)return <main className="identity-screen"><section><p role="alert">{done.error}</p><Link to={next}>Continue</Link></section></main>;
+  return done?<Navigate replace to={done.next} state={done.state}/>:<main className="identity-screen"><div className="otp-success" role="status"><Check/> Signed in</div></main>;
 }
 
 const blank=()=>Array(6).fill('');
@@ -114,6 +120,7 @@ export default function AuthPage(){
     if(otp&&!target)return fail('Enter a valid email address.');
     if(verify&&(expired||code.join('').length!==6))return fail('Enter a current six-digit code.');
     const values=new FormData(e.currentTarget);
+    if(verify||(!otp&&!local))ensureLogin();
     lock.current=true;setBusy(verify?'Verifying':otp?'Sending':'Signing in');fail('');
     try{
       if(!otp){
@@ -135,10 +142,10 @@ export default function AuthPage(){
   }
   return <main className="identity-screen otp-screen">
     <section className="identity-panel account-glass">
-      <Link to="/profile"><ArrowLeft size={17}/> Profile</Link>
-      <div className="identity-mark"><LuminousMark size={34} lightweight/> LUMIO</div>
+      <Link to="/profile" onClick={takeLogin}><ArrowLeft size={17}/> Profile</Link>
+      <div className="identity-mark"><LuminousMark size={34} lightweight/> Luminous</div>
       <form key={mode+(pending?.sent||'')} onSubmit={submit} aria-busy={!!busy}>
-        <h1>{pending?'Check your email':otp?'Welcome to LUMIO':'Existing account'}</h1>
+        <h1>{pending?'Check your email':otp?(params.get('intent')==='create'?'Create your free account':'Sign in to Luminous'):'Existing account'}</h1>
         <p role="status">{pending?'Enter the code sent to '+masked(pending.email)+'. It expires in five minutes.':otp?'Sign in or create an account with your email.':local?'Use the username saved in this browser.':mode==='email'?'Use your existing email and password.':'Use your original online username.'}</p>
         {pending?<CodeBoxes key={attempt} code={code} update={setCode} disabled={!!busy}/>:otp?
           <label>Email address<span className="otp-mail"><Mail size={19}/><input required autoComplete="email" type="email" maxLength={254} value={email} disabled={!!busy} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></span></label>:
@@ -157,7 +164,7 @@ export default function AuthPage(){
       </form>
       {!pending&&<div className="otp-row">
         {otp?<><button disabled={!!busy} onClick={()=>change('legacy')}>Existing online ID</button><button disabled={!!busy} onClick={()=>change('local')}>Local ID</button>{!enabled&&<button disabled={!!busy} onClick={()=>change('email')}>Existing email and password</button>}</>:<button disabled={!!busy} onClick={()=>change('otp')}>Use email instead</button>}
-        <Link to="/home">Continue as guest</Link>
+        <Link to="/home" onClick={takeLogin}>Continue as guest</Link>
       </div>}
       <footer><Link to="/terms">Terms of Service</Link><Link to="/privacy">Privacy Policy</Link></footer>
     </section>

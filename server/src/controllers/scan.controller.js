@@ -46,9 +46,9 @@ function formatInMemoryScan(record) {
 
 export const scanController = {
   async createScan(req, res, next) {
-    const wantsStream =
+    const wantsStream = !req.completeGuest && (
       req.query.stream === 'true' ||
-      (req.headers.accept && req.headers.accept.includes('text/event-stream'));
+      (req.headers.accept && req.headers.accept.includes('text/event-stream')));
 
     const jobId = crypto.randomUUID();
     const userId = req.user?.id || 'guest';
@@ -133,6 +133,7 @@ export const scanController = {
         logs,
       };
       scanRecord.scanMode=req.body.mode||'auto';
+      await req.completeGuest?.();
       let persistence;
       if(cloud.durable(req)){
         const payload={...scanRecord};
