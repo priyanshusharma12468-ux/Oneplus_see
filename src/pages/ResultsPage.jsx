@@ -1,4 +1,5 @@
 import {scanIntent,unique} from '../../shared/recommendations.js';
+import {scanRelevance, usefulText} from '../../shared/scanRelevance.js';
 import {resume} from '../personal/activity.js';
 import {linkPhoto} from '../personal/handoff.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
@@ -123,6 +124,10 @@ function resolveQuickBuyInfo(scan) {
 }
 
 const CATEGORY_META = {
+  person: {
+    sheetClass: 'osee-sheet--stone', sheetTitle: 'People & context',
+    label: 'Person', icon: Sparkles, chipBg: '#f3f4f6', chipColor: '#374151',
+  },
   food: {
     sheetClass: 'osee-sheet--food',
     sheetTitle: 'Nutrition analysis',
@@ -495,35 +500,37 @@ export default function ResultsPage() {
   const meta = getCategoryMeta(categoryLower);
   const CategoryIcon = isCompare ? ArrowLeftRight : meta.icon;
   const overviewHeading = OVERVIEW_TITLES[categoryLower] || OVERVIEW_TITLES.general;
-  const quickBuyInfo = isCompare ? null : resolveQuickBuyInfo(scan);
+  const relevance = scanRelevance(scan);
+  const quickBuyInfo = isCompare || relevance.person ? null : resolveQuickBuyInfo(scan);
 
   const details = Array.isArray(scan.details) ? scan.details : [];
-  const extractedTextItem = details.find((d) => d.kind === 'ocr' && d.label === 'Extracted Text');
+  const rawText = details.find((d) => d.kind === 'ocr' && d.label === 'Extracted Text');
+  const extractedTextItem = relevance.text && usefulText(rawText?.value, relevance.explicitText) ? rawText : null;
   const encyclopediaTiles = details
     .filter((d) => d.kind !== 'ocr' && d.kind !== 'nutrition')
     .slice(0, 6);
-  const ocrFields = details.filter((d) => d.kind === 'ocr' && d.label !== 'Extracted Text').slice(0, 4);
+  const ocrFields = relevance.text ? details.filter((d) => d.kind === 'ocr' && d.label !== 'Extracted Text' && usefulText(d.value, relevance.explicitText)).slice(0, 4) : [];
   const displayTiles = encyclopediaTiles.length > 0 ? encyclopediaTiles : ocrFields;
 
-  const practicalTips = Array.isArray(scan.practicalTips) ? scan.practicalTips : [];
+  const practicalTips = relevance.tips && Array.isArray(scan.practicalTips) ? scan.practicalTips : [];
   const safetyPrecautions = Array.isArray(scan.safetyPrecautions) ? scan.safetyPrecautions : [];
   const nutrition = isFood ? scan.nutritionProfile : null;
 
   // Fallback URL detection from OCR text if jsQR didn't find a matrix
   const fallbackOcrUrl = !decodedQr
-    ? extractSafeHttpUrl(extractedTextItem?.value || '')
+    ? extractSafeHttpUrl(rawText?.value || '')
     : null;
   const effectiveQr =
     decodedQr ||
     (fallbackOcrUrl ? { rawValue: fallbackOcrUrl, format: 'url', url: fallbackOcrUrl } : null);
 
-  const translationCard = (
+  const translationCard = extractedTextItem && (
     <section className="osee-card">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <Languages size={15} color="#7c3aed" />
           <span className="osee-card-kicker" style={{ marginBottom: 0 }}>
-            Translate {extractedTextItem ? 'text' : 'summary'}
+            Translate text
           </span>
         </div>
         <button
@@ -691,7 +698,7 @@ export default function ResultsPage() {
                 {!isCompare&&!scan.isSample&&<small>Likely identification</small>}
                 <h1>{scan.title}</h1>
                 {typeof scan.confidence === 'number' && scan.confidence < .65 && (
-                  <p>Identification is uncertain. Try a clearer photo of the label or another angle.</p>
+                  <p>{relevance.person ? 'Identification is uncertain. A name or scene description can help.' : 'Identification is uncertain. Try a clearer photo of the label or another angle.'}</p>
                 )}
                 {!scan.shoppingProducts&&<button type="button" className="btn btn-ghost" onClick={()=>navigate('/profile/intelligence',{state:{subject:scan.title}})}>Correct identification</button>}
               </div>
@@ -706,7 +713,9 @@ export default function ResultsPage() {
             {/* Content Cards Stack */}
             <div className="osee-cards-stack">
               {!answer&&!scan.isSample&&!isCompare&&<div className="result-actions">
-                {(categoryLower==='document'||categoryLower==='text'||extractedTextItem?
+                {(relevance.person && !relevance.explicitText?
+                  [['Scene context','What clues are visible in the scene?'],['Describe outfit','Describe the outfit in this image']]:
+                  categoryLower==='document'||categoryLower==='text'||extractedTextItem?
                   [['Extract text','Extract the visible text exactly'],['Summarize','Summarize this document'],['Translate','translate']]:
                   /plant|flower|tree/.test(categoryLower)?[['Care tips','How do I care for this plant?']]:
                   /math|education/.test(categoryLower)?[['Solve','Solve this question step by step'],['Practice','Give a similar practice question']]:

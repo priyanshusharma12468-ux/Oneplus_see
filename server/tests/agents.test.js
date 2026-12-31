@@ -10,6 +10,37 @@ import { VisionAgent } from '../src/agents/visionAgent.js';
 import { classifyInitialIntent, selectFollowUpAgents } from '../src/orchestrator/intentClassifier.js';
 import { AIOrchestrator } from '../src/orchestrator/orchestrator.js';
 import { eventBus } from '../src/services/eventBus.service.js';
+import {scanRelevance, usefulText} from '../../shared/scanRelevance.js';
+
+test('actor questions skip background OCR and unwanted advice even if the model suggests both', async () => {
+  const prompt = 'Who is this actor?';
+  const {data} = await new VisionAgent().execute({prompt,mode:'auto'}, {
+    generate: async () => ({parsedJson:{
+      category:'person', title:'Actor on a poster', visibleTextPresent:true,
+      practicalTips:['Focus on the eyes'], directAnswer:'Which film is this from?'
+    }})
+  });
+  assert.equal(data.category,'person');
+  assert.equal(data.directAnswer,'Which film is this from?');
+  assert.deepEqual(data.practicalTips,[]);
+  assert.ok(!selectFollowUpAgents({visionData:data,prompt}).includes(AGENT_NAMES.OCR));
+  const saved = scanRelevance({category:'general',title:'Portrait of an actor'});
+  assert.equal(saved.text,false);
+  assert.equal(saved.tips,false);
+});
+
+test('scan cards distinguish incidental text from deliberate reading and advice requests', () => {
+  assert.equal(usefulText(' n '),false);
+  assert.equal(usefulText('No text detected.'),false);
+  assert.equal(usefulText('こんにちは'),true);
+  const read = scanRelevance({category:'person',prompt:'Translate the caption'});
+  assert.ok(read.text && usefulText('山',read.explicitText));
+  assert.ok(scanRelevance({scanMode:'ocr'}).text);
+  assert.ok(scanRelevance({category:'person',prompt:'Give portrait lighting tips'}).tips);
+  assert.ok(scanRelevance({category:'plant'}).tips);
+  assert.equal(scanRelevance({category:'plant',prompt:'What species is it?'}).tips,false);
+  assert.ok(scanRelevance({category:'document'}).text);
+});
 
 function createMockAIProvider(overrides = {}) {
   return {

@@ -15,6 +15,7 @@ export const MIME_EXTENSION_MAP = {
 };
 
 export const SCAN_CATEGORIES = [
+  'person',
   'object',
   'document',
   'food',
