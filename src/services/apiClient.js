@@ -107,11 +107,12 @@ async function request(path,{onPartial,...options}) {
       headers,
     });
   } catch (err) {
+    if(err.code==='GUEST_UNAVAILABLE')throw new ApiClientError(err.message,{code:err.code,status:err.status});
     if (err.name === 'AbortError') {
       throw new ApiClientError('Analysis was cancelled.', { status: 0, code: 'ABORTED' });
     }
     throw new ApiClientError(
-      'Unable to reach the Luminous AI backend server. Verify the server is running and CORS is configured.',
+      'Unable to reach Luminous. Check your connection and try again.',
       { status: 0, code: 'NETWORK_UNAVAILABLE' }
     );
   }

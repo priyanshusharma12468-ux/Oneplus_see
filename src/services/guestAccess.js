@@ -21,9 +21,21 @@ function publish({scans,chats}){
 export function refreshUsage(base){
   if(!loading){
     const read=async()=>{
-      const response=await fetch(base+'/api/guest',{credentials:'include',cache:'no-store'});
-      if(!response.ok)throw Error('Guest access unavailable. Try signing in.');
-      publish(await response.json());
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),12000);
+      try{
+        const response=await fetch(base+'/api/guest',{credentials:'include',cache:'no-store',signal:controller.signal});
+        const data=await response.json().catch(()=>null);
+        if(!response.ok||!Number.isInteger(data?.scans)||!Number.isInteger(data?.chats)){
+          const message=response.status===429?'Too many guest sessions. Try again later or sign in.':
+            'Guest access is unavailable. Please try again later.';
+          throw Object.assign(Error(message),{code:'GUEST_UNAVAILABLE',status:response.ok?503:response.status});
+        }
+        publish(data);
+      }catch(error){
+        if(controller.signal.aborted)throw Object.assign(Error('Guest access timed out. Please try again.'),{code:'GUEST_UNAVAILABLE',status:504});
+        throw error;
+      }finally{clearTimeout(timer);}
     };
     loading=(navigator.locks?navigator.locks.request('luminous-guest',read):read()).finally(()=>{loading=null});
   }

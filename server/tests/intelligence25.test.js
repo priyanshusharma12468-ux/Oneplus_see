@@ -8,6 +8,7 @@ import {aiController} from '../src/controllers/ai.controller.js';
 import {orchestrator} from '../src/orchestrator/orchestrator.js';
 import {chatRequestSchema} from '../src/schemas/chat.schema.js';
 import {sceneChanged} from '../../src/live/frameGate.js';
+import {refreshUsage,snapshot} from '../../src/services/guestAccess.js';
 import {OcrAgent} from '../src/agents/ocrAgent.js';
 import {GeminiAIProvider} from '../src/services/aiProvider.service.js';
 import {logger} from '../src/utils/logger.js';
@@ -44,6 +45,17 @@ test('2.5 reduces static frame uploads without losing changed views',()=>{
   assert.equal(sceneChanged(a,b,8000),true);
   b.fill(96,0,160);
   assert.equal(sceneChanged(a,b,1000),true);
+});
+
+test('2.5 handles unavailable or invalid guest responses without inventing usage',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>new Response('{}',{status:503}));
+  await assert.rejects(refreshUsage(''),{code:'GUEST_UNAVAILABLE',status:503});
+  fetch.mock.mockImplementation(async()=>new Response('<html>'));
+  await assert.rejects(refreshUsage(''),{code:'GUEST_UNAVAILABLE'});
+  assert.equal(snapshot(),undefined);
+  fetch.mock.mockImplementation(async()=>Response.json({scans:1,chats:2}));
+  await refreshUsage('');
+  assert.deepEqual(snapshot(),{scans:1,chats:2});
 });
 
 test('2.5 keeps context separate from original and translated text',async()=>{
