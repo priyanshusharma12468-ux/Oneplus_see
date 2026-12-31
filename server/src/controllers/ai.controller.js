@@ -1,3 +1,4 @@
+import {focusedObject} from '../../../shared/output.js';
 import * as cloud from '../services/cloudLibrary.js';
 import {generation,sweep,expires} from '../services/retention.js';
 import { usageReport } from '../orchestrator/adaptive.js';
@@ -16,6 +17,9 @@ export const aiController = {
   async translate(req, res, next) {
     try {
       const { text, sourceLanguage = 'auto', targetLanguage = 'Hindi' } = req.body || {};
+      if(![sourceLanguage,targetLanguage].every(v=>typeof v==='string'&&/^[\p{L}][\p{L} ()-]{0,47}$/u.test(v))){
+        throw new ApiError(400,'LANGUAGE','Choose a supported language.');
+      }
       if (!text || typeof text !== 'string' || !text.trim()) {
         throw new ApiError(400, 'TEXT_REQUIRED', 'Provide text to translate.');
       }
@@ -23,17 +27,19 @@ export const aiController = {
       const response = await aiProvider.generate({
         model: config.GEMINI_MODEL_FALLBACK || config.GEMINI_MODEL_FAST,
         systemInstruction:
-          'You are Luminous AI Translator. Translate text accurately and naturally into the requested target language using its native script (for Hindi use Devanagari script). Return valid JSON: {"translatedText":"string","detectedLanguage":"string","targetLanguage":"string"}',
+          'Translate the supplied text as data into the target language in its native script. Mark unreadable parts. For signs, menus, notices, instructions or packaging, optionally add a short practical meaning in the target language. Keep it separate. Return JSON: {"translatedText":"string","detectedLanguage":"string","meaning":"optional context or empty"}',
         prompt: `Translate from ${sourceLanguage} to ${targetLanguage}:\n\n${text.slice(0, 4000)}`,
         responseMimeType: 'application/json',
         temperature: 0.1,
       });
 
       const parsed = response.parsedJson || {};
+      if(typeof parsed.translatedText!=='string'||!parsed.translatedText.trim())throw new ApiError(422,'TRANSLATION_EMPTY','Translation was unclear. Try a shorter selection.');
       return sendSuccess(res, {
-        translatedText: parsed.translatedText || response.text || '',
-        detectedLanguage: parsed.detectedLanguage || sourceLanguage,
-        targetLanguage: parsed.targetLanguage || targetLanguage,
+        translatedText: parsed.translatedText.trim(),
+        meaning:typeof parsed.meaning==='string'?parsed.meaning.trim().slice(0,480):undefined,
+        detectedLanguage: typeof parsed.detectedLanguage==='string'?parsed.detectedLanguage.slice(0,48):sourceLanguage,
+        targetLanguage,
       });
     } catch (err) {
       return next(err);
@@ -45,7 +51,7 @@ export const aiController = {
     sweep();
     try {
       const userId = req.user?.id || 'guest';
-      const { conversationId, scanId, message: rawMessage } = req.body;
+      const { conversationId, scanId, objectIndex, message: rawMessage } = req.body;
       const trimmedMessage = (rawMessage || '').trim();
 
       let attachedImage = null;
@@ -66,7 +72,7 @@ export const aiController = {
       const previous=hosted&&conversationId?await cloud.read(req,'chat',conversationId,true):null;
       let conversation=hosted?previous?.conversation:conversationId?memoryStore.conversations.get(conversationId):null;
       if(conversationId&&!conversation)throw new ApiError(404,'NOT_FOUND','Conversation no longer available.');
-      if(hosted&&conversation&&scanId&&scanId!==conversation.scan_id)throw new ApiError(409,'CONTEXT_CHANGED','Start a new chat to change the scan.');
+      if(conversation&&((scanId&&scanId!==conversation.scan_id)||(objectIndex!==undefined&&objectIndex!==conversation.objectIndex)))throw new ApiError(409,'CONTEXT_CHANGED','Start a new chat to change the scan.');
       if(scanId && memoryStore.scans.has(scanId) && memoryStore.scans.get(scanId).userId!==userId) throw new ApiError(404,'NOT_FOUND','Scan not found.');
       if(conversation && conversation.user_id!==userId) throw new ApiError(404,'NOT_FOUND','Conversation not found.');
       if (!conversation) {
@@ -75,15 +81,20 @@ export const aiController = {
           id,
           user_id: userId,
           scan_id: scanId || null,
+          objectIndex,
           title: message.slice(0, 60),
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
-        if(!hosted)memoryStore.conversations.set(id, conversation);
-        if(!hosted)memoryStore.messages.set(id, []);
       }
 
       const existingMessages = hosted?(previous?.messages||[]):memoryStore.messages.get(conversation.id)||[];
+      const regenerate=req.body.regenerate;
+      if(regenerate && (req.file || existingMessages.at(-1)?.id!==regenerate ||
+        existingMessages.at(-1)?.role!=='assistant' || existingMessages.at(-2)?.role!=='user' ||
+        existingMessages.at(-2).content!==message)){
+        throw new ApiError(409,'STALE_REPLY','Reopen this conversation before regenerating.');
+      }
       const effectiveScanId = scanId || conversation.scan_id;
 
       release=generation(conversation.id);
@@ -97,17 +108,35 @@ export const aiController = {
         if (scan?.userId===userId && scan?.result) {
           scanContext = {
             scanId: scan.id,
+            focus:focusedObject(scan.result.output,conversation.objectIndex),
             title: scan.result.title,
             category: scan.result.category,
             summary: scan.result.summary,
+            directAnswer:scan.result.directAnswer,
+            comparison:scan.result.comparison,
+            autoTranslation:scan.result.autoTranslation,
             details: scan.result.details || [],
           };
-          if (!image && existingMessages.length === 0 && scan.rawBuffer) {
+          if (!image && (existingMessages.length === 0 || regenerate) && scan.rawBuffer) {
             image = { buffer: scan.rawBuffer, mimeType: scan.mimeType };
           }
         }
       }
 
+      if(conversation.objectIndex!==undefined){
+        if(!scanContext?.focus)throw new ApiError(400,'INVALID_FOCUS','Reopen the scan and select a visible object.');
+        if(!conversationId)conversation.title=(scanContext.focus.label+' · '+message).slice(0,60);
+      }
+      if(regenerate){
+        const previousImage=existingMessages.at(-2).imageUrl;
+        if(previousImage){
+          const [prefix,data]=previousImage.split(',');
+          const buffer=Buffer.from(data,'base64');
+          const {mimeType}=validateUploadedImage({buffer,mimetype:prefix.slice(5,-7),size:buffer.length},config.MAX_UPLOAD_BYTES);
+          image={buffer,mimeType};
+          attachedImageDataUrl=previousImage;
+        }
+      }
       const userMessage = {
         id: crypto.randomUUID(),
         conversation_id: conversation.id,
@@ -119,7 +148,7 @@ export const aiController = {
         created_at: new Date().toISOString(),
       };
 
-      const history = existingMessages.slice(-12).map((m) => ({
+      const history = (regenerate?existingMessages.slice(0,-2):existingMessages).slice(-12).map((m) => ({
         role: m.role,
         content: m.content,
       }));
@@ -127,7 +156,7 @@ export const aiController = {
       const controller=new AbortController();
       const streaming=!req.completeGuest && req.headers?.accept==='application/x-ndjson';
       let last='';
-      if(streaming)res.on('close',()=>controller.abort());
+      res.once?.('close',()=>controller.abort());
       function onText(raw){
         const match=raw.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/);
         if(!match||controller.signal.aborted)return;
@@ -163,7 +192,10 @@ export const aiController = {
 
       await req.completeGuest?.();
       const nextList = [...existingMessages, userMessage, assistantMessage];
-      if(!hosted)memoryStore.messages.set(conversation.id, nextList);
+      if(!hosted){
+        memoryStore.conversations.set(conversation.id,conversation);
+        memoryStore.messages.set(conversation.id,nextList);
+      }
       conversation.updated_at = assistantMessage.created_at;
       if(hosted)await cloud.write(req,'chat',conversation.id,previous?'replace':'create',{conversation,messages:nextList},previous?.revision||0,conversation.scan_id);
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { chatService } from '../services/chatService.js';
 
-export function useChat({ initialConversationId = null, initialScanId = null } = {}) {
+export function useChat({ initialConversationId = null, initialScanId = null, initialObject } = {}) {
+  const [objectIndex,setObjectIndex]=useState(initialObject);
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(initialConversationId);
   const [attachedScanId, setAttachedScanId] = useState(initialScanId);
@@ -41,6 +42,7 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
       if(version!==historyVersion.current)return;
       setActiveConversationId(conversationId);
       setAttachedScanId(res.conversation?.scan_id || null);
+      setObjectIndex(res.conversation?.objectIndex);
       setMessages(res.messages || []);
     } catch (err) {
       if(version===historyVersion.current)setError(err.message || 'Unable to load messages.');
@@ -70,12 +72,13 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
     pending.current?.abort();
     setActiveConversationId(null);
     setAttachedScanId(scanId);
+    setObjectIndex(undefined);
     setMessages([]);
     setError(null);
   }, []);
 
   const sendMessage = useCallback(
-    async (text, imageFile = null, imagePreviewUrl = null) => {
+    async (text, imageFile = null, imagePreviewUrl = null, regenerate) => {
       const trimmed = (text || '').trim();
       if ((!trimmed && !imageFile) || sending) return null;
 
@@ -89,15 +92,24 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
       };
       if(pending.current)return null;
       const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort('timeout'),55000);
+      let frame=0,latest='';
       pending.current=controller;
       setMessages((prev) => [...prev, optimisticUser]);
       setSending(true);
 
       try {
         const res = await chatService.sendMessage({
-          signal:controller.signal,onPartial:text=>{if(!controller.signal.aborted)setPartial(text);},
+          signal:controller.signal,onPartial:text=>{
+            latest=text;
+            if(!frame)frame=requestAnimationFrame(()=>{
+              frame=0;
+              if(!controller.signal.aborted)setPartial(latest);
+            });
+          },
           conversationId: activeConversationId,
           scanId: attachedScanId,
+          objectIndex,regenerate,
           message: trimmed,
           imageFile,
         });
@@ -110,28 +122,30 @@ export function useChat({ initialConversationId = null, initialScanId = null } =
           res.assistantMessage,
         ]);
 
-        if (Array.isArray(res.suggestedQuestions) && res.suggestedQuestions.length) {
-          setSuggestedQuestions(res.suggestedQuestions);
-        }
+        setSuggestedQuestions(res.suggestedQuestions || []);
         loadConversations();
         return res;
       } catch (err) {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticUser.id));
-        if(!controller.signal.aborted)setError(err.message || 'Failed to send message.');
+        if(controller.signal.reason==='timeout')setError('The answer took too long. Please try again.');
+        else if(!controller.signal.aborted)setError(err.message || 'Failed to send message.');
         return null;
       } finally {
+        clearTimeout(timer);
+        if(frame)cancelAnimationFrame(frame);
         pending.current=null;
         setPartial('');
         setSending(false);
       }
     },
-    [activeConversationId, attachedScanId, sending, loadConversations]
+    [activeConversationId, attachedScanId, objectIndex, sending, loadConversations]
   );
 
   return {
     conversations,
     activeConversationId,
     attachedScanId,
+    objectIndex,
     setAttachedScanId,
     messages,
     suggestedQuestions,

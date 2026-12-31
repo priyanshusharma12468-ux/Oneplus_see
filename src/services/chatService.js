@@ -5,7 +5,7 @@ export const chatService = {
   sendMessage(options) {
     return intelligentRequest('chat', options.message || '', intelligence => chatService.send({...options,intelligence}));
   },
-  async send({ intelligence, onPartial,signal, conversationId = null, scanId = null, message = '', imageFile = null }) {
+  async send({ intelligence, onPartial,signal, conversationId = null, scanId = null, objectIndex, regenerate, message = '', imageFile = null }) {
     const stream={signal,onPartial,headers:{Accept:'application/x-ndjson'}};
     if (imageFile) {
       const formData = new FormData();
@@ -14,6 +14,7 @@ export const chatService = {
       formData.append('message', message || '');
       if (conversationId) formData.append('conversationId', conversationId);
       if (scanId) formData.append('scanId', scanId);
+      if (objectIndex!==undefined) formData.append('objectIndex',String(objectIndex));
 
       return apiFetch('/api/chat', {
         method: 'POST',
@@ -23,7 +24,7 @@ export const chatService = {
 
     return apiFetch('/api/chat', {
       method: 'POST',
-      ...stream,body: JSON.stringify({ conversationId, scanId, message, intelligence }),
+        ...stream,body: JSON.stringify({ conversationId, scanId, objectIndex, regenerate, message, intelligence }),
     });
   },
 

@@ -442,6 +442,7 @@ export default function ResultsPage() {
         data: {
           targetLanguage: res.targetLanguage || targetLanguage,
           translated: res.translatedText || '',
+          meaning: res.meaning,
         },
       });
     } catch (err) {
@@ -492,6 +493,7 @@ export default function ResultsPage() {
   const question=(scan.prompt || scan.exercise?.question || '').trim();
   const answer=question && (scan.exercise?.answer || scan.directAnswer?.trim() || 'There is no direct answer for this image. Check the details below or ask a follow-up.');
   const [intent]=scanIntent(question);
+  const focusObject=scan.isSample?undefined:index=>navigate('/chat?scanId='+encodeURIComponent(currentScanKey)+'&object='+index);
   const comparison = scan.comparison || null;
   const isCompare = Boolean(comparison);
   const isFood = !isCompare && (categoryLower === 'food' || Boolean(scan.nutritionProfile));
@@ -593,6 +595,7 @@ export default function ResultsPage() {
           <p style={{ fontSize: 14, lineHeight: 1.58, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
             {translationResult.translated}
           </p>
+          {translationResult.meaning&&<p dir="auto"><strong>Context · </strong>{translationResult.meaning}</p>}
         </div>
       )}
     </section>
@@ -662,13 +665,13 @@ export default function ResultsPage() {
                 {scan.imageUrl?<img src={scan.imageUrl} alt="Original scan" width="48" height="48"/>:<Sparkles size={17} aria-hidden="true"/>}
                 <span dir="auto">{scan.title&&scan.title!==question&&<strong>{scan.title}</strong>}{question}</span>
               </div>
-              <AdaptiveAnswer highlight id={currentScanKey} question={question} answer={answer} output={scan.output}
+              <AdaptiveAnswer highlight onFocusObject={focusObject} id={currentScanKey} question={question} answer={answer} output={scan.output}
                 sources={scan.sources} images={[scan.imageUrl,scan.secondImageUrl]}/>
               <AnswerTools restoring={Boolean(resumeRow)} output={scan.output} responseId={currentScanKey} sources={scan.sources} key={currentScanKey} question={question} answer={answer} metadata={scan.exercise?{practice:true}:undefined} suggestions={scan.suggestedQuestions||[]}
                 onAsk={q=>navigate('/chat?scanId='+encodeURIComponent(currentScanKey)+'&auto=1&q='+encodeURIComponent((q+' — '+question).slice(0,3900)))}/>
             </section>}
 
-            {!answer&&scan.output?.blocks?.length>0&&<AdaptiveAnswer id={currentScanKey} question={question||'Identify this'}
+            {!answer&&scan.output?.blocks?.length>0&&<AdaptiveAnswer onFocusObject={focusObject} id={currentScanKey} question={question||'Identify this'}
               answer="" output={scan.output} images={[scan.imageUrl,scan.secondImageUrl]}/>}
 
             <details className="original-context" open={!answer}>

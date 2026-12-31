@@ -1,8 +1,10 @@
 import { generationLimits } from '../orchestrator/adaptive.js';
+import {boundary} from '../orchestrator/intelligence.js';
 import { GoogleGenAI } from '@google/genai';
 import { MODEL_PRICING_PER_MILLION } from '../config/constants.js';
 import { config } from '../config/env.js';
 import { ApiError } from '../utils/apiError.js';
+import {logger} from '../utils/logger.js';
 
 function estimateCostUsd(model, inputTokens = 0, outputTokens = 0) {
   const pricing = MODEL_PRICING_PER_MILLION[model] || MODEL_PRICING_PER_MILLION['gemini-2.5-flash'];
@@ -192,13 +194,35 @@ export class GeminiAIProvider {
   async *shoppingStream({model,systemInstruction,prompt,signal}) {
     if (!this.client) throw new ApiError(503,'AI_PROVIDER_NOT_CONFIGURED','Gemini is not configured.');
     const stream=await this.client.models.generateContentStream({
-      model,contents:prompt,config:{systemInstruction,temperature:0,maxOutputTokens:9000,
+      model,contents:prompt,config:{systemInstruction:boundary+' '+systemInstruction,temperature:0,maxOutputTokens:9000,
         abortSignal:AbortSignal.any([signal,AbortSignal.timeout(50000)])}
     });
     for await (const part of stream) if(part.text) yield part.text;
   }
 
-  async generate({
+  async generate(options) {
+    const start=performance.now();
+    let firstTokenMs,usage;
+    try{
+      const result=await this.generateResponse({...options,onText:options.onText?text=>{
+        if(text && firstTokenMs===undefined)firstTokenMs=Math.round(performance.now()-start);
+        options.onText(text);
+      }:undefined});
+      usage=result.usage;
+      return result;
+    }finally{
+      if(process.env.LUMINOUS_AI_METRICS==='true'){
+        logger.info('ai_request',{
+          kind:options.shopping?'shopping':options.learning?'learning':options.useSearchGrounding?'research':
+            options.image||options.images?.length?'vision':'text',
+          success:Boolean(usage),durationMs:Math.round(performance.now()-start),firstTokenMs,
+          inputTokens:usage?.inputTokens,outputTokens:usage?.outputTokens,estimatedCostUsd:usage?.estimatedCostUsd,
+        });
+      }
+    }
+  }
+
+  async generateResponse({
     model = config.GEMINI_MODEL_FAST,
     systemInstruction,
     prompt,
@@ -244,7 +268,7 @@ export class GeminiAIProvider {
     ];
 
     const generationConfig = {
-      systemInstruction,
+      systemInstruction:boundary+' '+(systemInstruction||''),
       temperature,
     };
 

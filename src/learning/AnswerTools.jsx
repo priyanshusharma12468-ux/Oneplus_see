@@ -36,7 +36,7 @@ function useActivity(task,question,answer,revision){
   return response?.task===task&&response.revision===revision?response.result:null;
 }
 
-export default function AnswerTools({restoring=false,question,answer,metadata,output,sources,responseId,onAsk,suggestions=[],active=true,hasTool=false}){
+export default function AnswerTools({restoring=false,question,answer,metadata,output,sources,responseId,onAsk,onRegenerate,suggestions=[],active=true,hasTool=false}){
   const [check,setCheck]=useState(null);
   useEffect(()=>{
     let active=true;
@@ -146,7 +146,8 @@ export default function AnswerTools({restoring=false,question,answer,metadata,ou
       <summary>More actions</summary>
       <div>
         {typeof window.SpeechSynthesisUtterance==='function'&&<button type="button" onClick={speak}>{reading?'Stop reading':'Read aloud'}</button>}
-        {question&&onAsk&&<button type="button" onClick={()=>ask(question)}>Regenerate</button>}
+        <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(answer);setNotice('Copied');}catch{setNotice('Copy unavailable. Select the answer to copy it.');}}}>Copy answer</button>
+        {question&&onAsk&&<button type="button" onClick={onRegenerate||(()=>ask(question))}>Regenerate</button>}
         <button type="button" aria-pressed={!!entry?.liked} onClick={()=>save({liked:!entry?.liked})}>{entry?.liked?'Unlike':'Like'}</button>
         <button type="button" aria-pressed={!!entry?.flagged} onClick={()=>save({flagged:!entry?.flagged})}>{entry?.flagged?'Remove flag':'Flag as incorrect locally'}</button>
 

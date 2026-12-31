@@ -1,5 +1,5 @@
 import {unique} from '../../../shared/recommendations.js';
-import { plan, compactHistory } from './adaptive.js';
+import { routeRequest } from './intelligence.js';
 import { AGENT_NAMES, EXECUTION_STAGES, SCAN_CATEGORIES } from '../config/constants.js';
 import { VisionAgent } from '../agents/visionAgent.js';
 import { OcrAgent } from '../agents/ocrAgent.js';
@@ -11,7 +11,7 @@ import { ChatAgent } from '../agents/chatAgent.js';
 import { structuredAnalysisSchema } from '../schemas/agent.schema.js';
 import { eventBus } from '../services/eventBus.service.js';
 import { ApiError } from '../utils/apiError.js';
-import { classifyInitialIntent, selectFollowUpAgents } from './intentClassifier.js';
+import { selectFollowUpAgents } from './intentClassifier.js';
 
 const BUYABLE_CATEGORIES = new Set(['product', 'electronics', 'fashion', 'book', 'medicine']);
 const NON_BUYABLE_TITLE_RE = /^(blank image|solid .*color|visual subject|visual analysis|screenshot|selfie|landscape)$/i;
@@ -122,7 +122,7 @@ export class AIOrchestrator {
       });
     }
 
-    const { intent, primaryAgents } = classifyInitialIntent({ prompt, mode });
+    const { intent, primaryAgents, strategy } = routeRequest(prompt, mode, intelligence);
     const context = {
       scanId,
       userId,
@@ -130,7 +130,7 @@ export class AIOrchestrator {
       image,
       secondImage,
       translationTarget: mode === 'auto' ? translationTarget : undefined,
-      strategy: plan(prompt, mode, intelligence),
+      strategy,
       guidance,
       prompt,
       mode,
@@ -304,14 +304,15 @@ export class AIOrchestrator {
     image = null,
     aiProvider = null,
   }) {
+    const route = routeRequest(message,'chat',intelligence,history);
     const context = {
       userId,
       conversationId,
       scanId: scanContext?.scanId || null,
       scanContext,
-      history: compactHistory(history),
+      history: route.history,
       onText,signal,
-      strategy: plan(message, "chat", intelligence),
+      strategy: route.strategy,
       message,
       image,
       visitedAgents: new Set(),

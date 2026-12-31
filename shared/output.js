@@ -19,7 +19,13 @@ const coordinate=z.number().int().min(0).max(1000);
 const regions=z.object({kind:z.literal('regions'),title,objects:z.array(z.object({
   label:title,description:text,box:z.tuple([coordinate,coordinate,coordinate,coordinate])
     .refine(([top,left,bottom,right])=>bottom>top&&right>left)
-}).strict()).min(2).max(6)}).strict();
+}).strict()).min(2).max(6)}).strict().refine(({objects}) =>
+  new Set(objects.map(o=>o.box.join(','))).size===objects.length);
+
+export function focusedObject(output,index){
+  if(!Number.isInteger(index)||index<0||index>5)return null;
+  return readOutput(output,'Identify this',true)?.blocks.find(b=>b.kind==='regions')?.objects[index] || null;
+}
 const block=z.union([list,table,note,media,regions]);
 export const regionGuide=' For multiple clearly visible objects in the first photo only, optionally include output:{intent:"recognition",depth:"standard",blocks:[{kind:"regions",title:"Objects",objects:[{label,description,box:[top,left,bottom,right]}]}]}. Use 2-6 distinct grounded detections with integer image coordinates normalized 0 to 1000. Omit if unsure.';
 const depth=z.enum(['quick','standard','detailed']);
@@ -60,6 +66,7 @@ export function planOutput(question,raw,{photo=false,style}={}){
     if(!item||typeof item!=='object'||typeof item.kind!=='string')continue;
     const valid=block.safeParse(item);
     if(valid.success){
+      if(item.kind==='regions' && blocks.some(b=>b.kind==='regions'))continue;
       if(['photo','regions'].includes(item.kind)&&!photo)continue;
       const content=JSON.stringify(valid.data);
       if(/(?:https?:|javascript:|data:|<script)/i.test(content))continue;

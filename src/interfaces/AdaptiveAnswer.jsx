@@ -71,7 +71,10 @@ function Plot({data,stateKey}){
 function Checklist({items,stateKey}){
   const [owner]=useState(currentOwner);
   const [checked,set]=useState(()=>readMind().checks?.find(c=>c.id===stateKey)?.values||[]);
-  return items.map(([label,description],i)=><label key={i}>
+  const done=items.filter((_,i)=>checked.includes(i)).length;
+  return <><small aria-live="polite">{done} of {items.length} completed</small>
+    <progress aria-label="Checklist progress" value={done} max={items.length} style={{width:'100%',accentColor:'var(--accent-lens)'}}/>
+    {items.map(([label,description],i)=><label key={i}>
     <input type="checkbox" checked={checked.includes(i)} onChange={e=>{
       const values=e.target.checked?[...checked,i]:checked.filter(n=>n!==i);
       set(values);
@@ -79,7 +82,7 @@ function Checklist({items,stateKey}){
       try{updateMind(s=>{s.checks=[{id:stateKey,values,time:Date.now()},...(s.checks||[]).filter(c=>c.id!==stateKey)].slice(0,40);});}
       catch{/* Keep controls functional in private browsing. */}
     }}/><span><b>{label}</b> {description}</span>
-  </label>);
+  </label>)}</>;
 }
 
 export function PhotoStrip({images}){
@@ -102,9 +105,9 @@ export function PhotoStrip({images}){
   </div>;
 }
 
-function Regions({data,image}){
+function Regions({data,image,onFocusObject}){
   const [index,select]=useState(0);
-  const item=data.objects[index];
+  const item=data.objects[index] || data.objects[0];
   const [top,left,bottom,right]=item.box;
   if(!/^(data:image\/(jpeg|jpg|webp|png);base64,|blob:)/i.test(image))return null;
   return <section className="response-block response-regions">
@@ -116,13 +119,14 @@ function Regions({data,image}){
     <small>Estimated locations in your photo</small>
     {data.objects.map((o,i)=><button key={i} aria-pressed={index===i} onClick={()=>select(i)}>{o.label}</button>)}
     <p aria-live="polite">{item.description}</p>
+    {onFocusObject&&<button type="button" className="ui-action" onClick={()=>onFocusObject(index)}>Ask about {item.label}</button>}
   </section>;
 }
 
-function Block({data,images,stateKey}){
+function Block({data,images,stateKey,onFocusObject}){
   const {kind,title,items,text}=data;
   if(['function','diagram','chart'].includes(kind))return <Plot data={data} stateKey={stateKey}/>;
-  if(kind==="regions")return <Regions data={data} image={images[0]}/>;
+  if(kind==="regions")return <Regions data={data} image={images[0]} onFocusObject={onFocusObject}/>;
   if(kind==='explanation')return <details><summary>{title}</summary><MarkdownText content={text}/></details>;
   return <section className={'response-block response-'+kind}>
     {['estimate','uncertain','recommendation'].includes(kind)&&<small>{kind}</small>}
@@ -135,7 +139,7 @@ function Block({data,images,stateKey}){
   </section>;
 }
 
-export const AdaptiveAnswer=memo(function AdaptiveAnswer({answer,question='',output,id,sources,images=[],highlight=false}){
+export const AdaptiveAnswer=memo(function AdaptiveAnswer({answer,question='',output,id,sources,images=[],highlight=false,onFocusObject}){
   const plan=readOutput(output,question,images.some(Boolean));
   const links=evidence(sources);
   const split=plan&&plan.depth!=='detailed'&&answer.length>650&&!answer.includes('```')?answer.indexOf('\n\n'):-1;
@@ -147,7 +151,7 @@ export const AdaptiveAnswer=memo(function AdaptiveAnswer({answer,question='',out
         <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" aria-label={s.title}>[{i+1}] </a>)}
     </div>}
     {split>0&&<details><summary>Read more</summary><MarkdownText content={answer.slice(split+2)}/></details>}
-    {plan?.blocks.map((data,i)=><Guard key={i}><Block data={data} images={images} stateKey={id?id+':'+i:null}/></Guard>)}
+    {plan?.blocks.map((data,i)=><Guard key={id+':'+i}><Block data={data} images={images} onFocusObject={onFocusObject} stateKey={id?id+':'+i:null}/></Guard>)}
     <Sources sources={links}/>
   </div>;
 });

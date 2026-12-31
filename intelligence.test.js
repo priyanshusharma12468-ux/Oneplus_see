@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setOwner } from './src/utils/identity.js';
+import { setOwner, scoped } from './src/utils/identity.js';
 import { answerPreferences, improvementProposals, readMind, remember, retrieve, mergeMatches, feedback, intelligentRequest, modeUsed, suggestion, updateMind, resetMind } from './src/services/intelligence.js';
 import { classify, compactHistory, generationLimits, intelligenceField, plan, surveyQuestion } from './server/src/orchestrator/adaptive.js';
 import { memoryController, memoryRequest } from './server/src/controllers/memory.js';
@@ -11,6 +11,22 @@ globalThis.window={localStorage:{
   getItem:key=>rows.get(key),setItem:(key,value)=>rows.set(key,value),removeItem:key=>rows.delete(key),
 }};
 setOwner('first');
+
+test('private sessions do not recall, learn or advance surveys',async()=>{
+  setOwner('private-test');
+  try{
+    rows.set(scoped('osee_user_preferences'),JSON.stringify({privateSession:true}));
+    updateMind(s=>{s.enabled=s.learn=s.surveys=true;s.scanProgress=1;remember(s,'scan','Watch','Blue watch');});
+    const before=readMind();
+    modeUsed('inside');
+    await intelligentRequest('scan','watch',async options=>{
+      assert.equal(options.survey,false);
+      assert.deepEqual(options.memories,[]);
+      return {scanId:'next',title:'Watch',summary:'Gold watch'};
+    });
+    assert.deepEqual(readMind(),before);
+  }finally{rows.clear();setOwner('first');}
+});
 
 test('intent selects a bounded plan and fallback model gets its own thinking settings',()=>{
   for(const [q,expected] of [['What is this','instant'],['translate this','fast'],['explain photosynthesis','balanced'],['derive a formula','deep'],['latest news','research'],['verify this','verification']]){

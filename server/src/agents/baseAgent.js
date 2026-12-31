@@ -44,6 +44,7 @@ export class BaseAgent {
         {
           maxRetries: options.maxRetries ?? config.AGENT_MAX_RETRIES,
           shouldRetry: (err) => {
+            if(context.signal?.aborted || err?.name==='AbortError')return false;
             if (
               err?.code === 'AI_PROVIDER_NOT_CONFIGURED' ||
               err?.code === 'AI_PROVIDER_AUTH_ERROR' ||

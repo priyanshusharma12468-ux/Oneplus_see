@@ -1,5 +1,7 @@
 import {apiFetch} from '../services/apiClient.js';
 import {currentOwner} from '../utils/identity.js';
+import {quality} from '../performance/engine.js';
+import {sceneChanged} from './frameGate.js';
 
 const endpoint='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
 const stop=stream=>stream?.getTracks().forEach(track=>track.stop());
@@ -14,6 +16,11 @@ export function startLive(video,update,fail){
   let question='',answer='',newTurn=true;
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('2d');
+  const probe=document.createElement('canvas');
+  probe.width=24;
+  probe.height=16;
+  const sample=probe.getContext('2d',{willReadFrequently:true});
+  let previous=null,lastSent=0;
 
   function interrupt(){
     for(const source of sources){source.onended=null;source.stop();}
@@ -23,6 +30,7 @@ export function startLive(video,update,fail){
   function close(){
     if(closed)return;
     closed=true;
+    previous=null;
     clearTimeout(timeout);
     clearInterval(interval);
     controller.abort();
@@ -61,8 +69,11 @@ export function startLive(video,update,fail){
     next+=buffer.duration;
   }
   function send(input){
-    if(ready&&!closed&&socket.readyState===1&&socket.bufferedAmount<262144)
+    if(ready&&!closed&&!document.hidden&&socket.readyState===1&&socket.bufferedAmount<262144){
       socket.send(JSON.stringify({realtimeInput:input}));
+      return true;
+    }
+    return false;
   }
   async function enableCamera(){
     try{
@@ -82,6 +93,7 @@ export function startLive(video,update,fail){
     }
   }
   function pauseCamera(){
+    previous=null;
     stop(camera);
     camera=null;
     video.srcObject=null;
@@ -92,7 +104,16 @@ export function startLive(video,update,fail){
     if(document.hidden||currentOwner()!==owner)return error('Live stopped for privacy.');
     if(!ready||!camera||encoding||video.readyState<2||socket.bufferedAmount>65536)return;
     const stream=camera;
-    const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));
+    const saver=quality().battery==='Low'||navigator.connection?.saveData;
+    const elapsed=performance.now()-lastSent;
+    if(saver&&previous&&elapsed<1900)return;
+    let pixels;
+    if(sample && import.meta.env.VITE_LIVE_SCENE_GATE!=='false'){
+      sample.drawImage(video,0,0,probe.width,probe.height);
+      pixels=sample.getImageData(0,0,probe.width,probe.height).data;
+      if(!sceneChanged(previous,pixels,elapsed))return;
+    }
+    const scale=Math.min(1,(saver?480:640)/Math.max(video.videoWidth,video.videoHeight));
     canvas.width=Math.round(video.videoWidth*scale);
     canvas.height=Math.round(video.videoHeight*scale);
     context.drawImage(video,0,0,canvas.width,canvas.height);
@@ -102,7 +123,11 @@ export function startLive(video,update,fail){
       const reader=new FileReader();
       reader.onloadend=()=>{
         encoding=false;
-        if(reader.result&&camera===stream&&!closed)send({video:{mimeType:'image/jpeg',data:reader.result.split(',')[1]}});
+        if(reader.result&&camera===stream&&!closed&&owner===currentOwner()&&
+          send({video:{mimeType:'image/jpeg',data:reader.result.split(',')[1]}})){
+          previous=pixels;
+          lastSent=performance.now();
+        }
       };
       reader.readAsDataURL(blob);
     },'image/jpeg',0.72);

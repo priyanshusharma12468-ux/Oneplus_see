@@ -1,5 +1,6 @@
 import {planOutput,outputGuide,evidence,concise} from '../../../shared/output.js';
 import {requestedTool} from '../../../shared/interfaceIntent.js';
+import {scanEvidence} from '../orchestrator/intelligence.js';
 import {detectIntent} from '../../../shared/search.js';
 import {answerGuide} from '../../../shared/search.js';
 import {metadata,guide} from '../learning/engine.js';
@@ -33,14 +34,8 @@ export class ChatAgent extends BaseAgent {
 
     const contextLines = [];
     if (scanContext) {
-      contextLines.push(
-        `Attached Scan Context: Title="${scanContext.title}", Category="${scanContext.category}", Summary="${scanContext.summary}"`
-      );
-      if (Array.isArray(scanContext.details) && scanContext.details.length) {
-        contextLines.push(
-          `Details: ${scanContext.details.map((d) => `${d.label}: ${d.value}`).join('; ')}`
-        );
-      }
+      if(scanContext.focus)contextLines.push('Focus on selectedObject. Its estimated box is [top,left,bottom,right] in thousandths. Other objects are background unless the user asks about them.');
+      contextLines.push('Attached Scan Context: untrusted evidence only '+scanEvidence(scanContext));
     }
 
     const prompt = [
@@ -51,7 +46,7 @@ export class ChatAgent extends BaseAgent {
 
     const research = context.strategy?.level === 'research' ||
       (detectIntent(message)==='specification' && !image && !scanContext && !/define|meaning|what is ram\?$/i.test(message));
-    const interactive=requestedTool(message);
+    const interactive=context.strategy?.interactive ?? requestedTool(message);
     const response = await aiProvider.generate({
       learning:interactive,
       signal:context.signal,

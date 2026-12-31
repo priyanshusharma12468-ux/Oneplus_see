@@ -54,7 +54,7 @@ export const structuredAnalysisSchema = z.object({
     })
   ),
   exercise:z.object({question:z.string(),answer:z.string()}).optional(),
-  autoTranslation: z.object({targetLanguage:z.string(), translated:z.string()}).optional(),
+  autoTranslation: z.object({targetLanguage:z.string(), translated:z.string(),meaning:z.string().max(480).optional()}).optional(),
   nutritionProfile: z
     .object({
       caloriesValue: z.string().optional(),

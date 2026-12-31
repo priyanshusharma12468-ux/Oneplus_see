@@ -45,7 +45,7 @@ export function SettingsHome({prefs}){
       <Link to="/settings/custom"><PanelArt name="space" height={234} alt="Your space. Every detail, tailored to you."/></Link>
       <section><h2>Your experience</h2><div className="pref-grid">{categories.slice(0,4).map(item=><SettingLink key={item[0]} item={item} tile/>)}</div></section>
       <section><h2>Manage Luminous</h2><div className="account-glass">{[categories[9],...categories.slice(4,9)].map(item=><SettingLink key={item[0]} item={item}/>)}</div></section>
-      <footer className="pref-foot">Luminous 2.0 · Designed for discovery</footer>
+      <footer className="pref-foot">Luminous 2.5 · See more. Understand deeper.</footer>
     </>}
   </>;
 }

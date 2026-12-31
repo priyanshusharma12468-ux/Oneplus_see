@@ -36,6 +36,7 @@ function formatInMemoryScan(record) {
     sources: record.result?.sources || [],
     exercise:record.result?.exercise,
     autoTranslation: record.result?.autoTranslation,
+    buyInfo:record.result?.buyInfo,
     nutritionProfile: record.result?.nutritionProfile || null,
     safetyPrecautions: record.result?.safetyPrecautions || [],
     practicalTips: record.result?.practicalTips || [],
@@ -144,6 +145,7 @@ export const scanController = {
 
       const responsePayload = {
         ...result,
+        intent,scanMode:scanRecord.scanMode,
         intelligence:{survey, reasoning, tokens:usageReport(logs)},
         prompt: scanRecord.prompt,
         scanId,

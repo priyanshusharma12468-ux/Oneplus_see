@@ -44,7 +44,6 @@ export function errorMiddleware(err, req, res, next) {
   logger.error('unhandled_server_error', {
     requestId: req.requestId,
     name: err?.name || 'Error',
-    stack: process.env.NODE_ENV === 'development' ? err?.stack : undefined,
   });
 
   return sendError(res, {

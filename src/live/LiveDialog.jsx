@@ -63,7 +63,7 @@ export default function LiveDialog({onExit,onCapture}){
       {!phase?<section className="live-intro">
         <AudioLines size={50}/>
         <h2>Talk about what you see</h2>
-        <p>Live shares your microphone and one camera frame per second with Gemini. You can mute or pause either at any time. Current questions may use Google Search.</p>
+        <p>Live shares your microphone and up to one camera frame per second with Gemini. You can mute or pause either at any time. Current questions may use Google Search.</p>
         <p>Follow-ups stay in this session. Leaving the page ends it.</p>
         {error&&<p role="alert">{error}</p>}
         <button onClick={begin}>{error?'Try again':'Start Live'}</button>

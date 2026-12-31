@@ -3,7 +3,7 @@ import {Feedback} from '../components/Controls.jsx';
 import {loadUserPreferences} from '../utils/preferences.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
 import {dismiss,activityId} from '../personal/activity.js';
-import {concise} from '../../shared/output.js';
+import {concise,focusedObject} from '../../shared/output.js';
 import {lazy,Suspense} from 'react';
 import {requestedTool,revision,textOnly} from '../../shared/interfaceIntent.js';
 import AskVoice from '../live/AskVoice.jsx';
@@ -64,7 +64,7 @@ export default function ChatPage() {
     attachedScanId,
     messages,
     suggestedQuestions,
-    sending,partial,cancel,
+    sending,partial,cancel,objectIndex,
     error,
     sendMessage,
     loadConversationMessages,
@@ -72,6 +72,7 @@ export default function ChatPage() {
   } = useChat({
     initialConversationId: conversationId || null,
     initialScanId,
+    initialObject:initialScanId && /^[0-5]$/.test(searchParams.get('object')) ? Number(searchParams.get('object')) : undefined,
   });
 
   const template=searchParams.get('tool');
@@ -120,9 +121,11 @@ export default function ChatPage() {
 
   const attachedScan = attachedScanId && (fetchedScan?.scanId || fetchedScan?.id)===attachedScanId ? fetchedScan : null;
   const empty = !messages.length && !sending;
+  const focus=focusedObject(attachedScan?.output,objectIndex);
   const starter=empty&&template;
   const unclear = /underexposed|blank image|too dark|unidentifiable/i.test(attachedScan?.title || '');
-  const prompts = empty ? (unclear ? photoPrompts : attachedScanId ? scanPrompts : ["Explain a topic in simple terms","Help me compare two products","Create a study plan"]) : suggestedQuestions;
+  const prompts = empty ? (focus ? ['What is this object used for?', 'What details can you confirm?', 'How does it relate to the other objects?'] :
+    unclear ? photoPrompts : attachedScanId ? scanPrompts : ["Explain a topic in simple terms","Help me compare two products","Create a study plan"]) : suggestedQuestions;
   const suggestions = <div className="ask-ideas" aria-label="Suggested questions">
     {prompts.map((question,index)=>{
       const Icon=ideas[index % ideas.length];
@@ -263,7 +266,7 @@ export default function ChatPage() {
               className="ask-context"
             >
               {attachedScan.imageUrl ? <img src={attachedScan.imageUrl} alt=""/> : <ImageIcon size={22}/>}
-              <span><small>Current scan</small><strong>{attachedScan.title}</strong></span>
+              <span><small>{focus?'Selected object':'Current scan'}</small><strong>{focus?.label||attachedScan.title}</strong></span>
               <span>View <ChevronRight size={15}/></span>
             </button>
           )}
@@ -288,6 +291,7 @@ export default function ChatPage() {
             {!sending && messages.at(-1)?.role==='assistant' && <AnswerTools restoring={restoring} key={messages.at(-1).id}
               output={reply.metadata?.output} sources={reply.metadata?.sources} responseId={reply.id} hasTool={wantsTool} question={messages.at(-2)?.content||''} answer={messages.at(-1).content}
               metadata={messages.at(-1).metadata?.learning} suggestions={messages.at(-1).metadata?.suggestedQuestions||suggestedQuestions}
+              onRegenerate={()=>{followLatest.current=true;sendMessage(question,null,null,reply.id);}}
               onAsk={q=>{followLatest.current=true;sendMessage(q);}}/>}
             {!concise(question) && messages.at(-1)?.metadata?.productQuery && <SmartBuy key={messages.at(-1).id}
               product={messages.at(-1).metadata.productQuery}/>}

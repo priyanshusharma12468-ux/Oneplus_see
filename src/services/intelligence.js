@@ -102,6 +102,7 @@ export function retrieve(state, query) {
 
 export function modeUsed(mode) {
   try {
+    if(loadUserPreferences().privateSession)return;
     const state = readMind();
     if (state.learn) updateMind(s=>{ s.modes[mode]=(s.modes[mode]||0)+1; });
   } catch { /* Storage must never block the camera. */ }
@@ -161,6 +162,12 @@ export function answerPreferences(state,style=loadUserPreferences().explanationS
 
 export async function intelligentRequest(kind, query, send) {
   const owner = currentOwner();
+  const prefs=loadUserPreferences();
+  if(prefs.privateSession){
+    const result=await send({memories:[],survey:false,reasoning:readMind().reasoning,style:prefs.explanationStyle,presentation:aiDefaults(prefs)});
+    if(owner!==currentOwner())throw new Error('Account changed.');
+    return result;
+  }
   const state = readMind();
   const start = performance.now();
   let memories = retrieve(state, query);
@@ -175,6 +182,7 @@ export async function intelligentRequest(kind, query, send) {
     finally { clearTimeout(timeout); }
     if (currentOwner()!==owner) throw new Error('Account changed.');
   }
+  if(loadUserPreferences().privateSession)throw new Error('Privacy settings changed. Please try again.');
   const survey = kind === 'scan' && state.surveys && state.scanProgress === 1;
   if(kind==='chat'&&state.enabled&&state.format){
     memories=[{kind:'preference',text:'Preferred explanation style when relevant: '+state.format},...memories].slice(0,3);
@@ -187,7 +195,7 @@ export async function intelligentRequest(kind, query, send) {
     return result;
   } finally {
     // Always recheck consent after async work. A late result cannot recreate a cleared profile.
-    if (owner === currentOwner() && (state.enabled || state.learn || state.surveys)) {
+    if (owner === currentOwner() && !loadUserPreferences().privateSession && (state.enabled || state.learn || state.surveys)) {
       try {
         const current = readMind();
         if ((state.enabled && current.enabled) || (state.learn && current.learn) ||

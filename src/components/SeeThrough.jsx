@@ -279,7 +279,7 @@ function Explorer({ subject, photo, onClose, scan360 }) {
           <div><small>Your photo</small><h2>{name || model.name}</h2><p>{subject.visible}</p></div>
         </div>
         <LessonCard icon={Waypoints} label="How it works">{model.flow}</LessonCard>
-        <p className="st-boundary">This guide shows a typical design. The parts and materials inside your object may differ.</p>
+        <p className="st-boundary">AI illustration of a possible internal design. The camera cannot see inside your object. Parts and materials may differ.</p>
         <div className="st-chapter" aria-live="polite">
           <small>Part {focus+1} of {model.parts.length}</small>
           <h3>{part.name}</h3>

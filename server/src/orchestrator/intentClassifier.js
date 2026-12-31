@@ -82,6 +82,7 @@ export function selectFollowUpAgents({ visionData, prompt = '', mode = 'auto', a
     }
     if (
       mode === 'auto' &&
+      !visionData.directAnswer?.trim() &&
       !selected.has(AGENT_NAMES.FOOD) &&
       (!Array.isArray(visionData.details) || visionData.details.length < 3) &&
       [

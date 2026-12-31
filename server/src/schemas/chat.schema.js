@@ -9,7 +9,9 @@ const optionalUuidField = z.preprocess(
 export const chatRequestSchema = z.object({
   intelligence: intelligenceField,
   conversationId: optionalUuidField,
+  regenerate:z.string().uuid().optional(),
   scanId: optionalUuidField,
+  objectIndex:z.preprocess(v=>typeof v==='string'&&/^[0-5]$/.test(v)?Number(v):v,z.number().int().min(0).max(5).optional()),
   message: z.string().trim().max(4000).optional().default(''),
 });
 

@@ -252,16 +252,18 @@ export default function Scan360({file,onClose}){
         try{
           let retries=0;
           while(data.retryMs && !controller.signal.aborted){
-            if(data.gpuIssue && retries++>=3){
-              say(gpuReasons[data.gpuIssue]+' Automatic retries stopped. Your photos are still available.');
+            if(retries++>=3){
+              say((gpuReasons[data.gpuIssue]||'No GPU slot is available.')+' Automatic retries stopped. You can retry later.');
+              setReview(true);
               return;
             }
-            const seconds=Math.ceil(data.retryMs/1000);
+            const delay=Math.max(1000,data.retryMs);
+            const seconds=Math.ceil(delay/1000);
             const wait=seconds>=60?Math.ceil(seconds/60)+' min':seconds+' sec';
             say((gpuReasons[data.gpuIssue]||'Waiting for the next GPU slot.')+' Retrying in '+wait+'. Keep this screen open.');
             await new Promise(resolve=>{
               const done=()=>{clearTimeout(timer);controller.signal.removeEventListener('abort',done);resolve();};
-              const timer=setTimeout(done,data.retryMs);
+              const timer=setTimeout(done,delay);
               controller.signal.addEventListener('abort',done,{once:true});
             });
             if(controller.signal.aborted)return;
@@ -321,6 +323,11 @@ export default function Scan360({file,onClose}){
   }
   return <section className="mesh-flow">
     <div className="mesh-row"><button disabled={busy} onClick={back}>← Back</button><small>SEETHROUGH / 360°</small></div>
+    {waiting&&<button type="button" onClick={()=>{
+      request.current?.abort();
+      setWaiting(false);setReview(true);work(false);
+      say('Automatic retries stopped. Any job already submitted may still run.');
+    }}>Stop automatic retries</button>}
       {message && (review || model || blob) && <p role="status">{message}</p>}
     {waiting&&!model ? <div className="mesh-card"><h2>Waiting for a free GPU</h2><progress aria-label="Waiting for GPU"/></div> : job&&!model&&!blob ? <div className="mesh-card" role="status">
       <small>{provider==='kaggle'?'KAGGLE GPU':'GPU'}</small>
