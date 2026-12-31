@@ -1,5 +1,13 @@
 import {currentOwner} from '../utils/identity.js';
 
+async function backendFetch(url,options){
+  if(globalThis.Capacitor?.getPlatform?.()==='android'){
+    const {androidFetch}=await import('./androidApi.js');
+    return androidFetch(url,options);
+  }
+  return fetch(url,options);
+}
+
 let usage,loading,blocked,continuation,editor;
 export function queueEditor(action){
   editor={action,owner:currentOwner(),until:Date.now()+120000};
@@ -24,7 +32,7 @@ export function refreshUsage(base){
       const controller=new AbortController();
       const timer=setTimeout(()=>controller.abort(),12000);
       try{
-        const response=await fetch(base+'/api/guest',{credentials:'include',cache:'no-store',signal:controller.signal});
+        const response=await backendFetch(base+'/api/guest',{credentials:'include',cache:'no-store',signal:controller.signal});
         const data=await response.json().catch(()=>null);
         if(!response.ok||!Number.isInteger(data?.scans)||!Number.isInteger(data?.chats)){
           const message=response.status===429?'Too many guest sessions. Try again later or sign in.':
@@ -62,14 +70,14 @@ export function takeLogin(){
 
 export async function guestFetch(base,path,options){
   const headers=new Headers(options.headers);
-  if(!/^\/api\/(scan|chat|smart-buy|product-id|camera-translate|seethrough|simulation|agents\/run|live\/token)([/?]|$)/.test(path))return fetch(base+path,options);
+  if(!/^\/api\/(scan|chat|smart-buy|product-id|camera-translate|seethrough|simulation|agents\/run|live\/token)([/?]|$)/.test(path))return backendFetch(base+path,options);
   if(headers.has('Authorization')||!headers.has('X-Luminous-Guest')||options.method!=='POST')
-    return fetch(base+path,options);
+    return backendFetch(base+path,options);
   const owner=currentOwner();
   if(!usage)await refreshUsage(base);
   if(owner!==currentOwner())throw Error('Account changed.');
   if(!headers.has('X-Request-Id'))headers.set('X-Request-Id',Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''));
-  const send=()=>fetch(base+path,{...options,headers,credentials:'include'});
+  const send=()=>backendFetch(base+path,{...options,headers,credentials:'include'});
   let res=await send();
   if(res.status===401 && (await res.clone().json().catch(()=>null))?.error?.code==='GUEST_SESSION'){
     await refreshUsage(base);

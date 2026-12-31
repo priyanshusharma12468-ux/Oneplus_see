@@ -10,6 +10,7 @@ import AskVoice from '../live/AskVoice.jsx';
 import AnswerTools from '../learning/AnswerTools.jsx';
 import { StatusMark } from '../components/LuminousMark.jsx';
 import {currentOwner} from '../utils/identity.js';
+import {loadLocalScans} from '../utils/localScans.js';
 import SmartBuy from '../components/SmartBuy.jsx';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -160,13 +161,15 @@ export default function ChatPage() {
   useEffect(() => {
     if (!attachedScanId) return undefined;
     let active = true;
-    scanService
-      .getScan(attachedScanId)
+    const owner=currentOwner();
+    const local=loadLocalScans().find(scan=>scan.id===attachedScanId);
+    const source=/^(guest|local):/.test(owner)?Promise.resolve({scan:local}):scanService.getScan(attachedScanId);
+    source
       .then((res) => {
-        if (active) setFetchedScan(res.scan);
+        if (active&&owner===currentOwner()) setFetchedScan(res.scan);
       })
       .catch(() => {
-        if (active) setFetchedScan(null);
+        if (active&&owner===currentOwner()) setFetchedScan(local);
       });
     return () => {
       active = false;

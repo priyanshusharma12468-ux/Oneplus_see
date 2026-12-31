@@ -31,9 +31,11 @@ The open and run commands are optional and require Android Studio or a device re
 
 For release, set LUMINOUS_STORE to an absolute private keystore path outside the repository. Provide LUMINOUS_STORE_PASSWORD, LUMINOUS_ALIAS and LUMINOUS_KEY_PASSWORD through a secure environment. From android after sync, use `.\gradlew.bat assembleRelease bundleRelease`. Without signing variables the release outputs are unsigned. No production key was generated.
 
-## Server prerequisite
+## Android connection
 
-The local app runs at https://localhost with bundled assets. API requests go to https://osee-ai-jade.vercel.app. Deploy the reviewed backend changes before testing live Android API calls. The previous deployed endpoint returned **403** for an Android OPTIONS request. Verify 204, explicit origin, credentials, and guest cookie persistence after deployment. The update allows this exact origin, credentialed PUT and Android SameSite=None guest cookies over HTTPS. Existing guest reservations remain server enforced at two scans and six messages. A production rollout was not performed.
+The local app runs at https://localhost with bundled assets. Android uses the LuminousApi Capacitor plugin for first-party API requests to https://osee-ai-jade.vercel.app/api/ only. It supports streamed responses, guest cookies, cancellation, and multipart uploads without allowing redirects or returning cookies to JavaScript. Supabase uses its existing SDK. Website requests still use fetch. The production API rejects WebView preflight requests from localhost, so do not replace this adapter with direct WebView fetch. The APK uses the stable backend until a separately approved server release. Features that require new server behavior must be tested again at release. Guest reservations remain server enforced at two scans and six messages.
+
+Guest follow-up questions use a bounded text excerpt of the linked local result when available. The app does not resubmit the photo for these questions. Test on a fresh guest by scanning, opening Ask Luminous, asking about the subject and verifying the scan count remains unchanged.
 
 ## Changelog
 
@@ -55,4 +57,8 @@ Before release, test a real phone, both themes, restricted permissions, micropho
 
 See [changed files](android-stage1-files.txt) for the source inventory.
 
-The final debug APK is in artifacts/Luminous-2.5.0-debug.apk (ignored by Git). Android apksigner verified v2 signing. SHA-256 0B40F406CF6F4D0938F99B7DABEF6DA1BB6A80D1874E630507EAD47CD68F74A4. Installation succeeded and Android reported 2,656 ms cold Activity startup on the emulator. This is not time to interactive. The Android instrumentation test for the installed ID, version and bundled index passed (1/1). Run it with .\gradlew.bat :app:connectedDebugAndroidTest from android with a dedicated emulator connected.
+The initial debug APK is in artifacts/Luminous-2.5.0-debug.apk (ignored by Git). Android apksigner verified v2 signing. SHA-256 0B40F406CF6F4D0938F99B7DABEF6DA1BB6A80D1874E630507EAD47CD68F74A4. Installation succeeded and Android reported 2,656 ms cold Activity startup on the emulator. This is not time to interactive. The Android instrumentation test for the installed ID, version and bundled index passed (1/1). Run it with .\gradlew.bat :app:connectedDebugAndroidTest from android with a dedicated emulator connected.
+
+## Native HTTPS follow-up
+
+Updated local test APK at artifacts/Luminous-2.5.0-debug.apk, SHA-256 06107002BDF0238B3448F7CEBA8E1D626F1194C4EBB0AF0E740760D759158CF1. Android signature scheme v2 verified. The updated app installed over the previous debug build and retained the guest Library. On an Android 16 emulator a live guest gallery scan identified Monstera deliciosa. After saving and reopening the discovery, Ask Luminous correctly described that plant. The follow-up consumed one message and no additional scan. All 219 Node tests, lint and the production build passed. Physical-device and signed-in cloud workflows still need verification.

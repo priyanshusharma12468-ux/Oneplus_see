@@ -15,8 +15,9 @@ export async function resumeGuest(next){
     try{
       await apiFetch('/api/guest/transfer',{method:'POST',headers:{'X-Luminous-Guest':owner.slice(6)}});
       if(account!==currentOwner())return {next:'/home'};
-      const rows=JSON.parse(sessionStorage.getItem(key)||'[]');
-      if(rows.reverse().every(row=>upsertLocalScan(row)))sessionStorage.removeItem(key);
+      const storage=globalThis.Capacitor?.getPlatform?.()==='android'?localStorage:sessionStorage;
+      const rows=JSON.parse(storage.getItem(key)||'[]');
+      if(rows.reverse().every(row=>upsertLocalScan(row)))storage.removeItem(key);
     }catch{
       return {next,error:'Signed in. Your guest history could not be transferred. Please retry your request.'};
     }
