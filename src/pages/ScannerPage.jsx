@@ -33,7 +33,9 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType, useNavigate, useSearchParams } from 'react-router-dom';
-import { AnimatedOseeSparkle } from '../components/AnimatedOseeSparkle.jsx';
+import Thinking from '../components/Thinking.jsx';
+import {pendingScan} from '../performance/pendingScan.js';
+import {inspectImage} from '../performance/imageQuality.js';
 import { GeminiEdgeGlow } from '../components/GeminiEdgeGlow.jsx';
 import { ImageRegionSelector } from '../components/ImageRegionSelector.jsx';
 import { useCamera } from '../hooks/useCamera.js';
@@ -146,6 +148,10 @@ export default function ScannerPage() {
   const [frameRatio, setFrameRatio] = useState('16:9');
 
   const [cropperOpen, setCropperOpen] = useState(false);
+  const [thinking,setThinking]=useState({});
+  const [unfinished,setUnfinished]=useState(null);
+  const draft=useRef(null);
+  const [qualityHint,setQualityHint]=useState(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [stageLabel, setStageLabel] = useState('Understanding image...');
   const [analysisError, setAnalysisError] = useState('');
@@ -279,6 +285,14 @@ export default function ScannerPage() {
       setToolsOpen(false);
       setShowPromptBar(false);
       setAnalyzing(true);
+      setThinking({subject:capturedSubjects.get(targetFile)||''});
+      setUnfinished(null);
+      const owner=currentOwner();
+      const slot={id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),file:targetFile,question,owner};
+      if(modeRef.current==='auto'&&!secondTargetFile){
+        draft.current=slot;
+        pendingScan('save',slot,owner);
+      }
       setStageLabel(
         modeRef.current === 'compare' ? 'Comparing both items...' : 'Understanding image...'
       );
@@ -287,10 +301,12 @@ export default function ScannerPage() {
 
       try {
         const isCompare = modeRef.current === 'compare';
+        let qrInfo=null,qrChecked=false;
         const qrPromise =
           !isCompare && !secondTargetFile
             ? import('../utils/qrDecoder.js').then(m=>m.decodeQrFromImage(targetFile,controller.signal)).catch(() => null)
             : Promise.resolve(null);
+        qrPromise.then(value=>{qrInfo=value;qrChecked=true});
         const analysisPromise = scanService.analyzeImage({
           file: targetFile,
           subject: !isCompare ? capturedSubjects.get(targetFile) : undefined,
@@ -301,6 +317,8 @@ export default function ScannerPage() {
           signal: controller.signal,
           onStage: (evt) => {
             if (controller.signal.aborted) return;
+            if(evt.scanId)pendingScan('link',{id:slot.id,scanId:evt.scanId},owner);
+            setThinking(old=>({...old,phase:evt.phase,preview:evt.preview||old.preview}));
             if (evt?.message) {
               setStageLabel(evt.message);
             } else if (evt?.stage) {
@@ -309,26 +327,31 @@ export default function ScannerPage() {
           },
         });
 
-        const [qrInfo, result] = await Promise.all([qrPromise, analysisPromise]);
-        if (controller.signal.aborted) return;
+        const result = await analysisPromise;
+        if (controller.signal.aborted||owner!==currentOwner()) return;
         const enrichedResult = {
           ...result,
           scanMode:modeRef.current,
           prompt:question,
           category: qrInfo ? 'code' : result.category,
           detectedQr: qrInfo || null,
-          qrChecked:!isCompare&&!secondTargetFile,
+          qrChecked:qrChecked&&!isCompare&&!secondTargetFile,
         };
         upsertLocalScan(enrichedResult);
+        pendingScan('remove',slot,owner);
+        draft.current=null;
         triggerFeedback('success');
         navigate(`/results/${result.scanId}`, { state: { owner:currentOwner(), scan: enrichedResult, completed:true } });
       } catch (err) {
         if (!controller.signal.aborted && err.code !== 'ABORTED') {
+          if([400,401,403,413,422].includes(err.status))pendingScan('remove',slot,owner);
           const message = err.message || 'Image analysis failed.';
           setAnalysisError(message);
           notify({ title: 'Analysis failed', message, type: 'error' });
         }
       } finally {
+        // Release any outstanding QR worker. Results can finish decoding from the saved image.
+        controller.abort();
         if (abortControllerRef.current === controller) {
           scanInFlightRef.current=false;
           abortControllerRef.current=null;
@@ -515,7 +538,28 @@ export default function ScannerPage() {
     navigate(`/chat?q=${encodeURIComponent(trimmed)}&auto=1`);
   };
 
+  useEffect(()=>{
+    if(!file||analyzing)return;
+    const controller=new AbortController();
+    inspectImage(file,controller.signal).then(text=>{
+      if(!controller.signal.aborted)setQualityHint({file,text});
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[file,analyzing]);
+
+  useEffect(()=>{
+    if(file||analyzing||mode!=='auto'||searchParams.has('fromScan'))return;
+    let active=true;
+    pendingScan().then(item=>{
+      if(active&&item?.owner===currentOwner())setUnfinished(item);
+    });
+    return ()=>{active=false};
+  },[file,analyzing,mode,searchParams]);
+
   function retake() {
+    if(draft.current)pendingScan('remove',draft.current,draft.current.owner);
+    draft.current=null;
+    setUnfinished(null);
     cancelCapture();
     abortControllerRef.current?.abort();
     abortControllerRef.current=null;
@@ -897,11 +941,36 @@ export default function ScannerPage() {
           </>}
         </Presence>
 
+        {unfinished&&unfinished.owner===currentOwner()&&!file&&!analyzing&&mode==='auto'&&<div className="scan-resume">
+          <strong>Unfinished scan</strong>
+          <button type="button" onClick={async()=>{
+            if(unfinished.scanId){
+              try{
+                const {scan}=await scanService.getScan(unfinished.scanId);
+                if(scan&&unfinished.owner===currentOwner()){
+                  pendingScan('remove',unfinished);
+                  upsertLocalScan(scan);
+                  navigate('/results/'+scan.scanId,{state:{scan,owner:currentOwner()}});
+                  return;
+                }
+              }catch{/* Restore for manual review, never replay an uncertain request. */}
+            }
+            if(unfinished.owner!==currentOwner())return;
+            draft.current=unfinished;
+            setPrompt(unfinished.question);
+            setShowPromptBar(Boolean(unfinished.question));
+            if(await selectFile(unfinished.file))stopCamera();
+            setUnfinished(null);
+          }}>Review</button>
+          <button type="button" onClick={()=>{pendingScan('remove',unfinished);setUnfinished(null)}}>Discard</button>
+        </div>}
         {frozen && analyzing && <div className="osee-review-progress">
-          <AnimatedOseeSparkle state={activity} size={68} label={prompt.trim()?'Answering your question…':stageLabel}/>
+          <Thinking activity={activity} stage={stageLabel} phase={thinking.phase} preview={thinking.preview}
+            subject={[prompt,thinking.subject,thinking.preview?.category,thinking.preview?.title].join(' ')} cancel={retake}/>
         </div>}
         {reviewing && !analyzing && !cropperOpen && (
           <div className="osee-review-actions">
+            {!analysisError&&qualityHint?.file===file&&qualityHint?.text&&<small className="osee-review-error">{qualityHint.text}</small>}
             {analysisError && <div className="osee-review-error" role="alert">{analysisError}</div>}
             <button type="button" className="osee-shutter-ring" data-feedback="custom"
               aria-label={prompt.trim() ? 'Search photo with question' : 'Search photo'}

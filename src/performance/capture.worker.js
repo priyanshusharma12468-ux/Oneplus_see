@@ -4,7 +4,7 @@ import {resizeImage} from './resize.js';
 
 expose({
   async upload(file,mime,dimension,quality){
-    const bitmap=await createImageBitmap(file);
+    const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
     try{return await resizeImage(bitmap,file,mime,dimension,quality,true);}
     finally{bitmap.close();}
   },

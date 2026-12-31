@@ -54,7 +54,16 @@ export function validateImageFile(file) {
  * Compresses/resizes large JPEG/PNG/WebP images client-side before upload
  * so mobile connections stay fast and stay under serverless payload limits.
  */
-export async function optimizeImageForUpload(file, { maxDimension = 1200, quality = 0.84, signal } = {}) {
+import {markPrepared} from '../performance/scanMetrics.js';
+
+export async function optimizeImageForUpload(file,options={}){
+  const start=performance.now();
+  const result=await prepare(file,options);
+  markPrepared(result,performance.now()-start);
+  return result;
+}
+
+async function prepare(file, { maxDimension = 1600, quality = 0.9, signal } = {}) {
   if(signal?.aborted)return null;
   const mime = resolveImageMime(file);
   const normalizedFile =
@@ -63,10 +72,7 @@ export async function optimizeImageForUpload(file, { maxDimension = 1200, qualit
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
     return normalizedFile;
   }
-  // Skip small files (< 250 KB)
-  if (normalizedFile.size <= 250 * 1024) {
-    return normalizedFile;
-  }
+  // Re-encode even small photos to strip EXIF location data.
 
   try {
     const result=await processUpload(normalizedFile,mime,maxDimension,quality,signal);

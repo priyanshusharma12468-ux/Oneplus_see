@@ -316,7 +316,7 @@ export class GeminiAIProvider {
           break;
         }
         // Brief pause before next healthy fallback model to clear burst 503/429 spikes
-        await new Promise((resolve) => setTimeout(resolve, 250 + i * 150));
+        await new Promise((resolve) => setTimeout(resolve, Math.min(1800,250 * 2 ** i) + Math.random()*125));
       }
     }
 

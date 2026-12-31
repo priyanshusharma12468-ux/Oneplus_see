@@ -53,7 +53,7 @@ export async function fingerprint(parts){
   const digest=await crypto.subtle.digest('SHA-256',bytes);
   return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
 }
-export async function cached(parts,load,ttl=86400000,replace=false){
+export async function cached(parts,load,ttl=86400000,replace=false,valid=()=>true){
   const owner=currentOwner(),version=epoch;
   if(owner.startsWith('guest:') || !globalThis.indexedDB || !globalThis.crypto?.subtle || !loadUserPreferences().cacheExplanations)return load();
   let id;
@@ -65,11 +65,11 @@ export async function cached(parts,load,ttl=86400000,replace=false){
       req.onsuccess=()=>resolve(req.result);
       req.onerror=()=>reject(req.error);
     });
-    if(!replace && row && row.expires>Date.now() && currentOwner()===owner && version===epoch)return row.value;
+    if(!replace && row && row.expires>Date.now() && valid(row.value) && currentOwner()===owner && version===epoch)return row.value;
   }catch{ id=null; }
   if(currentOwner()!==owner)throw new DOMException('Session changed','AbortError');
   const value=await load();
-  if(!id || !value || value.job || owner!==currentOwner() || epoch!==version)return value;
+  if(!id || !value || value.persistence || value.job || owner!==currentOwner() || epoch!==version)return value;
   const size=value instanceof Blob?value.size:new Blob([JSON.stringify(value)]).size;
   if(size<limit)await operation((store,entries,used)=>{
     if(epoch!==version)return;

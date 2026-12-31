@@ -1,0 +1,8 @@
+{
+  "appId": "com.priyanshusharma.luminous",
+  "appName": "Luminous",
+  "webDir": "dist",
+  "loggingBehavior": "none",
+  "server": {"androidScheme":"https","hostname":"localhost","cleartext":false},
+  "plugins": {"SplashScreen":{"launchShowDuration":350,"backgroundColor":"#ffffff"},"Keyboard":{"resizeOnFullScreen":true}}
+}

@@ -34,6 +34,7 @@ class StartupBoundary extends Component {
     </main>;
   }
 }
+if(window.Capacitor?.getPlatform?.()==='android')import('./android.js').then(m=>m.start());
 const root=createRoot(document.getElementById('root'));
 if(import.meta.env.DEV && new URLSearchParams(location.search).has('perf')){
   Promise.all([import('react'),import('./performance/Dashboard.jsx'),import('./performance/engine.js')])

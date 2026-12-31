@@ -7,6 +7,7 @@ const isLegacyOrLocalConfiguredUrl =
 
 const API_BASE_URL = (() => {
   if (typeof window !== 'undefined') {
+    if (window.Capacitor?.getPlatform?.()==='android') return 'https://osee-ai-jade.vercel.app';
     const host = window.location.hostname;
     const isLocalHost = host === 'localhost' || host === '127.0.0.1';
     const isVercelHost = host === 'osee-ai-jade.vercel.app' || host.endsWith('.vercel.app');

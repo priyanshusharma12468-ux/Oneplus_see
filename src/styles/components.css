@@ -4032,3 +4032,23 @@ header button.luminous-status {
   .osee-cam-cluster .luminous-status {min-width:30px;width:30px}
   .osee-cam-chip--edge + .osee-cam-cluster {gap:1px}
 }
+
+.osee-review-progress .scan-thinking {
+  pointer-events:auto; width:min(88%,340px); max-height:70%;overflow:auto;
+  padding:18px;border:1px solid #9095aa42;border-radius:24px;text-align:center;
+  background:var(--bg-surface);color:var(--text-primary);overflow-wrap:anywhere;
+  box-shadow:0 10px 34px #0002;
+}
+.scan-thinking .osee-live-sparkle-wrap{margin:auto}
+.scan-thinking strong,.scan-thinking small{display:block;margin-top:6px}
+.scan-thinking small{color:var(--text-secondary)}
+.scan-thinking p{font-size:.92rem;line-height:1.45;margin:10px 0}
+.scan-thinking .thinking-line{min-height:2.9em}
+.scan-thinking button{background:#8882;color:inherit;border-radius:24px;padding:10px 24px;min-height:44px}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-user-motion="Full"] .thinking-line{animation:thinking-line 2.5s ease}
+  @keyframes thinking-line{0%,100%{opacity:.3}9%,91%{opacity:1}}
+}
+
+.scan-resume{position:absolute;z-index:14;top:24%;left:5%;width:90%;display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap;padding:8px;background:var(--bg-surface);color:var(--text-primary);border-radius:20px}
+.scan-resume button{padding:12px;color:inherit}

@@ -26,7 +26,7 @@ export async function usage(req,res,next){
       data=await rpc(req,{op:'issue',g:digest(token),net});
       if(data.error)throw new ApiError(429,'GUEST_RATE','Too many guest sessions. Please sign in or try later.');
       res.cookie(cookie,token,{httpOnly:true,secure:req.secure||config.NODE_ENV==='production'||!!process.env.VERCEL,
-        sameSite:'lax',path:'/api',maxAge:365*86400000});
+        sameSite:req.headers.origin==='https://localhost'?'none':'lax',path:'/api',maxAge:365*86400000});
     }
     res.json(data);
   }catch(err){next(err)}

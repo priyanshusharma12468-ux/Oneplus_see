@@ -81,6 +81,7 @@ export const scanController = {
         eventBus.createJob({ jobId, userId, scanId });
       }
 
+      const aiStart=performance.now();
       const { result, intent, logs, survey, reasoning } = await orchestrator.analyzeImage({
         intelligence:req.body.intelligence,
         translationTarget:req.body.translationTarget,
@@ -102,6 +103,7 @@ export const scanController = {
         mode: req.body.mode,
       });
 
+      const ai=Math.round(performance.now()-aiStart);
       const hashBuilder = crypto
         .createHash('sha256')
         .update(req.file.buffer);
@@ -134,6 +136,7 @@ export const scanController = {
         logs,
       };
       scanRecord.scanMode=req.body.mode||'auto';
+      const dbStart=performance.now();
       await req.completeGuest?.();
       let persistence;
       if(cloud.durable(req)){
@@ -145,6 +148,7 @@ export const scanController = {
 
       const responsePayload = {
         ...result,
+        timings:{ai,database:(cloud.durable(req)||req.completeGuest)?Math.round(performance.now()-dbStart):undefined},
         intent,scanMode:scanRecord.scanMode,
         intelligence:{survey, reasoning, tokens:usageReport(logs)},
         prompt: scanRecord.prompt,

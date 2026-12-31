@@ -38,7 +38,7 @@ export function createApp() {
     cors({
       origin(origin, callback) {
         if (!origin) return callback(null, true);
-        if (config.corsOrigins.includes(origin)) {
+        if (origin === 'https://localhost' || config.corsOrigins.includes(origin)) {
           return callback(null, true);
         }
         if (config.NODE_ENV === 'development' && LAN_DEV_ORIGIN_RE.test(origin)) {
@@ -50,7 +50,7 @@ export function createApp() {
         return callback(new ApiError(403, 'CORS_FORBIDDEN', `Origin ${origin} is not allowed by CORS.`));
       },
       credentials: true,
-      methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
       exposedHeaders: ['X-Luminous-Usage'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Job-Id', 'X-Luminous-Guest'],
     })

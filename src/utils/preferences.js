@@ -73,6 +73,10 @@ export function saveUserPreferences(patch,remote=false) {
     // Ignore storage failures
   }
   if(!remote&&typeof window!=='undefined')window.dispatchEvent?.(new Event('luminous-local-preferences'));
+  if(!next.restoreDrafts||!next.restoreActivity||next.privateSession||!next.cacheExplanations){
+    const owner=currentOwner();
+    import('../performance/pendingScan.js').then(m=>m.pendingScan('clear',null,owner));
+  }
   if(patch.restoreDrafts===false||patch.restoreActivity===false){
     const owner=currentOwner();
     import('../personal/activity.js').then(module=>{

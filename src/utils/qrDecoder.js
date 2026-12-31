@@ -97,7 +97,7 @@ export async function decodeQrFromImage(source,signal) {
     if (!w || !h) return null;
 
     // 1. Try native BarcodeDetector first if supported
-    if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+    if (typeof window !== 'undefined' && window.Capacitor?.getPlatform?.()!=='android' && !/; wv\)/.test(navigator.userAgent) && 'BarcodeDetector' in window) {
       try {
         const detector = new window.BarcodeDetector({
           formats: ['qr_code', 'ean_13', 'ean_8', 'code_128', 'upc_a', 'aztec', 'data_matrix'],

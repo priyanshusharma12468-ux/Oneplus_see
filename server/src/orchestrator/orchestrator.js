@@ -189,6 +189,12 @@ export class AIOrchestrator {
         }
       }
 
+      const vision=context.shared.vision;
+      if(jobId && vision?.title && vision.summary){
+        eventBus.emitStage(jobId,{stage:EXECUTION_STAGES.PREPARING,message:'Checking details…',
+          meta:{preview:{title:vision.title,summary:vision.summary,category:vision.category}}});
+      }
+
       // Step 2: Determine controlled secondary agents (skip already-completed agents)
       const plannedAgents = explicitAgents
         ? explicitAgents.filter((name) => name !== AGENT_NAMES.VISION && name !== AGENT_NAMES.CHAT)

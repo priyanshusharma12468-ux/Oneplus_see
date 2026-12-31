@@ -376,6 +376,11 @@ export default function ResultsPage() {
         translatedText: translationResult,
       });
 
+      if(window.Capacitor?.getPlatform?.()==='android'){
+        await (await import('../android.js')).exportFile(file,downloadOnly);
+        setShareSheetOpen(false);
+        return;
+      }
       if (!downloadOnly && navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({
           title: `${scan.title} — Luminous AI`,

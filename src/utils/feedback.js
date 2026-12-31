@@ -25,6 +25,11 @@ function getAudioContext() {
 }
 
 export function triggerHaptic(type = 'tap', force = false) {
+  if(globalThis.Capacitor?.getPlatform?.()==='android'){
+    if(force||loadUserPreferences().hapticsEnabled!==false)
+      import('@capacitor/haptics').then(({Haptics,ImpactStyle})=>Haptics.impact({style:type==='shutter'?ImpactStyle.Medium:ImpactStyle.Light})).catch(()=>{});
+    return;
+  }
   if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
     return;
   }
