@@ -1,3 +1,4 @@
+import { AskLabel } from './AskLabel.jsx';
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useAnimationPerformance } from '../hooks/useAnimation.js';
 import { play } from '../performance/animation.js';
@@ -40,7 +41,7 @@ export const LuminousMark = memo(function LuminousMark({size=28,state='idle',lig
     const touch=()=>{
       control.current.tap=performance.now();
       response?.cancel();
-      response=play(node,[{transform:'skewX(0)'},{transform:'skewX(-8deg) scaleX(1.1)'},{transform:'none'}],{duration:380});
+      response=play(node,[{transform:'none'},{transform:'scale(.84) rotate(-10deg)',offset:.24},{transform:'scale(1.12) rotate(7deg)',offset:.6},{transform:'none'}],{duration:380});
     };
     node.addEventListener('pointerdown',touch);
     update();
@@ -85,12 +86,12 @@ export const LuminousMark = memo(function LuminousMark({size=28,state='idle',lig
     if (visible && current==='listening' && tier!=='svg') return listenForAmplitude(control);
   },[visible,current,tier]);
   return <span ref={root} className="luminous-mark" data-state={current} aria-hidden="true" style={{width:size,height:size}}>
-    <SVGLogoFallback state={current} animate={visible && level!=='reduced'}/>
+    <SVGLogoFallback state={current} animate={visible && level!=='reduced' && level!=='performance'}/>
   </span>;
 });
 
 export function AskLuminous({state='idle', lightweight=false}) {
-  return <><LuminousMark state={state} lightweight={lightweight}/><span className="luminous-name">Ask Luminous</span></>;
+  return <><LuminousMark state={state} lightweight={lightweight}/><AskLabel thinking={state==='thinking'}/></>;
 }
 
 export function StatusMark({state,lightweight=false,detail}) {

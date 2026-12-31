@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom';
 import {ArrowLeft,Search,BookOpen,Cloud,User,Sparkle} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel} from '../utils/identity.js';
+import {profilePhoto} from '../utils/profilePhoto.js';
 import '../styles/settingsViews.css';
 
 import {categories} from './settingsCategories.js';
@@ -11,10 +12,10 @@ export function AccountHead({title,to}){
   return <header className="account-header"><Link className="account-icon" aria-label="Back" to={to}><ArrowLeft size={19}/></Link><h1>{title}</h1></header>;
 }
 
-export function Avatar({name,user}){
+export function Avatar({name,user,photo=profilePhoto()}){
   const words=name.trim().split(/\s+/);
   const initials=words.length>1?words[0][0]+words.at(-1)[0]:name.slice(0,2);
-  const src=user?.user_metadata?.avatar_url;
+  const src=photo||user?.user_metadata?.avatar_url;
   return <span className="portrait" aria-hidden="true">{src?<img src={src} referrerPolicy="no-referrer" alt=""/>:initials.toUpperCase()}</span>;
 }
 

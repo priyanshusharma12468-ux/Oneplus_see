@@ -1,0 +1,29 @@
+/* Reserve both words at all times, even when the camera bar wraps. */
+.ask-wordmark > span { position:relative; display:inline-block }
+.ask-glint {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  pointer-events:none;
+  user-select:none;
+  color:transparent;
+  background:linear-gradient(105deg,#1169ba,#6243c6 54%,#b72c78);
+  -webkit-background-clip:text;
+  background-clip:text;
+}
+[data-theme=dark] .ask-glint {
+  background-image:linear-gradient(105deg,#73edff,#b4abff 54%,#ff9dd6);
+}
+.ask-wordmark > span:first-child .ask-glint { background-image:linear-gradient(110deg,#059ea6,#428ce8) }
+[data-theme=dark] .ask-wordmark > span:first-child .ask-glint { background-image:linear-gradient(110deg,#7fffd2,#84dcff) }
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-motion=balanced],[data-motion=high]) :is(.luminous-status,.result-ask,.osee-review-ai) .luminous-mark:is([data-state=idle],[data-state=scanning]) {
+    animation:ask-float 5.4s ease-in-out infinite;
+  }
+  :root[data-motion-paused] .luminous-mark {animation-play-state:paused!important}
+}
+@keyframes ask-float {
+  0%,55%,100% {transform:rotate(0) scale(1)}
+  14% {transform:rotate(-9deg) scale(1.09)}
+  32% {transform:rotate(5deg) scale(1.03)}
+}

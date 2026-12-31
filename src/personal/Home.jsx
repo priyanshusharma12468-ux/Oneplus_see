@@ -1,5 +1,6 @@
 import {readList,saveOrder} from './catalog.js';
 import {currentOwner} from '../utils/identity.js';
+import {profilePhoto} from '../utils/profilePhoto.js';
 import {Camera,Folder,Scan,Star,Info,Search} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {useNotifications} from '../hooks/useNotifications.js';
@@ -116,7 +117,7 @@ function Tools({rows}){
 }
 function ExplorerHeader(){
   const {user}=useAuth();
-  const avatar=user?.user_metadata?.avatar_url;
+  const avatar=profilePhoto()||user?.user_metadata?.avatar_url;
   const {notifications}=useNotifications();
   const [open,toggle]=useState(false);
   return <header className="explorer-bar">

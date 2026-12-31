@@ -1,3 +1,4 @@
+import { AskLabel } from '../components/AskLabel.jsx';
 import {Feedback} from '../components/Controls.jsx';
 import {loadUserPreferences} from '../utils/preferences.js';
 import {useActivity,useResume} from '../personal/useActivity.js';
@@ -237,7 +238,7 @@ export default function ChatPage() {
         <button type="button" aria-label="Go back" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate('/')}>
           <ArrowLeft size={20}/>
         </button>
-        <h1><StatusMark state={error?'error':sending?'thinking':'idle'} detail={error||undefined}/>Ask Luminous</h1>
+        <h1><StatusMark state={error?'error':sending?'thinking':'idle'} detail={error||undefined}/><AskLabel thinking={sending} paused={!!error}/></h1>
         <AskVoice onCapture={(text,file)=>{followLatest.current=true;sendMessage(text,file);}} disabled={sending} onText={text=>setDraft(value=>(value+' '+text).trim().slice(0,4000))}/>
         {!empty&&<button aria-label="New conversation" disabled={sending} type="button" onClick={()=>{
           startNewChat(null);clearAttachedImage();setDraft('');setLibrary(false);navigate('/chat');

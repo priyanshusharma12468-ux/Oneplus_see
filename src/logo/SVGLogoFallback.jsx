@@ -32,7 +32,7 @@ export function SVGLogoFallback({state,animate}) {
       {animate && <animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur={state==='idle'?'14s':'5s'} repeatCount="indefinite"/>}
     </linearGradient></defs>
     <path d={d} stroke={'url(#'+id+')'} strokeWidth="5.6" strokeLinejoin="round">
-      {animate && <animate key={state} attributeName="d" values={values} dur={state==='idle'?'7s':'2.6s'} repeatCount="indefinite"/>}
+      {animate && <animate key={state} attributeName="d" values={values} calcMode="spline" keyTimes="0;0.25;0.5;0.75;1" keySplines=".33 .25 .67 .75;.33 .25 .67 .75;.33 .25 .67 .75;.33 .25 .67 .75" dur={state==='idle'?'7s':'2.6s'} repeatCount="indefinite"/>}
     </path>
   </svg>;
 }
