@@ -6,6 +6,7 @@ import { errorMiddleware, notFoundMiddleware } from './middleware/error.middlewa
 import { generalRateLimiter } from './middleware/rateLimit.middleware.js';
 import { requestLoggerMiddleware } from './middleware/requestLogger.middleware.js';
 import apiRoutes from './routes/index.js';
+import { downloadApk } from './routes/apk.js';
 import { ApiError } from './utils/apiError.js';
 
 const LAN_DEV_ORIGIN_RE =
@@ -60,6 +61,7 @@ export function createApp() {
   app.use(generalRateLimiter);
   app.use(express.json({ limit: '1mb' }));
 
+  app.get('/releases/:hash.apk', downloadApk);
   app.use('/api', apiRoutes);
 
   app.use(notFoundMiddleware);

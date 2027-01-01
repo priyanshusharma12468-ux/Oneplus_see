@@ -5,6 +5,7 @@ import { authMiddleware } from '../middleware/auth.middleware.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
+import { apkOrigin, readApk } from './apk.js';
 
 const router = Router();
 const uuid = z.string().uuid();
@@ -158,7 +159,8 @@ export function authorize(req, sensitive = false, owners = process.env.RELEASE_A
       deny('Sign in again with a fresh email code within five minutes.', 403);
   }
 }
-export function validArtifact(d, origin = process.env.RELEASE_ORIGIN) {
+export function validArtifact(d, origin = d.provider === 'direct' && process.env.OWNER_ROLLOUT === 'manual'
+  ? apkOrigin : process.env.RELEASE_ORIGIN) {
   const u = new URL(d.artifact.url);
   return (
     u.protocol === 'https:' &&
@@ -176,7 +178,9 @@ export async function verifyArtifact(d, request = fetch) {
   if (!['direct', 'website'].includes(d.provider) || !validArtifact(d))
     deny('Distribution provider is not enabled.');
   const a = d.artifact;
-  const response = await request(a.url, {
+  const response = d.provider === 'direct' && new URL(a.url).origin === apkOrigin
+    ? await readApk(a.sha256)
+    : await request(a.url, {
     redirect: 'error',
     signal: AbortSignal.timeout(35000),
     cache: 'no-store',
@@ -204,11 +208,12 @@ export const read = async (query) => {
     deny('Release service unavailable or change conflicts with the current release. Refresh and retry.', 409);
   return data;
 };
-router.use(authMiddleware, (req, res, next) => {
+export const clientChecks = Router();
+clientChecks.use(authMiddleware, (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });
-router.post('/check', async (req, res, next) => {
+clientChecks.post('/check', async (req, res, next) => {
   try {
     const info = check.parse(req.body);
     const data = await read(getSupabaseAdmin().rpc('release_check', { who: req.user.id, info }));
@@ -217,6 +222,11 @@ router.post('/check', async (req, res, next) => {
     next(e);
   }
 });
+clientChecks.use((error, req, res, next) => {
+  if (error instanceof z.ZodError) return next(new ApiError(400, 'INVALID_CHECK', 'Invalid update check.'));
+  next(error);
+});
+router.use(clientChecks);
 router.use((req, res, next) => {
   authorize(req);
   next();

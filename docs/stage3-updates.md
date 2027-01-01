@@ -1,5 +1,15 @@
 # Luminous update operations
 
+## Direct Android delivery for build 3
+
+The approved backend-only deployment uses the stable 3862ff7 web snapshot. Before replacing that deployment, retain the two API additions below. A plain redeploy of that old commit would remove update delivery.
+
+- Copy the development `server/src/routes/apk.js` and `server/src/routes/releases.js` into the stable snapshot. After JSON parsing and before the existing API router, mount `app.get('/releases/:hash.apk', downloadApk)` and `app.use('/api/releases', clientChecks)` from those modules, respectively. Include the matching APK rewrite in `vercel.json`. Never mount the admin router on the stable client service.
+- Keep `luminous-release-apks` private, 50 MiB per APK, MIME `application/vnd.android.package-archive`. Direct clients pin `https://osee-ai-jade.vercel.app`. The separate manual admin service verifies the privately stored bytes before distribution. Only verified rolling or stable files are served by digest. Anyone with that digest can download an active file, so do not distribute confidential binaries.
+- Use the same Android signing identity as the installed app and a strictly higher version code. Build 3 was a development install. A production certificate cannot update a differently signed development APK in place. Verify signing, version and installation on a test device before approval.
+- In the owner dashboard, sign in with a fresh OTP, open Updates, create a direct Android native draft and select the APK. Check version, code, bundle, compatibility range and audience. For a private test choose development and enter the tester account UUID. Saving and testing a draft do not start distribution. Approval and Start each require recent authentication and explicit confirmation. GitHub candidates do not publish themselves.
+- Confirm that Android Settings → Software Update can check. Home checks while visible and prompts only when notifications are enabled. Android requires installation confirmation. Unpublished hashes must return 404 and unauthenticated checks must return 401.
+
 Checkpoint `checkpoint/before-stage3-50e7184` preserves the Android Stage 1 base. That checkout had migrations 001–009, no Stage 2 dashboard or release schema, and a Capacitor client using the stable API. The owner requested a new restricted dashboard. The routes are `/control` and `/settings/updates`. See [changed files](stage3-files.txt).
 
 ## Setup and trust boundaries

@@ -41,10 +41,44 @@ const numbers = {
   samples: ['Minimum downloaders', 20],
   failurePercent: ['Pause at failure %', 10],
 };
-export function Draft({ save, candidate }) {
+export function Draft({ save, candidate, allowUpload = false }) {
+  const [uploading, setUploading] = useState(false);
+  const [message, setMessage] = useState('');
+  async function stageApk(event) {
+    const input = event.currentTarget;
+    const file = input.files[0];
+    if (!file) return;
+    input.value = '';
+    const form = input.form;
+    setUploading(true);
+    setMessage('Checking APK…');
+    try {
+      if (!file.size || file.size > 52428800 || !/\.apk$/i.test(file.name))
+        throw Error('Choose a signed APK up to 50 MiB.');
+      const bytes = await file.arrayBuffer();
+      if (new DataView(bytes).getUint32(0) !== 0x504b0304) throw Error('Invalid APK archive.');
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+      const { upload, url } = await apiFetch('/api/releases/ops/apk', {
+        method: 'POST', body: JSON.stringify({ hash, bytes: file.size }),
+      });
+      if (upload) {
+        setMessage('Uploading privately…');
+        const result = await fetch(upload, { method: 'PUT', redirect: 'error', body: file,
+          headers: { 'Content-Type': 'application/vnd.android.package-archive', 'x-upsert': 'false' } });
+        if (!result.ok) throw Error('Upload failed. Retry with the same signed file.');
+      }
+      for (const [key, value] of Object.entries({ url, sha256: hash, bytes: file.size }))
+        form.elements.namedItem(key).value = value;
+      setMessage('Staged privately. Confirm the APK version, build code and bundle before saving.');
+    } catch (error) {
+      setMessage(error.message);
+    } finally { setUploading(false); }
+  }
   const [fields, set] = useState(Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])));
   function submit(e) {
     e.preventDefault();
+    if (uploading) return;
     const f = Object.fromEntries(new FormData(e.currentTarget));
     for (const k in numbers) f[k] = f[k] ? Number(f[k]) : undefined;
     const { provider, platform, kind, channel, policy, order } = fields;
@@ -90,6 +124,12 @@ export function Draft({ save, candidate }) {
   return (
     <form onSubmit={submit}>
       <h2>New release</h2>
+      {allowUpload && fields.provider === 'direct' && <>
+        <label>Signed Android APK · fresh owner sign-in required
+          <input type="file" accept=".apk" disabled={uploading} onChange={stageApk} />
+        </label>
+        <p role="status">{message}</p>
+      </>}
       <p>Register an immutable build. Only verified direct APKs and live website metadata can start here.</p>
       <div className="fields">
         {Object.entries(choices).map(([key, options]) => (
@@ -134,7 +174,7 @@ export function Draft({ save, candidate }) {
         Release notes
         <textarea name="notes" defaultValue={candidate ? candidate.title+'\nSource '+candidate.sha : ''} required />
       </label>
-      <button className="primary">Save draft</button>
+      <button className="primary" disabled={uploading}>Save draft</button>
     </form>
   );
 }

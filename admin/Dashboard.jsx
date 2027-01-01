@@ -383,7 +383,7 @@ export default function Dashboard({ signOut }) {
         {page === 'New draft' && (
           <>
             <button onClick={() => go('Updates')}>Back to updates</button>
-            <Draft save={refresh} candidate={candidate} />
+            <Draft save={refresh} candidate={candidate} allowUpload={info?.manual} />
           </>
         )}
         {!busy && ['Builds', 'Rollout'].includes(page) && (

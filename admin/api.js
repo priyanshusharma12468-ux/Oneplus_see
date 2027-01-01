@@ -1,6 +1,7 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import releases, { authorize } from '../server/src/routes/releases.js';
+import { apkBucket, apkHash, apkOrigin } from '../server/src/routes/apk.js';
 import { authMiddleware } from '../server/src/middleware/auth.middleware.js';
 import { getSupabaseAdmin } from '../server/src/config/supabase.js';
 import { errorMiddleware } from '../server/src/middleware/error.middleware.js';
@@ -25,6 +26,22 @@ app.use(
     next();
   },
 );
+app.post('/api/releases/ops/apk', async (req, res, next) => {
+  try {
+    const { hash, bytes } = req.body || {};
+    if (typeof hash !== 'string' || !apkHash.test(hash) ||
+        !Number.isSafeInteger(bytes) || bytes < 1 || bytes > 52428800) return res.sendStatus(400);
+    const store = getSupabaseAdmin().storage.from(apkBucket);
+    const name = hash + '.apk';
+    const { data: exists, error: lookup } = await store.exists(name);
+    if (lookup && lookup.code !== 'NoSuchKey' && lookup.status !== 404) return res.sendStatus(503);
+    const url = apkOrigin + '/releases/' + name;
+    if (exists) return res.json({ success: true, url });
+    const { data, error } = await store.createSignedUploadUrl(name, { upsert: false });
+    if (error) return res.sendStatus(503);
+    res.json({ success: true, url, upload: data.signedUrl });
+  } catch (error) { next(error); }
+});
 app.patch('/api/releases/ops/switch', async (req, res, next) => {
   try {
     const { name, enabled, revision } = req.body || {};

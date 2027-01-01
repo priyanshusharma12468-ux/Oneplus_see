@@ -21,11 +21,12 @@ function copy(src,dest=src){
 }
 copy('admin/api.js','api/index.js');
 for(const file of ['config/env','config/supabase','middleware/auth.middleware','middleware/error.middleware',
-  'utils/apiError','utils/apiResponse','utils/logger','routes/releases'])copy('server/src/'+file+'.js');
+  'utils/apiError','utils/apiResponse','utils/logger','routes/releases','routes/apk'])copy('server/src/'+file+'.js');
 copy('server/package.json','package.json');
 copy('server/package-lock.json','package-lock.json');
 writeFileSync(join(dir,'vercel.json'),JSON.stringify({
   framework:null,buildCommand:'',outputDirectory:'public',installCommand:'npm ci --omit=dev',
+  functions:{'api/index.js':{maxDuration:60}},
   rewrites:[{source:'/api/releases/:path*',destination:'/api/index'},{source:'/control',destination:'/index.html'}],
   headers:[{source:'/(.*)',headers:[
     {key:'X-Frame-Options',value:'DENY'},{key:'Referrer-Policy',value:'no-referrer'},
