@@ -12,6 +12,7 @@ export function masked(email){
   return name[0]+'***@'+domain;
 }
 export function destination(next){
+  if(next==='/control')return next;
   return /^\/(?:home|history|library|settings|profile|scan|tools|shopping|compare|chat|results)(?:\/[\w-]+)?$/.test(next)?next:'/home';
 }
 export function challenge(value){

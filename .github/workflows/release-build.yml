@@ -1,0 +1,106 @@
+name: Luminous build candidates
+on:
+  push:
+    branches: [development/luminous-2.5]
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Request signing approval
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 30
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci && npm ci --prefix server
+      - run: node --test *.test.js server/tests/*.test.js
+      - run: npm run lint
+      - run: npm run android:sync
+        env:
+          VITE_EMAIL_OTP_READY: ${{ vars.VITE_EMAIL_OTP_READY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - run: |
+          mkdir candidates
+          git log -10 --format='%h %s' > candidates/notes.txt
+          (cd dist && zip -qr ../candidates/web.zip .)
+          cp dist/version.json candidates/
+          (cd android && bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest)
+          cp android/app/build/outputs/apk/debug/*.apk candidates/
+          (cd candidates && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidates-${{ github.sha }}-${{ github.run_attempt }}
+          path: candidates/
+          retention-days: 14
+  sign:
+    if: github.event_name == 'workflow_dispatch' && inputs.signed && github.ref == 'refs/heads/development/luminous-2.5'
+    needs: verify
+    environment: android-signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidates-${{ github.sha }}-${{ github.run_attempt }}
+          path: candidates
+      - run: |
+          (cd candidates && sha256sum -c SHA256SUMS)
+          npm ci
+          unzip -q candidates/web.zip -d dist
+          npx --no-install cap sync android
+      - name: Build isolated Play bundle and direct APK
+        env:
+          STORE_DATA: ${{ secrets.LUMINOUS_STORE_BASE64 }}
+          LUMINOUS_STORE_PASSWORD: ${{ secrets.LUMINOUS_STORE_PASSWORD }}
+          LUMINOUS_ALIAS: ${{ secrets.LUMINOUS_ALIAS }}
+          LUMINOUS_KEY_PASSWORD: ${{ secrets.LUMINOUS_KEY_PASSWORD }}
+          RELEASE_ORIGIN: ${{ vars.RELEASE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export LUMINOUS_STORE="$RUNNER_TEMP/luminous.jks"
+          trap 'rm -f "$LUMINOUS_STORE"' EXIT
+          printf '%s' "$STORE_DATA" | base64 -d > "$LUMINOUS_STORE"
+          unset STORE_DATA
+          test -s "$LUMINOUS_STORE"
+          mkdir signed
+          (cd android && bash gradlew --no-daemon :app:bundleRelease)
+          cp android/app/build/outputs/bundle/release/*.aab signed/
+          (cd android && bash gradlew --no-daemon -PdirectApk :app:assembleRelease)
+          cp android/app/build/outputs/apk/release/*.apk signed/
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify signed/*.apk
+          cp candidates/{notes.txt,version.json} signed/
+          (cd signed && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-${{ github.sha }}-${{ github.run_attempt }}
+          path: signed/
+          retention-days: 14

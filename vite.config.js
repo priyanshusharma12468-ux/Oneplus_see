@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import { Buffer } from 'node:buffer';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -11,6 +12,7 @@ export default defineConfig({
     // Keep shared layout and theme rules with the document even when a mobile
     // browser misses a stylesheet request. Route styles still load on demand.
     name: 'luminous-shell-styles',
+    generateBundle(){ this.emitFile({type:'asset',fileName:'version.json',source:readFileSync(new URL('./shared/version.json',import.meta.url))}); },
     apply: 'build',
     transformIndexHtml: {
       order: 'post',

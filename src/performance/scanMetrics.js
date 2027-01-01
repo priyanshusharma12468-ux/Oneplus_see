@@ -1,3 +1,4 @@
+import {scanOutcome} from '../updates/health.js';
 const samples=[];
 const prepared=new WeakMap();
 export function markPrepared(file,ms){
@@ -13,6 +14,7 @@ export function measureScan(file){
     finish(status){
       row.total=elapsed()+(row.preprocess||0);
       row.status=status;
+      scanOutcome(status,row.total);
       samples.push(row);
       if(samples.length>500)samples.shift();
     }

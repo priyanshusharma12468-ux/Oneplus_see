@@ -38,6 +38,7 @@ const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
 const ChatPage = lazy(() => import('./pages/ChatPage.jsx'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage.jsx'));
 const SettingsIndex = lazy(() => import('./pages/SettingsIndex.jsx'));
+const ControlCentre = lazy(() => import('./updates/ControlCentre.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const IntelligencePage = lazy(() => import('./pages/IntelligencePage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
@@ -88,6 +89,7 @@ export default function App() {
                 <Route path="/shopping" element={<ShoppingPage />} />
                 <Route path="/terms" element={<AccountNotice/>}/>
                 <Route path="/privacy" element={<AccountNotice privacy/>}/>
+                <Route path="/control" element={<ProtectedRoute><ControlCentre/></ProtectedRoute>}/>
                 <Route path="/auth" element={<AuthPage />} />
                 {/* 1. Scan (Primary Luminous Camera Viewfinder) */}
                 {import.meta.env.DEV&&<Route path="/dev/design" element={<Preview/>}/>}

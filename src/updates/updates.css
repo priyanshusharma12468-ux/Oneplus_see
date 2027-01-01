@@ -1,0 +1,91 @@
+.release-ui {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+.release-ui article,
+.release-ui form {
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 22px;
+}
+.release-ui h2,
+.release-ui p {
+  margin: 0;
+  white-space: pre-line;
+}
+.release-ui button,
+.release-ui input:not([type='checkbox']),
+.release-ui textarea {
+  font: inherit;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 14px;
+  padding: 10px;
+  min-height: 44px;
+  max-width: 100%;
+}
+.release-ui input:not([type='checkbox']),
+.release-ui textarea,
+.release-ui progress {
+  width: 100%;
+}
+.release-ui button:disabled {
+  opacity: 0.55;
+}
+.release-ui button.primary,
+.release-ui button[aria-pressed='true'] {
+  background: #244fa5;
+  color: white;
+}
+.release-ui label {
+  display: block;
+  font-size: 14px;
+}
+.release-ui small {
+  opacity: 0.8;
+}
+.release-ui.control {
+  height: 100dvh;
+  overflow: auto;
+  background: var(--bg-surface, #fff);
+  padding: clamp(14px, 4vw, 42px);
+  grid-template-columns: minmax(0, 820px);
+  justify-content: center;
+}
+.release-message:not(:empty) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg-surface);
+  padding: 12px;
+  border-radius: 14px;
+}
+.control nav,
+.control .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.control .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.control .alert {
+  border-left: 4px solid #d64837;
+}
+.control h1 {
+  font-size: 26px;
+  margin: 0;
+}
+.control summary {
+  cursor: pointer;
+  font-weight: 600;
+}

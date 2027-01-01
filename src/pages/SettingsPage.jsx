@@ -1,3 +1,4 @@
+import SoftwareUpdate from '../updates/SoftwareUpdate.jsx';
 import {Selection} from '../components/Selection.jsx';
 import {categories} from '../components/settingsCategories.js';
 import {AccountHead,SettingLink,Intro,SyncSettings,HelpSettings} from '../components/SettingsViews.jsx';
@@ -156,6 +157,7 @@ export default function SettingsPage(){
   return <div ref={panel} data-reveal="settings" className="account-page prism-settings pref-page">
       <AccountHead title={section==='custom'?'Settings':category[1]} to="/settings"/>
       <Intro section={section} profile={profile}/>
+    {section==='updates'&&<SoftwareUpdate/>}
     {section==='sync'&&<SyncSettings prefs={prefs} toggle={toggle}/>}
     {section==='help'&&<HelpSettings/>}
     {section==='language'&&<LanguageSettings prefs={prefs} change={change}/>}

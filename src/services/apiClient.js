@@ -1,3 +1,4 @@
+import {apiOutcome} from '../updates/health.js';
 import {guestFetch} from './guestAccess.js';
 import { currentOwner, guestId } from '../utils/identity.js';
 const configuredApiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
@@ -68,8 +69,13 @@ export function apiFetch(path,{background=false,...options}={}){
   const run=async signal=>{
     if(startedAs!==currentOwner()||signal?.aborted)throw new DOMException('Cancelled','AbortError');
     metrics.requests++;
-    try{return await request(path,{...options,signal});}
+    try{
+      const result=await request(path,{...options,signal});
+      if(startedAs===currentOwner())apiOutcome(path,200);
+      return result;
+    }
     catch(err){
+      if(!signal?.aborted&&startedAs===currentOwner())apiOutcome(path,err.status??0);
       if(get && !signal?.aborted && [502,504].includes(err.status)){
         await new Promise(resolve=>setTimeout(resolve,350));
         if(signal?.aborted||startedAs!==currentOwner())throw new DOMException('Cancelled','AbortError');

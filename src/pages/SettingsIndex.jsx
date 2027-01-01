@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import UpdateNotice from '../updates/UpdateNotice.jsx';
 import {SettingsHome} from '../components/SettingsViews.jsx';
 import {useAnimation} from '../hooks/useAnimation.js';
 import {loadUserPreferences} from '../utils/preferences.js';
@@ -14,6 +15,6 @@ export default function SettingsIndex() {
   }, []);
 
   return <div ref={panel} data-reveal="settings" className="account-page prism-settings pref-page">
-    <SettingsHome prefs={prefs}/>
+    <UpdateNotice/><SettingsHome prefs={prefs}/>
   </div>;
 }

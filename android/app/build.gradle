@@ -1,14 +1,24 @@
 apply plugin: 'com.android.application'
 
+def luminousVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../shared/version.json'))
+def direct = project.hasProperty('directApk')
+def origin = System.getenv('RELEASE_ORIGIN') ?: ''
+if (direct && !(origin ==~ /https:\/\/[a-z0-9.-]+/)) throw new GradleException('Configure HTTPS RELEASE_ORIGIN for a direct APK')
 android {
+    buildFeatures { buildConfig true }
+    if (direct) {
+        sourceSets.debug.manifest.srcFile 'src/direct/AndroidManifest.xml'
+        sourceSets.release.manifest.srcFile 'src/direct/AndroidManifest.xml'
+    }
     namespace = "com.priyanshusharma.luminous"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.priyanshusharma.luminous"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "2.5.0"
+        versionCode luminousVersion.code
+        buildConfigField 'String','UPDATE_ORIGIN','"' + (direct ? origin : '') + '"'
+        versionName luminousVersion.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -43,6 +53,7 @@ repositories {
 }
 
 dependencies {
+    implementation 'com.google.android.play:app-update:2.1.0'
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

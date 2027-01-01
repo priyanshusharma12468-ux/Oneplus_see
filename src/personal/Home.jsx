@@ -1,3 +1,4 @@
+import UpdateNotice from '../updates/UpdateNotice.jsx';
 import {readList,saveOrder} from './catalog.js';
 import {currentOwner} from '../utils/identity.js';
 import {profilePhoto} from '../utils/profilePhoto.js';
@@ -126,8 +127,8 @@ function ExplorerHeader(){
       <Link className="explorer-avatar" aria-label="Profile" to="/profile">{avatar&&<img src={avatar} alt="" referrerPolicy="no-referrer"/>}</Link>
       {open&&<div className="explorer-alerts" onKeyDown={e=>{if(e.key==='Escape')toggle(false)}}>
         <button aria-label="Close notifications" onClick={()=>toggle(false)}><X/></button>
-        <strong>Notifications</strong>
-        {notifications.length?notifications.map(n=><p key={n.id}>{n.title} {n.message}</p>):<p>No new notifications</p>}
+        <strong>Notifications</strong><UpdateNotice/>
+        {notifications.length?notifications.map(n=><p key={n.id}>{n.title} {n.message}</p>):<Link to="/settings/updates">Software Update</Link>}
       </div>}
     </header>;
 }
