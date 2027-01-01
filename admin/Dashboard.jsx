@@ -163,7 +163,7 @@ export default function Dashboard({ signOut }) {
     [query, find] = useState(''),
     [filter, choose] = useState('All'),
     [number, turn] = useState(1);
-  const running = useRef(false);
+  const running = useRef(null);
   const [candidate, selectCandidate] = useState(null);
   const [updated, stamp] = useState(null);
   const [offline, disconnect] = useState(!navigator.onLine);
