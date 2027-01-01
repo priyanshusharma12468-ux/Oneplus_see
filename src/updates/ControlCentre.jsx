@@ -138,7 +138,7 @@ function Draft({ save }) {
     </form>
   );
 }
-function Management({ r, save }) {
+function Management({ r, save, locked }) {
   const [estimate, set] = useState(null);
   async function estimateCount() {
     try {
@@ -177,6 +177,7 @@ function Management({ r, save }) {
       {estimate}
       <div className="actions">
         {actions[r.status]
+          ?.filter((op) => !locked || !['start','resume','expand','complete','schedule'].includes(op))
           ?.filter((op) => op !== 'expand' || r.percent < 100)
           .filter((op) => op !== 'complete' || r.percent === 100)
           .map((op) => (
@@ -188,7 +189,7 @@ function Management({ r, save }) {
     </>
   );
 }
-export default function ControlCentre() {
+export default function ControlCentre({ signOut }) {
   const [page, show] = useState('Releases'),
     [data, set] = useState(),
     [message, tell] = useState('Checking access…'),
@@ -218,7 +219,7 @@ export default function ControlCentre() {
   }, []);
   return (
     <main className="release-ui control">
-      <Link to="/settings">Back to Settings</Link>
+      {signOut ? <div className="admin-bar">Publishing disabled<button onClick={signOut}>Sign out</button></div> : <Link to="/settings">Back to Settings</Link>}
       <h1>Control Centre</h1>
       <div role="status" className="release-message">
         {message}
@@ -317,7 +318,7 @@ export default function ControlCentre() {
                         )}
                       </div>
                     )}
-                    {page !== 'Analytics' && !busy && <Management r={r} save={refresh} />}
+                    {page !== 'Analytics' && !busy && <Management r={r} save={refresh} locked={!!signOut} />}
                   </article>
                 );
               })}

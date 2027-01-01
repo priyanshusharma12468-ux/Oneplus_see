@@ -1,0 +1,9 @@
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f5f7fb;color:#172235}
+button{cursor:pointer}
+.admin-login{min-height:100dvh;place-content:center;grid-template-columns:minmax(0,400px);padding:16px}
+.admin-login form{background:white;padding:26px;box-shadow:0 14px 40px #25478412}
+.admin-login h1{margin:0 0 12px;letter-spacing:-.04em}
+.admin-login input{margin-top:6px}
+.admin-bar{display:flex;align-items:center;justify-content:space-between;color:#47566b;font-size:14px}
+.control article{background:white;box-shadow:0 4px 12px #25478409}
