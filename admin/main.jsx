@@ -5,7 +5,7 @@ import {createClient} from '@supabase/supabase-js';
 import {ShieldCheck} from 'lucide-react';
 import {setAuthTokenGetter} from '../src/services/apiClient.js';
 import {setOwner} from '../src/utils/identity.js';
-import ControlCentre from '../src/updates/ControlCentre.jsx';
+import ControlCentre from './Dashboard.jsx';
 import '../src/styles/tokens.css';
 import './style.css';
 

@@ -1,0 +1,436 @@
+import { useState, useEffect, useRef } from 'react';
+import {
+  Home,
+  Users,
+  Activity,
+  Box,
+  Layers,
+  Download,
+  ChartColumn,
+  SlidersHorizontal,
+  Settings,
+  Search,
+  Bell,
+  RefreshCw,
+  ShieldCheck,
+  ScanLine,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
+import { apiFetch } from '../src/services/apiClient.js';
+import { Draft, Management } from '../src/updates/ControlCentre.jsx';
+import version from '../shared/version.json';
+import './dashboard.css';
+
+const pages = {
+  Dashboard: Home,
+  Users,
+  'Live Activity': Activity,
+  Updates: Box,
+  Rollout: Layers,
+  Builds: Download,
+  Analytics: ChartColumn,
+  'App Control': SlidersHorizontal,
+  Settings,
+  Recovery: RotateCcw,
+};
+const date = (value) =>
+  value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Never';
+const recent = (v, days) => Date.now() - Date.parse(v) < days * 86400000;
+function Table({ head, rows }) {
+  return (
+    <div className="sheet">
+      <table>
+        <thead>
+          <tr>
+            {head.map((x) => (
+              <th key={x}>{x}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((x, j) => (
+                <td key={j}>{x}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <p>No matching records yet.</p>}
+    </div>
+  );
+}
+function Overview({ info, data }) {
+  const [days, setDays] = useState(7);
+  const devices = info.devices.filter((d) => recent(d.seen, days));
+  const platforms = ['android', 'ios', 'web'];
+  const parts = platforms.map((p) => devices.filter((d) => d.platform === p).length);
+  const pct = (i) => (100 * parts[i]) / (devices.length || 1);
+  const trend = Array.from({ length: days }, (_, i) => {
+    const day = new Date();
+    day.setDate(day.getDate() - days + i + 1);
+    return {
+      day: day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      count: devices.filter((d) => new Date(d.seen).toDateString() === day.toDateString()).length,
+    };
+  });
+  const peak = Math.max(1, ...trend.map((t) => t.count));
+  return (
+    <>
+      <div className="switches">
+        {[7, 30].map((n) => (
+          <button key={n} aria-pressed={n === days} onClick={() => setDays(n)}>
+            Last {n} days
+          </button>
+        ))}
+      </div>
+      <div className="stats">
+        {[
+          ['Total users', info.total, Users],
+          ['Devices seen', devices.length, Activity],
+          ['Reported scans', devices.reduce((n, d) => n + d.scans, 0), ScanLine],
+          ['Releases', data.releases.length, Box],
+        ].map(([label, value, Icon]) => (
+          <article key={label}>
+            <Icon />
+            <div>
+              {label}
+              <strong>{value?.toLocaleString() ?? '—'}</strong>
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="graphs">
+        <article>
+          <h2>Latest device check-ins</h2>
+          <div className="bars">
+            {trend.map((t) => (
+              <span
+                key={t.day}
+                title={t.day + ' · ' + t.count}
+                aria-label={t.day + ' · ' + t.count}
+                style={{ height: Math.max(1, (100 * t.count) / peak) + '%' }}
+              />
+            ))}
+          </div>
+          <div className="between">
+            <small>{trend[0].day}</small>
+            <small>{trend.at(-1).day}</small>
+          </div>
+        </article>
+        <article>
+          <h2>Platform</h2>
+          <div className="platform">
+            <b
+              style={{
+                '--a': pct(0) + '%',
+                '--b': pct(0) + pct(1) + '%',
+                '--c': devices.length ? '#aa95ff' : '#eef0f7',
+              }}
+            >
+              <span>{devices.length}</span>
+            </b>
+            <div>
+              {platforms.map((p, i) => (
+                <div key={p}>
+                  {['Android', 'iOS', 'Web'][i]} · {parts[i]}
+                </div>
+              ))}
+            </div>
+          </div>
+        </article>
+      </div>
+      <small>
+        Based on the latest 1,000 device records. Scan counts reflect submitted diagnostics from those
+        devices. Releases show the latest 100.
+      </small>
+    </>
+  );
+}
+
+export default function Dashboard({ signOut }) {
+  const [page, show] = useState('Dashboard'),
+    [data, set] = useState(null),
+    [info, update] = useState(null),
+    [notice, tell] = useState('Checking access…'),
+    [busy, lock] = useState(false),
+    [query, find] = useState(''),
+    [filter, choose] = useState('All'),
+    [number, turn] = useState(1);
+  const running = useRef(false);
+  async function refresh(body, index = 1) {
+    if (running.current) return;
+    running.current = true;
+    lock(true);
+    try {
+      if (body) await apiFetch('/api/releases', { method: 'POST', body: JSON.stringify(body) });
+      const next = await apiFetch('/api/releases');
+      if (!next?.releases) throw Error('Release service unavailable');
+      set(next);
+      if (body) show('Updates');
+      tell(body ? 'Change recorded.' : '');
+      const summary = await apiFetch('/api/releases/overview?page=' + index);
+      update(summary);
+      turn(index);
+    } catch (e) {
+      if ([401, 403].includes(e.status)) {
+        set(null);
+        update(null);
+      }
+      tell(e.message);
+    } finally {
+      running.current = false;
+      lock(false);
+    }
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => refresh(), 0);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (page !== 'Live Activity') return;
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [page]);
+  const exit = (
+    <button onClick={signOut}>
+      <LogOut />
+      Sign out
+    </button>
+  );
+  const reload = (
+    <button aria-label="Refresh" disabled={busy} onClick={() => refresh(null, number)}>
+      <RefreshCw />
+    </button>
+  );
+  if (!data)
+    return (
+      <main className="release-ui admin-login">
+        <article>
+          <ShieldCheck />
+          <h1>Luminous Admin</h1>
+          <p role="status">{notice}</p>
+          {reload}
+          {exit}
+        </article>
+      </main>
+    );
+  const releases = data.releases;
+  const users =
+    info?.users.filter(
+      (u) =>
+        (u.email || '').toLowerCase().includes(query.toLowerCase()) &&
+        (filter === 'All' || (filter === 'Active') === recent(u.last, 30)),
+    ) || [];
+  const go = (p) => {
+    show(p);
+    choose('All');
+    find('');
+    window.scrollTo(0, 0);
+  };
+  const feed = (
+    <Table
+      head={['Action', 'Release', 'Time']}
+      rows={data.audit.map((a) => [a.action, a.release_id, date(a.created_at)])}
+    />
+  );
+  return (
+    <main className="release-ui control console">
+      <header>
+        <strong>
+          <Sparkles /> Luminous <small>Admin</small>
+        </strong>
+        <div>
+          <button aria-label="Find users" onClick={() => go('Users')}>
+            <Search />
+          </button>
+          {reload}
+          <button aria-label="Incidents" onClick={() => go('Recovery')}>
+            <Bell />
+            {data.alerts.length || ''}
+          </button>
+          <button aria-label="Administrator settings" onClick={() => go('Settings')}>
+            P
+          </button>
+        </div>
+      </header>
+      <nav aria-label="Admin sections">
+        {Object.entries(pages).map(([key, Icon]) => (
+          <button key={key} aria-pressed={page === key} onClick={() => go(key)}>
+            <Icon />
+            {key}
+          </button>
+        ))}
+        <small>v{version.version}</small>
+      </nav>
+      <section key={page}>
+        <div className="between">
+          <h1>{page === 'Updates' ? 'Updates & Releases' : page}</h1>
+          {page === 'Updates' ? (
+            <button className="primary" onClick={() => go('New draft')}>
+              <Plus />
+              New release
+            </button>
+          ) : (
+            exit
+          )}
+        </div>
+        <small>Publishing disabled · Private workspace</small>
+        {notice && <p role="status">{notice}</p>}
+        {(page === 'Dashboard' || page === 'Analytics') && info && <Overview data={data} info={info} />}
+        {page === 'Dashboard' && (
+          <>
+            <h2>Recent activity</h2>
+            {feed}
+          </>
+        )}
+        {page === 'Users' && info && (
+          <>
+            <div className="switches">
+              {['All', 'Active', 'Inactive'].map((x) => (
+                <button key={x} aria-pressed={filter === x} onClick={() => choose(x)}>
+                  {x}
+                </button>
+              ))}
+            </div>
+            <input
+              type="search"
+              placeholder="Search this page by email"
+              aria-label="Search this page by email"
+              value={query}
+              onChange={(e) => find(e.target.value)}
+            />
+            <small>Active accounts signed in within 30 days.</small>
+            <Table
+              head={['Account', 'Joined', 'Last sign-in', 'Status']}
+              rows={users.map((u) => [
+                u.email || 'No email',
+                date(u.joined),
+                date(u.last),
+                u.verified ? 'Verified' : 'Unverified',
+              ])}
+            />
+            <div className="between">
+              <button disabled={busy || number === 1} onClick={() => refresh(null, number - 1)}>
+                Previous
+              </button>
+              Page {number}
+              <button disabled={busy || !info.next} onClick={() => refresh(null, info.next)}>
+                Next
+              </button>
+            </div>
+          </>
+        )}
+        {page === 'Live Activity' && (
+          <>
+            <p>Refreshes every 30 seconds while visible.</p>
+            <h2>Device check-ins</h2>
+            <Table
+              head={['Platform', 'Last seen']}
+              rows={info?.devices.slice(0, 15).map((d) => [d.platform, date(d.seen)]) || []}
+            />
+            <h2>Admin activity</h2>
+            {feed}
+          </>
+        )}
+        {page === 'New draft' && (
+          <>
+            <button onClick={() => go('Updates')}>Back to updates</button>
+            <Draft save={refresh} />
+          </>
+        )}
+        {page === 'Builds' && (
+          <Table
+            head={['Build', 'Platform', 'Version', 'Status', 'Created']}
+            rows={releases.map((r) => [r.code, r.platform, r.version, r.status, date(r.created_at)])}
+          />
+        )}
+        {page === 'Analytics' && (
+          <Table
+            head={['Version', 'Eligible', 'Adopted', 'API errors %', 'Scan errors %']}
+            rows={data.health.map((h) => [
+              releases.find((r) => r.id === h.id)?.version || h.id,
+              h.eligible,
+              h.adopted,
+              h.api_failure_pct ?? '—',
+              h.scan_failure_pct ?? '—',
+            ])}
+          />
+        )}
+        {page === 'Recovery' && (
+          <>
+            <h2>Incidents</h2>
+            <Table
+              head={['Severity', 'Release', 'Reason']}
+              rows={data.alerts.map((a) => [a.severity, a.release_id, a.reason])}
+            />
+            <h2>Recovery history</h2>
+            <Table
+              head={['Release', 'Reason', 'Time']}
+              rows={data.history.map((h) => [h.release_id, h.reason, date(h.created_at)])}
+            />
+          </>
+        )}
+        {['Updates', 'Rollout', 'Recovery'].includes(page) && (
+          <>
+            {!releases.length && <article>No releases registered.</article>}
+            {releases.map((r) => (
+              <article key={r.id}>
+                <div className="between">
+                  <h2>
+                    v{r.version} · {r.platform}
+                  </h2>
+                  <b>{r.status}</b>
+                </div>
+                <p>{r.notes}</p>
+                {r.channel} · {r.rules.policy} · {r.percent}% rollout
+                <progress value={r.percent} max="100" />
+                <details>
+                  <summary>Build and policy details</summary>
+                  <p>
+                    Build {r.code} · {r.provider}
+                  </p>
+                  {Object.entries({ ...r.rules, ...r.artifact }).map(([k, v]) => (
+                    <p key={k}>
+                      {k} · {String(v)}
+                    </p>
+                  ))}
+                </details>
+                {!busy && <Management r={r} locked save={refresh} />}
+              </article>
+            ))}
+          </>
+        )}
+        {page === 'App Control' && (
+          <>
+            <article>
+              <h2>Release distribution</h2>Disabled in this workspace. You can prepare drafts and review
+              policies.<button onClick={() => go('Rollout')}>Review rollout</button>
+            </article>
+            <article>
+              <h2>Recovery</h2>Review incidents and request recovery for eligible builds.
+              <button onClick={() => go('Recovery')}>Manage recovery</button>
+            </article>
+          </>
+        )}
+        {page === 'Settings' && (
+          <>
+            <article>
+              <h2>Team & access</h2>Owner only · Supabase email verification{exit}
+            </article>
+            <article>
+              <h2>App information</h2>Luminous {version.version} · Build {version.code}
+              <button onClick={() => go('Live Activity')}>View audit log</button>
+            </article>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}

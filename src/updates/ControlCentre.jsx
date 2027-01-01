@@ -41,7 +41,7 @@ const numbers = {
   samples: ['Minimum downloaders', 20],
   failurePercent: ['Pause at failure %', 10],
 };
-function Draft({ save }) {
+export function Draft({ save }) {
   const [fields, set] = useState(Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])));
   function submit(e) {
     e.preventDefault();
@@ -138,7 +138,7 @@ function Draft({ save }) {
     </form>
   );
 }
-function Management({ r, save, locked }) {
+export function Management({ r, save, locked }) {
   const [estimate, set] = useState(null);
   async function estimateCount() {
     try {

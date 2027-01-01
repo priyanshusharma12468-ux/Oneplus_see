@@ -1,0 +1,244 @@
+.release-ui.control.console {
+  --text-primary: #191b31;
+  --bg-surface: #fff;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-rows: 64px 1fr;
+  min-height: 100dvh;
+  height: auto;
+  padding: 0;
+  gap: 0;
+  background: #f8f9fd;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  color: #191b31;
+  accent-color: #664aff;
+}
+.console header,
+.console header > *,
+.console .between,
+.console .switches,
+.console button,
+.console .platform,
+.console .stats article {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.console header,
+.console .between {
+  justify-content: space-between;
+}
+.console header {
+  grid-column: 1/-1;
+  border-bottom: 1px solid #e5e7f0;
+  background: white;
+  padding: 0 24px;
+}
+.console header strong {
+  font-size: 18px;
+  letter-spacing: -0.6px;
+}
+.console header strong svg,
+.console .stats svg {
+  background: #f1efff;
+  color: #674aff;
+  padding: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.console svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.console nav {
+  background: white;
+  border-right: 1px solid #e5e7f0;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  padding: 18px 12px;
+}
+.console button {
+  background: white;
+  border: 1px solid #e4e6f0;
+  min-height: 38px;
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  justify-content: center;
+}
+.console nav button {
+  border: 0;
+  justify-content: flex-start;
+  white-space: nowrap;
+  min-height: 42px;
+}
+.console button:hover,
+.console button[aria-pressed='true'],
+.console header button:last-child {
+  background: #edeaff;
+  color: #5033ea;
+}
+.console button.primary,
+.admin-login button.primary {
+  background: #664aff;
+  color: white;
+}
+.console header button:last-child {
+  border-radius: 50%;
+}
+.console section {
+  display: grid;
+  align-content: start;
+  gap: 17px;
+  padding: clamp(16px, 3vw, 42px);
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  margin: auto;
+  margin-top: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.console h1 {
+  letter-spacing: -1px;
+}
+.console h2 {
+  font-size: 16px;
+}
+.console small,
+.console th {
+  color: #606683;
+  font-size: 13px;
+  opacity: 1;
+}
+.console nav small {
+  margin: 24px auto;
+}
+.console article,
+.console form,
+.console .sheet {
+  background: white;
+  border: 1px solid #e4e6ef;
+  border-radius: 16px;
+  box-shadow: 0 3px 9px #33357306;
+  align-content: start;
+}
+.console .stats,
+.console .graphs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.console .stats article {
+  font-size: 13px;
+  color: #636782;
+}
+.console .stats strong {
+  display: block;
+  font-size: 22px;
+  color: #141528;
+}
+.console .graphs {
+  grid-template-columns: 1.5fr 1fr;
+}
+.console .bars {
+  height: 155px;
+  display: flex;
+  align-items: end;
+  gap: 2%;
+  background: repeating-linear-gradient(#eaeaf3 0 1px, transparent 1px 25%);
+}
+.console .bars span {
+  flex: 1;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(#6950ff, #e0d9ff);
+}
+.console .platform {
+  justify-content: space-evenly;
+  min-height: 186px;
+  line-height: 2.3;
+}
+.console .platform b {
+  display: grid;
+  place-items: center;
+  width: min(54%, 152px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(#72d83d var(--a), #6754ff var(--a) var(--b), var(--c) var(--b));
+}
+.console .platform span {
+  display: grid;
+  place-items: center;
+  width: 76%;
+  aspect-ratio: 1;
+  background: white;
+  border-radius: 50%;
+  font-size: 20px;
+}
+.console .sheet {
+  overflow: auto;
+}
+.console table {
+  border-collapse: collapse;
+  width: 100%;
+  white-space: nowrap;
+  text-align: left;
+}
+.console td,
+.console th,
+.console .sheet p {
+  padding: 14px 18px;
+  border-bottom: 1px solid #edeef6;
+}
+.console th {
+  background: #f2f3fa;
+}
+.console .switches {
+  flex-wrap: wrap;
+}
+@media (max-width: 1040px) {
+  .console .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .console .graphs {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .release-ui.control.console {
+    grid-template-columns: 100%;
+    grid-template-rows: auto auto 1fr;
+  }
+  .console header {
+    padding: 10px;
+  }
+  .console header small,
+  .console nav small {
+    display: none;
+  }
+  .console header div {
+    gap: 3px;
+  }
+  .console header button {
+    padding: 8px;
+  }
+  .console nav {
+    flex-direction: row;
+    overflow: auto;
+    padding: 7px;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+  .console .stats article {
+    padding: 12px;
+    flex-wrap: wrap;
+  }
+  .console h1 {
+    font-size: 22px;
+  }
+}

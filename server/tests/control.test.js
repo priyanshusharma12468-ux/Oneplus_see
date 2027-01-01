@@ -3,6 +3,8 @@ import request from 'supertest';
 import app from '../../admin/api.js';
 
 test('standalone dashboard rejects anonymous and guest access',async()=>{
+  await request(app).get('/api/releases/overview').expect(401);
+  await request(app).get('/api/releases/overview').set('X-Luminous-Guest','a'.repeat(64)).expect(401);
   await request(app).get('/api/releases').expect(401);
   await request(app).get('/api/releases').set('X-Luminous-Guest','a'.repeat(64)).expect(401);
   await request(app).post('/api/releases/check').set('Authorization','Bearer invalid').send({}).expect(401);

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
-import {ArrowLeft,Search,BookOpen,Cloud,User,Sparkle} from 'lucide-react';
+import {ArrowLeft,Search,BookOpen,Cloud,User,Sparkle,ShieldCheck} from 'lucide-react';
 import {useAuth} from '../context/authContextValue.js';
 import {accountLabel} from '../utils/identity.js';
 import {profilePhoto} from '../utils/profilePhoto.js';
@@ -31,6 +31,25 @@ function Filter({label,value,set}){
   return <label className="pref-filter"><Search size={18}/><input aria-label={label} type="search" placeholder={label} value={value} onChange={e=>set(e.target.value)}/></label>;
 }
 
+// Discovery only. The separate dashboard validates each request with Supabase.
+function OwnerShortcut({user}){
+  const [verified,setVerified]=useState(null);
+  useEffect(()=>{
+    if(!user?.email_confirmed_at || user.isLocal || !globalThis.crypto?.subtle)return;
+    let active=true;
+    crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.id)).then(bytes=>{
+      const fingerprint=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+      if(active && fingerprint==='2cef08e45c24ba78740650f4753e448e7a3680ef68507345b6496493dc19d10a')setVerified(user);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[user]);
+  if(!user || verified!==user)return null;
+  return <a className="account-row account-glass" data-tone="blue" href="https://luminous-control-centre.vercel.app/" target="_blank" rel="noopener noreferrer">
+    <span className="account-badge"><ShieldCheck/></span>
+    <span className="account-copy"><strong>Control Centre</strong><small>Open your private admin dashboard</small></span>
+  </a>;
+}
+
 export function SettingsHome({prefs}){
   const {user}=useAuth();
   const name=prefs.displayName||user?.user_metadata?.full_name||accountLabel(user);
@@ -40,6 +59,7 @@ export function SettingsHome({prefs}){
   return <>
     <header className="pref-title"><h1>Settings</h1><p>A little more you.</p></header>
     <Link to="/profile" className="account-row account-glass pref-owner"><Avatar name={name} user={user}/><span className="account-copy"><strong>{name}</strong><small>{!user?'Sign in or create an account':user.isLocal?'Local account':user.email&&!user.email.endsWith('.invalid')?user.email:'Personal account'}</small></span></Link>
+    <OwnerShortcut user={user}/>
     <Filter label="Find a setting" value={query} set={set}/>
     {term?<section><h2>Search results</h2>{matches.length?<div className="account-glass">{matches.map(item=><SettingLink key={item[0]} item={item}/>)}</div>:<p role="status">No matching settings. Try “camera” or “theme”.</p>}</section>:<>
       <Link to="/settings/custom"><PanelArt name="space" height={234} alt="Your space. Every detail, tailored to you."/></Link>
