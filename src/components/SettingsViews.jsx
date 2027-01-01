@@ -65,6 +65,11 @@ export function SettingsHome({prefs}){
       <Link to="/settings/custom"><PanelArt name="space" height={234} alt="Your space. Every detail, tailored to you."/></Link>
       <section><h2>Your experience</h2><div className="pref-grid">{categories.slice(0,4).map(item=><SettingLink key={item[0]} item={item} tile/>)}</div></section>
       <section><h2>Manage Luminous</h2><div className="account-glass">{[categories[9],...categories.slice(4,8),categories.at(-1),categories[8]].map(item=><SettingLink key={item[0]} item={item}/>)}</div></section>
+      {user?.email_confirmed_at&&!user.isLocal&&!prefs.privateSession&&<section className="account-glass account-row"><div className="account-copy">
+        <strong>Live country count</strong>
+        <small>Share your approximate network country with Luminous while this tab is active. No GPS or name. Sharing stops when you leave the tab. Counts expire within 90 seconds.</small>
+        <button type="button" onClick={()=>window.dispatchEvent(new Event('luminous:share-country'))}>Share country for this session</button>
+      </div></section>}
       <footer className="pref-foot">Luminous 2.5 · See more. Understand deeper.</footer>
     </>}
   </>;

@@ -26,7 +26,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - run: npm ci && npm ci --prefix server
       - run: node --test *.test.js server/tests/*.test.js
       - run: npm run lint
@@ -66,7 +66,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - uses: actions/download-artifact@v4
         with:
           name: candidates-${{ github.sha }}-${{ github.run_attempt }}

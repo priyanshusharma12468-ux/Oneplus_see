@@ -10,6 +10,67 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(rateLimit({ windowMs: 60000, limit: 60 }));
 app.use(express.json({ limit: '32kb' }));
+const manual = () =>
+  process.env.RELEASE_DISTRIBUTION === 'enabled' && process.env.OWNER_ROLLOUT === 'manual';
+app.use(
+  '/api/releases/ops',
+  (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!req.headers.authorization?.startsWith('Bearer ')) return res.sendStatus(401);
+    next();
+  },
+  authMiddleware,
+  (req, res, next) => {
+    authorize(req, req.method !== 'GET');
+    next();
+  },
+);
+app.patch('/api/releases/ops/switch', async (req, res, next) => {
+  try {
+    const { name, enabled, revision } = req.body || {};
+    if (
+      !['chat', 'shopping', 'translation', 'seethrough', 'live', 'simulation'].includes(name) ||
+      typeof enabled !== 'boolean' ||
+      typeof revision !== 'string'
+    )
+      return res.sendStatus(400);
+    const { data, error } = await getSupabaseAdmin()
+      .from('luminous_switches')
+      .update({ enabled, changed_by: req.user.id, changed_at: new Date().toISOString() })
+      .eq('name', name)
+      .eq('changed_at', revision)
+      .select('name,enabled,changed_at')
+      .maybeSingle();
+    if (error) throw Error('Could not update feature');
+    if (!data)
+      return res.status(409).json({ error: { message: 'Settings changed. Refresh and try again.' } });
+    res.json(data);
+  } catch (e) {
+    next(e);
+  }
+});
+app.get('/api/releases/ops/builds', async (req, res) => {
+  try {
+    const response = await fetch(
+      'https://api.github.com/repos/priyanshusharma12468-ux/Oneplus_see/actions/workflows/release-build.yml/runs?branch=development%2Fluminous-2.5&per_page=20',
+      { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Luminous-Control' } },
+    );
+    if (!response.ok) throw Error();
+    const { workflow_runs } = await response.json();
+    res.json({
+      runs: workflow_runs
+        .filter((r) => r.head_branch === 'development/luminous-2.5')
+        .map((r) => ({
+          id: r.id,
+          sha: r.head_sha,
+          title: r.display_title,
+          state: r.conclusion || r.status,
+        })),
+    });
+  } catch {
+    res.status(503).json({ error: { message: 'GitHub build status unavailable. Try again later.' } });
+  }
+});
 app.get(
   '/api/releases/overview',
   (req, res, next) => {
@@ -32,7 +93,15 @@ app.get(
           .limit(1000),
       ]);
       if (error || devices.error) throw Error('Overview unavailable');
+      await db.from('luminous_presence').delete().lt('expires_at', new Date().toISOString());
+      const [flags, regions] = await Promise.all([
+        db.from('luminous_switches').select('name,enabled,changed_at').order('name'),
+        db.from('luminous_countries').select('country,sessions'),
+      ]);
       res.json({
+        manual: manual(),
+        flags: flags.data,
+        countries: regions.data,
         total: data.total,
         next: data.nextPage,
         users: data.users.map((u) => ({
@@ -60,6 +129,7 @@ app.use(
       return res.sendStatus(401);
     if (
       req.method === 'POST' &&
+      !manual() &&
       !['create', 'build', 'test', 'approve', 'pause', 'fail', 'recover', 'cancel', 'archive'].includes(
         req.body?.op,
       )

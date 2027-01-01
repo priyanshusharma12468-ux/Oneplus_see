@@ -1,4 +1,5 @@
 import {ProtectedRoute} from './components/ProtectedRoute.jsx';
+import CountrySharing from './components/CountrySharing.jsx';
 import Offer from './guide/Offer.jsx';
 import {resume,destination} from './personal/activity.js';
 import './personal/personal.css';
@@ -83,6 +84,7 @@ export default function App() {
       <AuthProvider>
         <ThemeProvider>
           <BrowserRouter>
+            <CountrySharing/>
             <Suspense fallback={<PageFallback />}>
               <ResumeGuard><Routes>
                 <Route path="/guide/:course?/:step?" element={<Guide/>}/>

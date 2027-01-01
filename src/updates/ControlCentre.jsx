@@ -41,7 +41,7 @@ const numbers = {
   samples: ['Minimum downloaders', 20],
   failurePercent: ['Pause at failure %', 10],
 };
-export function Draft({ save }) {
+export function Draft({ save, candidate }) {
   const [fields, set] = useState(Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])));
   function submit(e) {
     e.preventDefault();
@@ -132,7 +132,7 @@ export function Draft({ save }) {
       </div>
       <label>
         Release notes
-        <textarea name="notes" required />
+        <textarea name="notes" defaultValue={candidate ? candidate.title+'\nSource '+candidate.sha : ''} required />
       </label>
       <button className="primary">Save draft</button>
     </form>

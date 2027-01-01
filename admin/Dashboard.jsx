@@ -23,6 +23,7 @@ import { apiFetch } from '../src/services/apiClient.js';
 import { Draft, Management } from '../src/updates/ControlCentre.jsx';
 import version from '../shared/version.json';
 import './dashboard.css';
+import { Switches, Queue } from './Operations.jsx';
 
 const pages = {
   Dashboard: Home,
@@ -162,6 +163,7 @@ export default function Dashboard({ signOut }) {
     [filter, choose] = useState('All'),
     [number, turn] = useState(1);
   const running = useRef(false);
+  const [candidate, selectCandidate] = useState(null);
   async function refresh(body, index = 1) {
     if (running.current) return;
     running.current = true;
@@ -177,7 +179,7 @@ export default function Dashboard({ signOut }) {
       update(summary);
       turn(index);
     } catch (e) {
-      if ([401, 403].includes(e.status)) {
+      if (e.status === 401 || (!body && e.status === 403)) {
         set(null);
         update(null);
       }
@@ -273,7 +275,13 @@ export default function Dashboard({ signOut }) {
         <div className="between">
           <h1>{page === 'Updates' ? 'Updates & Releases' : page}</h1>
           {page === 'Updates' ? (
-            <button className="primary" onClick={() => go('New draft')}>
+            <button
+              className="primary"
+              onClick={() => {
+                selectCandidate(null);
+                go('New draft');
+              }}
+            >
               <Plus />
               New release
             </button>
@@ -281,7 +289,10 @@ export default function Dashboard({ signOut }) {
             exit
           )}
         </div>
-        <small>Publishing disabled · Private workspace</small>
+        <small>
+          {info?.manual ? 'Manual rollout · Fresh OTP required within five minutes' : 'Publishing disabled'}{' '}
+          · Private workspace
+        </small>
         {notice && <p role="status">{notice}</p>}
         {(page === 'Dashboard' || page === 'Analytics') && info && <Overview data={data} info={info} />}
         {page === 'Dashboard' && (
@@ -330,6 +341,19 @@ export default function Dashboard({ signOut }) {
         {page === 'Live Activity' && (
           <>
             <p>Refreshes every 30 seconds while visible.</p>
+            <h2>Live locations</h2>
+            <small>Approximate network country · opt-in sessions seen in the last 90 seconds</small>
+            {info?.countries ? (
+              <Table
+                head={['Country', 'Active sessions']}
+                rows={info.countries.map((c) => [
+                  new Intl.DisplayNames(['en'], { type: 'region' }).of(c.country),
+                  c.sessions,
+                ])}
+              />
+            ) : (
+              <p>Location counts unavailable.</p>
+            )}
             <h2>Device check-ins</h2>
             <Table
               head={['Platform', 'Last seen']}
@@ -342,8 +366,16 @@ export default function Dashboard({ signOut }) {
         {page === 'New draft' && (
           <>
             <button onClick={() => go('Updates')}>Back to updates</button>
-            <Draft save={refresh} />
+            <Draft save={refresh} candidate={candidate} />
           </>
+        )}
+        {!busy && ['Builds', 'Rollout'].includes(page) && (
+          <Queue
+            prepare={(run) => {
+              selectCandidate(run);
+              go('New draft');
+            }}
+          />
         )}
         {page === 'Builds' && (
           <Table
@@ -402,16 +434,17 @@ export default function Dashboard({ signOut }) {
                     </p>
                   ))}
                 </details>
-                {!busy && <Management r={r} locked save={refresh} />}
+                {!busy && <Management r={r} locked={!info?.manual} save={refresh} />}
               </article>
             ))}
           </>
         )}
         {page === 'App Control' && (
           <>
+            <Switches flags={info?.flags} reload={refresh} />
             <article>
-              <h2>Release distribution</h2>Disabled in this workspace. You can prepare drafts and review
-              policies.<button onClick={() => go('Rollout')}>Review rollout</button>
+              <h2>Release distribution</h2>Review candidates and approve tested builds manually.
+              <button onClick={() => go('Rollout')}>Review rollout</button>
             </article>
             <article>
               <h2>Recovery</h2>Review incidents and request recovery for eligible builds.

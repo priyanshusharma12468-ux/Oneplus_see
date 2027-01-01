@@ -18,6 +18,8 @@
 
 ## Release gates
 
+- Every development push goes to the Control Centre Rollout queue via GitHub Actions. Verify the run for the pushed SHA, report failed or pending builds, and never distribute an update yourself. Only the owner may start, expand, resume or complete distribution in the dashboard after testing and fresh verification. Never treat a push as authorization to publish, change remote switches, or merge.
+
 - Only when the user explicitly confirms development is complete, review the full diff against main. Run security, performance and functionality tests. Verify mobile responsiveness, API integrations and Supabase compatibility. List regressions and unresolved issues. Prepare release notes and a changelog.
 - At that point, if authenticated GitHub access is available, create a pull request from `development/luminous-2.5` into `main`. Wait for separate explicit approval to merge. A request to commit, push or test is never release approval.
 - Only after explicit final approval, merge the approved pull request through GitHub, tag the verified merged commit `v2.5.0`, publish that tag, verify the production deployment and report a release summary with rollback instructions. Never overwrite an existing tag or perform a rollback without authorization.
