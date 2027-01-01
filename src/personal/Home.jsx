@@ -127,7 +127,7 @@ function ExplorerHeader(){
       <Link className="explorer-avatar" aria-label="Profile" to="/profile">{avatar&&<img src={avatar} alt="" referrerPolicy="no-referrer"/>}</Link>
       {open&&<div className="explorer-alerts" onKeyDown={e=>{if(e.key==='Escape')toggle(false)}}>
         <button aria-label="Close notifications" onClick={()=>toggle(false)}><X/></button>
-        <strong>Notifications</strong><UpdateNotice/>
+        <strong>Notifications</strong>
         {notifications.length?notifications.map(n=><p key={n.id}>{n.title} {n.message}</p>):<Link to="/settings/updates">Software Update</Link>}
       </div>}
     </header>;
@@ -175,6 +175,7 @@ export default function Home({tools=false}){
   return <div className="osee-app-stage"><main className={'osee-app-frame personal-home nova'+(tools?'':' scan-home')}>
     <div className="nova-scroll" key={location.pathname} id="explorer-top">
     {tools?<Tools rows={rows}/>:<>
+    <UpdateNotice home/>
     <div className="scan-welcome">
       <ExplorerHeader/>
       <Intro/>

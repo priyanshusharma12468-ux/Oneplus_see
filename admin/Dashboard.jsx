@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import {
   Home,
   Users,
@@ -23,6 +23,7 @@ import { apiFetch } from '../src/services/apiClient.js';
 import { Draft, Management } from '../src/updates/ControlCentre.jsx';
 import version from '../shared/version.json';
 import './dashboard.css';
+import { visibleRefresh } from '../shared/visibleRefresh.js';
 import { Switches, Queue } from './Operations.jsx';
 
 const pages = {
@@ -164,42 +165,57 @@ export default function Dashboard({ signOut }) {
     [number, turn] = useState(1);
   const running = useRef(false);
   const [candidate, selectCandidate] = useState(null);
-  async function refresh(body, index = 1) {
-    if (running.current) return;
-    running.current = true;
-    lock(true);
+  const [updated, stamp] = useState(null);
+  const [offline, disconnect] = useState(!navigator.onLine);
+  const [stale, markStale] = useState(false);
+  async function refresh(body, index = 1, background = false) {
+    if (running.current && (background || running.current.foreground)) return;
+    running.current?.abort();
+    const controller = new AbortController();
+    controller.foreground = !background;
+    running.current = controller;
+    if (!background) lock(true);
     try {
       if (body) await apiFetch('/api/releases', { method: 'POST', body: JSON.stringify(body) });
-      const next = await apiFetch('/api/releases');
+      const [next, summary] = await Promise.all(
+        ['/api/releases', '/api/releases/overview?page=' + index].map((path) =>
+          apiFetch(path, { signal: controller.signal }),
+        ),
+      );
+      if (controller.signal.aborted) return;
       if (!next?.releases) throw Error('Release service unavailable');
       set(next);
       if (body) show('Updates');
-      tell(body ? 'Change recorded.' : '');
-      const summary = await apiFetch('/api/releases/overview?page=' + index);
+      if (!background || !data) tell(body ? 'Change recorded.' : '');
+      stamp(new Date());
+      markStale(false);
       update(summary);
       turn(index);
     } catch (e) {
+      if (controller.signal.aborted) return;
+      markStale(true);
       if (e.status === 401 || (!body && e.status === 403)) {
         set(null);
         update(null);
       }
-      tell(e.message);
+      if (!background || !data || [401, 403].includes(e.status)) tell(e.message);
     } finally {
-      running.current = false;
-      lock(false);
+      if (running.current === controller) running.current = null;
+      if (!background) lock(false);
     }
   }
+  const sync = useEffectEvent(() => refresh(null, number, true));
   useEffect(() => {
-    const timer = setTimeout(() => refresh(), 0);
-    return () => clearTimeout(timer);
+    const network = () => disconnect(!navigator.onLine);
+    window.addEventListener('online', network);
+    window.addEventListener('offline', network);
+    const stop = visibleRefresh(() => sync(), 15000);
+    return () => {
+      stop();
+      window.removeEventListener('online', network);
+      window.removeEventListener('offline', network);
+    };
   }, []);
-  useEffect(() => {
-    if (page !== 'Live Activity') return;
-    const timer = setInterval(() => {
-      if (!document.hidden) refresh();
-    }, 30000);
-    return () => clearInterval(timer);
-  }, [page]);
   const exit = (
     <button onClick={signOut}>
       <LogOut />
@@ -291,7 +307,8 @@ export default function Dashboard({ signOut }) {
         </div>
         <small>
           {info?.manual ? 'Manual rollout · Fresh OTP required within five minutes' : 'Publishing disabled'}{' '}
-          · Private workspace
+          · {offline ? 'Offline' : stale ? 'Refresh failed · retrying' : 'Live · every 15s'} · Last synced{' '}
+          {updated?.toLocaleTimeString()}
         </small>
         {notice && <p role="status">{notice}</p>}
         {(page === 'Dashboard' || page === 'Analytics') && info && <Overview data={data} info={info} />}
@@ -340,7 +357,7 @@ export default function Dashboard({ signOut }) {
         )}
         {page === 'Live Activity' && (
           <>
-            <p>Refreshes every 30 seconds while visible.</p>
+            <p>Refreshes every 15 seconds while visible.</p>
             <h2>Live locations</h2>
             <small>Approximate network country · opt-in sessions seen in the last 90 seconds</small>
             {info?.countries ? (

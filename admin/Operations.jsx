@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../src/services/apiClient.js';
+import { visibleRefresh } from '../shared/visibleRefresh.js';
 const names = {
   chat: 'AI chat',
   shopping: 'Smart Buying',
@@ -64,12 +65,22 @@ export function Queue({ prepare }) {
     [notice, tell] = useState('Checking GitHub…');
   useEffect(() => {
     const c = new AbortController();
-    apiFetch('/api/releases/ops/builds', { signal: c.signal })
-      .then((x) => set(x.runs))
-      .catch((e) => {
-        if (!c.signal.aborted) tell(e.message);
-      });
-    return () => c.abort();
+    const stop = visibleRefresh(
+      () =>
+        apiFetch('/api/releases/ops/builds', { signal: c.signal })
+          .then((x) => set(x.runs))
+          .catch((e) => {
+            if (!c.signal.aborted) {
+              tell(e.message);
+              set(undefined);
+            }
+          }),
+      90000,
+    );
+    return () => {
+      stop();
+      c.abort();
+    };
   }, []);
   return (
     <article>

@@ -7,6 +7,7 @@ import {profilePhoto} from '../utils/profilePhoto.js';
 import '../styles/settingsViews.css';
 
 import {categories} from './settingsCategories.js';
+import UpdateNotice from '../updates/UpdateNotice.jsx';
 
 export function AccountHead({title,to}){
   return <header className="account-header"><Link className="account-icon" aria-label="Back" to={to}><ArrowLeft size={19}/></Link><h1>{title}</h1></header>;
@@ -59,12 +60,13 @@ export function SettingsHome({prefs}){
   return <>
     <header className="pref-title"><h1>Settings</h1><p>A little more you.</p></header>
     <Link to="/profile" className="account-row account-glass pref-owner"><Avatar name={name} user={user}/><span className="account-copy"><strong>{name}</strong><small>{!user?'Sign in or create an account':user.isLocal?'Local account':user.email&&!user.email.endsWith('.invalid')?user.email:'Personal account'}</small></span></Link>
+    <UpdateNotice/>
     <OwnerShortcut user={user}/>
     <Filter label="Find a setting" value={query} set={set}/>
     {term?<section><h2>Search results</h2>{matches.length?<div className="account-glass">{matches.map(item=><SettingLink key={item[0]} item={item}/>)}</div>:<p role="status">No matching settings. Try “camera” or “theme”.</p>}</section>:<>
       <Link to="/settings/custom"><PanelArt name="space" height={234} alt="Your space. Every detail, tailored to you."/></Link>
       <section><h2>Your experience</h2><div className="pref-grid">{categories.slice(0,4).map(item=><SettingLink key={item[0]} item={item} tile/>)}</div></section>
-      <section><h2>Manage Luminous</h2><div className="account-glass">{[categories[9],...categories.slice(4,8),categories.at(-1),categories[8]].map(item=><SettingLink key={item[0]} item={item}/>)}</div></section>
+      <section><h2>Manage Luminous</h2><div className="account-glass">{[categories[9],...categories.slice(4,8),categories[8]].map(item=><SettingLink key={item[0]} item={item}/>)}</div></section>
       {user?.email_confirmed_at&&!user.isLocal&&!prefs.privateSession&&<section className="account-glass account-row"><div className="account-copy">
         <strong>Live country count</strong>
         <small>Share your approximate network country with Luminous while this tab is active. No GPS or name. Sharing stops when you leave the tab. Counts expire within 90 seconds.</small>

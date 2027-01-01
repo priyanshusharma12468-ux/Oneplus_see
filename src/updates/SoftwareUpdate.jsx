@@ -1,6 +1,6 @@
 import PlayOffer from './PlayOffer.jsx';
 import { Capacitor } from '@capacitor/core';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useEffectEvent, useState, useRef } from 'react';
 import { DownloadCloud } from 'lucide-react';
 import version from '../../shared/version.json';
 import { useAuth } from '../context/authContextValue.js';
@@ -18,6 +18,11 @@ export default function SoftwareUpdate() {
   const live = useRef(true);
   const r = data?.release;
   const last = cached().checked;
+  const checkOnOpen = useEffectEvent(() => run());
+  useEffect(() => {
+    const timer = setTimeout(() => checkOnOpen(), 0);
+    return () => clearTimeout(timer);
+  }, [user?.id]);
   useEffect(() => {
     live.current = true;
     if (!Capacitor.isNativePlatform())
