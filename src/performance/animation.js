@@ -150,9 +150,10 @@ export function installMotion() {
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('osee-prefs-changed', change);
   media?.addEventListener?.('change', change);
-  document.addEventListener('pointerdown', down, {passive:true, capture:true});
-  document.addEventListener('pointerup', release, true);
-  document.addEventListener('pointercancel', release, true);
+  const capture = {capture:true};
+  document.addEventListener('pointerdown', down, {...capture, passive:true});
+  document.addEventListener('pointerup', release, capture);
+  document.addEventListener('pointercancel', release, capture);
   window.addEventListener('blur', reset);
   return () => {
     unsubscribe();
@@ -165,9 +166,9 @@ export function installMotion() {
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('osee-prefs-changed', change);
     media?.removeEventListener?.('change', change);
-    document.removeEventListener('pointerdown', down, true);
-    document.removeEventListener('pointerup', release, true);
-    document.removeEventListener('pointercancel', release, true);
+    document.removeEventListener('pointerdown', down, capture);
+    document.removeEventListener('pointerup', release, capture);
+    document.removeEventListener('pointercancel', release, capture);
     window.removeEventListener('blur', reset);
     root.removeAttribute('data-motion-paused');
     delete root.dataset.motion;
