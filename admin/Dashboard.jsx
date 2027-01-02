@@ -406,7 +406,7 @@ export default function Dashboard({ signOut }) {
         {page === 'New draft' && (
           <>
             <button onClick={() => go('Updates')}>Back to updates</button>
-            <Draft save={refresh} candidate={candidate} allowUpload={info?.manual} />
+            <Draft save={refresh} candidate={candidate} allowUpload={info?.manual} releases={releases} />
           </>
         )}
         {page === 'Builds' && queue}

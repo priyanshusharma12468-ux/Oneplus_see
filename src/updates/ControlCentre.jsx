@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Selection } from '../components/Selection.jsx';
 import { apiFetch } from '../services/apiClient.js';
+import { currentOwner } from '../utils/identity.js';
+import { androidDraft, readApkVersion } from './draftMetadata.js';
 import version from '../../shared/version.json';
 import './updates.css';
 
@@ -41,24 +43,42 @@ const numbers = {
   samples: ['Minimum downloaders', 20],
   failurePercent: ['Pause at failure %', 10],
 };
-export function Draft({ save, candidate, allowUpload = false }) {
+export function Draft({ save, candidate, allowUpload = false, releases = [] }) {
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState('');
+  const [source, setSource] = useState(null);
+  const [fields, set] = useState(Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])));
+  const direct = allowUpload && fields.provider === 'direct';
+  const owner = currentOwner();
+  const tester = /^[\da-f-]{36}$/i.test(owner) ? owner : '';
+  const registered = releases.filter(r => r.provider === 'direct' && r.platform === 'android' && r.artifact);
+  const duplicate = direct && source && registered.find(r => r.code === source.code && r.channel === fields.channel);
+  const defaults = direct && source ? androidDraft(source, releases) : {};
+  const candidateNotes = candidate ? candidate.title + '\nSource ' + candidate.sha : '';
+  function selectRegistered(r) {
+    const { url, sha256, bytes, bundle, protocol } = r.artifact;
+    setSource({ version:r.version, code:r.code, url, sha256, bytes, bundle, protocol });
+    setMessage('Using the previously registered APK.');
+  }
   async function stageApk(event) {
     const input = event.currentTarget;
     const file = input.files[0];
     if (!file) return;
     input.value = '';
-    const form = input.form;
+    setSource(null);
     setUploading(true);
     setMessage('Checking APK…');
     try {
       if (!file.size || file.size > 52428800 || !/\.apk$/i.test(file.name))
         throw Error('Choose a signed APK up to 50 MiB.');
       const bytes = await file.arrayBuffer();
-      if (new DataView(bytes).getUint32(0) !== 0x504b0304) throw Error('Invalid APK archive.');
+      const build = readApkVersion(bytes);
       const digest = await crypto.subtle.digest('SHA-256', bytes);
       const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+      const existing = registered.find(r => r.artifact.sha256 === hash);
+      if (existing) return selectRegistered(existing);
+      if (registered.some(r => r.code === build.code))
+        throw Error('A different APK already uses this build code. Build again with a higher code.');
       const { upload, url } = await apiFetch('/api/releases/ops/apk', {
         method: 'POST', body: JSON.stringify({ hash, bytes: file.size }),
       });
@@ -68,17 +88,15 @@ export function Draft({ save, candidate, allowUpload = false }) {
           headers: { 'Content-Type': 'application/vnd.android.package-archive', 'x-upsert': 'false' } });
         if (!result.ok) throw Error('Upload failed. Retry with the same signed file.');
       }
-      for (const [key, value] of Object.entries({ url, sha256: hash, bytes: file.size }))
-        form.elements.namedItem(key).value = value;
-      setMessage('Staged privately. Confirm the APK version, build code and bundle before saving.');
+      setSource({ ...build, url, sha256: hash, bytes: file.size });
+      setMessage('APK staged privately. Review the audience and release notes before saving.');
     } catch (error) {
       setMessage(error.message);
     } finally { setUploading(false); }
   }
-  const [fields, set] = useState(Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])));
   function submit(e) {
     e.preventDefault();
-    if (uploading) return;
+    if (uploading || duplicate || (direct && !source)) return;
     const f = Object.fromEntries(new FormData(e.currentTarget));
     for (const k in numbers) f[k] = f[k] ? Number(f[k]) : undefined;
     const { provider, platform, kind, channel, policy, order } = fields;
@@ -124,11 +142,18 @@ export function Draft({ save, candidate, allowUpload = false }) {
   return (
     <form onSubmit={submit}>
       <h2>New release</h2>
-      {allowUpload && fields.provider === 'direct' && <>
+      {direct && <>
         <label>Signed Android APK · fresh owner sign-in required
           <input type="file" accept=".apk" disabled={uploading} onChange={stageApk} />
         </label>
+        {registered.length > 0 && <div className="actions">
+          {registered.filter((r,i,a) => a.findIndex(x=>x.code === r.code) === i).slice(0,4).map(r =>
+            <button key={r.id} type="button" disabled={uploading} onClick={() => selectRegistered(r)}>
+              Use build {r.code}
+            </button>)}
+        </div>}
         <p role="status">{message}</p>
+        {duplicate && <p role="alert">Build {source.code} is already registered on {fields.channel} ({duplicate.status}). Open Updates to manage it.</p>}
       </>}
       <p>Register an immutable build. Only verified direct APKs and live website metadata can start here.</p>
       <div className="fields">
@@ -139,7 +164,8 @@ export function Draft({ save, candidate, allowUpload = false }) {
               label={key}
               options={options}
               value={fields[key]}
-              onChange={(v) => set({ ...fields, [key]: v })}
+              onChange={(v) => set({ ...fields, [key]: v,
+                ...(key === 'provider' && v === 'direct' ? {platform:'android',kind:'native'} : {}) })}
             />
           </div>
         ))}
@@ -154,7 +180,11 @@ export function Draft({ save, candidate, allowUpload = false }) {
         }).map(([key, label]) => (
           <label key={key}>
             {label}
-            <input name={key} required={!['previous', 'testers', 'reason'].includes(key)} />
+            <input key={key === 'testers' ? fields.channel : direct ? source?.sha256 || 'empty' : 'manual'}
+              name={key} required={!['previous', 'testers', 'reason'].includes(key)}
+              defaultValue={key === 'testers' && fields.channel === 'development' ? tester : defaults[key] ?? ''}
+              readOnly={direct && ['url','sha256','version','bundle'].includes(key)}
+              placeholder={key === 'previous' ? 'No earlier stable release' : key === 'testers' ? 'Only for development' : direct && !source ? 'Filled from APK' : ''} />
           </label>
         ))}
         {Object.entries(numbers).map(([key, [label, value]]) => (
@@ -164,7 +194,10 @@ export function Draft({ save, candidate, allowUpload = false }) {
               name={key}
               type="number"
               min="0"
-              defaultValue={value}
+              key={['code','bytes','protocol','minBuild','maxBuild'].includes(key) && direct ? source?.sha256 || 'empty' : 'manual'}
+              defaultValue={defaults[key] ?? (direct && ['code','bytes','protocol','minBuild','maxBuild'].includes(key) ? '' : value)}
+              readOnly={direct && ['code','bytes','protocol'].includes(key)}
+              placeholder={['maxAge','cap'].includes(key) ? 'No limit' : 'Filled from APK'}
               required={!['maxAge', 'cap'].includes(key)}
             />
           </label>
@@ -172,9 +205,9 @@ export function Draft({ save, candidate, allowUpload = false }) {
       </div>
       <label>
         Release notes
-        <textarea name="notes" defaultValue={candidate ? candidate.title+'\nSource '+candidate.sha : ''} required />
+        <textarea key={direct ? source?.sha256 || 'empty' : 'manual'} name="notes" defaultValue={candidateNotes || defaults.notes || ''} required />
       </label>
-      <button className="primary" disabled={uploading}>Save draft</button>
+      <button className="primary" disabled={uploading || Boolean(duplicate) || (direct && !source)}>Save draft</button>
     </form>
   );
 }
