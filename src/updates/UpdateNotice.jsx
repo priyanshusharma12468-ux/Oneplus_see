@@ -24,7 +24,7 @@ function Offer({ release, dismiss }) {
       </span>
       <h2 id="offer-title">Software Update</h2>
       <strong>
-        Luminous {release.version} is {release.mandatory ? 'required' : 'available'}
+        Luminous {release.version}{release.kind === 'native' && ` · Build ${release.code}`} is {release.mandatory ? 'required' : 'available'}
       </strong>
       <p>{release.notes}</p>
       <Link to="/settings/updates" onClick={dismiss}>
@@ -98,7 +98,7 @@ export default function UpdateNotice() {
         <strong>Software Update</strong>
         <small aria-live="polite">
           {current
-            ? 'Luminous ' + current.version + ' is available'
+            ? 'Luminous ' + current.version + (current.kind === 'native' ? ` · Build ${current.code}` : '') + ' is available'
             : 'Version, updates and reminders'}
         </small>
       </span>

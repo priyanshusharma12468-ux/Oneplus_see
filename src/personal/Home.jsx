@@ -8,7 +8,7 @@ export {Editor} from './ShortcutEditor.jsx';
 import {useEffect,useState} from 'react';
 import './home.css';
 import '../styles/discover.css';
-import {Bell,ArrowRight,ChevronRight,History,X,SlidersHorizontal} from 'lucide-react';
+import {CircleArrowUp,Bell,ArrowRight,ChevronRight,History,X,SlidersHorizontal} from 'lucide-react';
 import {BottomNavigation} from '../components/BottomNavigation.jsx';
 import {Motion} from '../components/Motion.jsx';
 import {Feedback} from '../components/Controls.jsx';
@@ -120,14 +120,22 @@ function ExplorerHeader(){
   const avatar=profilePhoto()||user?.user_metadata?.avatar_url;
   const {notifications}=useNotifications();
   const [open,toggle]=useState(false);
-  return <header className="explorer-bar">
+  return <header className="explorer-bar"
+    onKeyDown={e=>{
+      if(open&&e.key==='Escape'){
+        toggle(false);
+        e.currentTarget.querySelector('[aria-expanded]').focus();
+      }
+    }}
+    onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))toggle(false)}}>
       <LuminousMark size={31} lightweight/><b>Luminous</b>
       <button aria-label="Notifications" aria-expanded={open} onClick={()=>toggle(!open)}><Bell/></button>
       <Link className="explorer-avatar" aria-label="Profile" to="/profile">{avatar&&<img src={avatar} alt="" referrerPolicy="no-referrer"/>}</Link>
-      {open&&<div className="explorer-alerts" onKeyDown={e=>{if(e.key==='Escape')toggle(false)}}>
+      {open&&<div className="explorer-alerts">
         <button aria-label="Close notifications" onClick={()=>toggle(false)}><X/></button>
         <strong>Notifications</strong>
-        {notifications.length?notifications.map(n=><p key={n.id}>{n.title} {n.message}</p>):<Link to="/settings/updates">Software Update</Link>}
+        {notifications.map(n=><p key={n.id}>{n.title} {n.message}</p>)}
+        <Link to="/settings/updates"><CircleArrowUp size={20}/> Software Update</Link>
       </div>}
     </header>;
 }

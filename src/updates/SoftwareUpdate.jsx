@@ -114,7 +114,7 @@ export default function SoftwareUpdate() {
       {r && (
         <article className="account-glass">
           <h2>
-            {r.version} · {r.kind === 'web' ? 'Website' : 'Android'}{' '}
+            {r.version} · {r.kind === 'web' ? 'Website' : `Android Build ${r.code}`}{' '}
             {r.mandatory ? ' · Required' : ' · Optional'}
           </h2>
           <small>
