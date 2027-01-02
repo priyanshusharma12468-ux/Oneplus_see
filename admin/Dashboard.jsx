@@ -38,6 +38,19 @@ const pages = {
   Settings,
   Recovery: RotateCcw,
 };
+const descriptions = {
+  Dashboard: 'Account activity, devices and release health',
+  Users: 'Search registered accounts and review sign-ins',
+  'Live Activity': 'Recent sessions, check-ins and administrator actions',
+  Updates: 'Prepare, test and approve releases',
+  Rollout: 'Manage who gets each update',
+  Builds: 'Review GitHub checks and registered builds',
+  Analytics: 'Explore adoption and reported errors',
+  'App Control': 'Manage feature availability and distribution',
+  Settings: 'Owner access and app information',
+  Recovery: 'Investigate incidents and review recovery actions',
+  'New draft': 'Register a build without publishing it',
+};
 const date = (value) =>
   value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Never';
 const recent = (v, days) => Date.now() - Date.parse(v) < days * 86400000;
@@ -56,7 +69,9 @@ function Table({ head, rows }) {
           {rows.map((row, i) => (
             <tr key={i}>
               {row.map((x, j) => (
-                <td key={j}>{x}</td>
+                <td key={j} data-label={head[j]}>
+                  {head[j] === 'Status' ? <span className="badge" data-state={x}>{x}</span> : x}
+                </td>
               ))}
             </tr>
           ))}
@@ -240,6 +255,10 @@ export default function Dashboard({ signOut }) {
       </main>
     );
   const releases = data.releases;
+  const queue = !busy && <Queue prepare={(run) => {
+    selectCandidate(run);
+    go('New draft');
+  }} />;
   const users =
     info?.users.filter(
       (u) =>
@@ -288,8 +307,11 @@ export default function Dashboard({ signOut }) {
         <small>v{version.version}</small>
       </nav>
       <section key={page}>
-        <div className="between">
-          <h1>{page === 'Updates' ? 'Updates & Releases' : page}</h1>
+        <div className="between page-title">
+          <div>
+            <h1>{page === 'Updates' ? 'Updates & Releases' : page}</h1>
+            <small>{descriptions[page]}</small>
+          </div>
           {page === 'Updates' ? (
             <button
               className="primary"
@@ -305,11 +327,13 @@ export default function Dashboard({ signOut }) {
             exit
           )}
         </div>
-        <small>
-          {info?.manual ? 'Manual rollout · Fresh OTP required within five minutes' : 'Publishing disabled'}{' '}
-          · {offline ? 'Offline' : stale ? 'Refresh failed · retrying' : 'Live · every 15s'} · Last synced{' '}
-          {updated?.toLocaleTimeString()}
-        </small>
+        <div className="sync-strip">
+          <span className="badge" data-state={offline || stale ? 'paused' : 'live'}>
+            {offline ? 'Offline' : stale ? 'Retrying' : 'Live'}
+          </span>
+          <small>Last synced {updated?.toLocaleTimeString() || '—'}</small>
+          <small><ShieldCheck /> {info?.manual ? 'Owner only · Verify within 5 min of publishing' : 'Publishing disabled'}</small>
+        </div>
         {notice && <p role="status">{notice}</p>}
         {(page === 'Dashboard' || page === 'Analytics') && info && <Overview data={data} info={info} />}
         {page === 'Dashboard' && (
@@ -357,7 +381,6 @@ export default function Dashboard({ signOut }) {
         )}
         {page === 'Live Activity' && (
           <>
-            <p>Refreshes every 15 seconds while visible.</p>
             <h2>Live locations</h2>
             <small>Approximate network country · opt-in sessions seen in the last 90 seconds</small>
             {info?.countries ? (
@@ -386,19 +409,15 @@ export default function Dashboard({ signOut }) {
             <Draft save={refresh} candidate={candidate} allowUpload={info?.manual} />
           </>
         )}
-        {!busy && ['Builds', 'Rollout'].includes(page) && (
-          <Queue
-            prepare={(run) => {
-              selectCandidate(run);
-              go('New draft');
-            }}
-          />
-        )}
+        {page === 'Builds' && queue}
         {page === 'Builds' && (
           <Table
             head={['Build', 'Platform', 'Version', 'Status', 'Created']}
             rows={releases.map((r) => [r.code, r.platform, r.version, r.status, date(r.created_at)])}
           />
+        )}
+        {page === 'Analytics' && (
+          <h2>Adoption by release</h2>
         )}
         {page === 'Analytics' && (
           <Table
@@ -430,16 +449,24 @@ export default function Dashboard({ signOut }) {
           <>
             {!releases.length && <article>No releases registered.</article>}
             {releases.map((r) => (
-              <article key={r.id}>
+              <article className="release-card" key={r.id}>
                 <div className="between">
                   <h2>
-                    v{r.version} · {r.platform}
+                    {r.platform} · Build {r.code} <small>v{r.version}</small>
                   </h2>
-                  <b>{r.status}</b>
+                  <b className="badge" data-state={r.status}>{r.status}</b>
                 </div>
                 <p>{r.notes}</p>
-                {r.channel} · {r.rules.policy} · {r.percent}% rollout
-                <progress value={r.percent} max="100" />
+                <div className="reach">
+                  <div className="between">
+                    <strong>{['rolling','stable'].includes(r.status) ? 'Current rollout' : 'Rollout target'}</strong>
+                    <b>{r.percent}%</b>
+                  </div>
+                  <progress aria-label="Rollout percentage" value={r.percent} max="100" />
+                  <small>{r.channel} · {r.rules.policy} · {r.provider} · Eligible builds {r.rules.minBuild}–{r.rules.maxBuild}</small>
+                  {r.status === 'testing' && <p>Test this build before approval. Distribution starts only when you select Start.</p>}
+                  {r.status === 'approved' && <p>Start at {r.percent}%. {r.percent < 100 && 'You can then expand to all eligible users.'}</p>}
+                </div>
                 <details>
                   <summary>Build and policy details</summary>
                   <p>
@@ -451,11 +478,12 @@ export default function Dashboard({ signOut }) {
                     </p>
                   ))}
                 </details>
-                {!busy && <Management r={r} locked={!info?.manual} save={refresh} />}
+                {!busy && <Management r={r} locked={!info?.manual || stale || offline} save={refresh} />}
               </article>
             ))}
           </>
         )}
+        {page === 'Rollout' && queue}
         {page === 'App Control' && (
           <>
             <Switches flags={info?.flags} reload={refresh} />

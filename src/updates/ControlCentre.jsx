@@ -189,7 +189,7 @@ export function Management({ r, save, locked }) {
       set('Estimate unavailable');
     }
   }
-  function act(op) {
+  function act(op, percent) {
     const data = { id: r.id, revision: r.revision, op };
     if (['approve', 'recover', 'fail'].includes(op)) {
       data.reason = prompt(
@@ -204,9 +204,13 @@ export function Management({ r, save, locked }) {
       if (!Number.isFinite(date)) return;
       data.at = new Date(date).toISOString();
     }
-    if (op === 'expand') data.percent = Number(prompt('New rollout percentage'));
+    if (op === 'expand') {
+      data.percent = percent ?? Number(prompt('New rollout percentage'));
+      if (!Number.isInteger(data.percent) || data.percent <= r.percent || data.percent > 100) return;
+    }
     if (!['build', 'test', 'pause', 'fail'].includes(op)) {
-      data.confirm = prompt('Confirm with a recent OTP session. Type ' + op + ' ' + r.version);
+      const audience = op === 'expand' ? 'Expand build ' + r.code + ' to ' + data.percent + '% of eligible users. ' : '';
+      data.confirm = prompt(audience + 'Confirm with a recent OTP session. Type ' + op + ' ' + r.version);
       if (!data.confirm) return;
     }
     save(data);
@@ -216,6 +220,9 @@ export function Management({ r, save, locked }) {
       <button onClick={estimateCount}>Estimate audience</button>
       {estimate}
       <div className="actions">
+        {!locked && r.status === 'rolling' && r.percent < 100 && (
+          <button className="primary" onClick={() => act('expand', 100)}>Expand to 100%</button>
+        )}
         {actions[r.status]
           ?.filter((op) => !locked || !['start','resume','expand','complete','schedule'].includes(op))
           ?.filter((op) => op !== 'expand' || r.percent < 100)
