@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { authorize, draft, verifyArtifact, validArtifact } from '../src/routes/releases.js';
+import { authorize, draft, verifyArtifact, validArtifact, retryableVerification } from '../src/routes/releases.js';
 
 const admin = '10101010-1234-4111-8123-000000000000',
   who = '10101010-1234-4111-8123-000000000001';
@@ -65,6 +65,21 @@ test('immutable HTTPS source, interrupted download, size and hash', async () => 
   for (const body of ['a', 'bad', 'apk2'])
     await assert.rejects(verifyArtifact(release, () => new Response(body)));
   await assert.rejects(verifyArtifact(release, () => Promise.reject(Error('offline'))));
+});
+test('only temporary failures on inactive releases allow another verification', async (t) => {
+  const previous = process.env.RELEASE_ORIGIN;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RELEASE_ORIGIN;
+    else process.env.RELEASE_ORIGIN = previous;
+  });
+  process.env.RELEASE_ORIGIN = 'https://updates.invalid';
+  const retry = e => retryableVerification(e, 'resume', 'paused');
+  assert.ok(retry(new DOMException('Timed out', 'TimeoutError')));
+  assert.ok(retry({ cause: { code: 'ECONNRESET' } }));
+  assert.equal(retryableVerification({code:'ETIMEDOUT'}, 'complete', 'rolling'), false);
+  await assert.rejects(verifyArtifact(release, () => new Response(null, {status:503})), retry);
+  for (const response of [new Response(null, {status:404}), new Response('bad'), new Response('ap')])
+    await assert.rejects(verifyArtifact(release, () => response), e => !retry(e));
 });
 test('isolated Supabase schema, cohorts, lifecycle, recovery, reminders and audit', async (t) => {
   const db = new PGlite();

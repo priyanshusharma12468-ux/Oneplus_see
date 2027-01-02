@@ -185,6 +185,8 @@ export async function verifyArtifact(d, request = fetch) {
     signal: AbortSignal.timeout(35000),
     cache: 'no-store',
   });
+  if (response.status === 408 || response.status === 429 || response.status >= 500)
+    throw new ApiError(503, 'ARTIFACT_TEMPORARY', 'Artifact temporarily unavailable.');
   if (response.status !== 200 || !response.body) deny('Artifact unavailable.', 409);
   let size = 0;
   const hash = createHash('sha256'),
@@ -201,6 +203,14 @@ export async function verifyArtifact(d, request = fetch) {
     if (m.code !== d.code || m.version !== d.version || m.protocol !== a.protocol || m.bundle !== a.bundle)
       deny('Website version has not been deployed.', 409);
   }
+}
+export function retryableVerification(error, op, status) {
+  // Never leave an active rollout running on an unsuccessful verification.
+  if (!((op === 'resume' && status === 'paused') ||
+        (op === 'start' && ['approved', 'scheduled'].includes(status)))) return false;
+  return error?.code === 'ARTIFACT_TEMPORARY' || error?.name === 'TimeoutError' ||
+    ['ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']
+      .includes(error?.cause?.code || error?.code);
 }
 export const read = async (query) => {
   const { data, error } = await query;
@@ -290,7 +300,9 @@ router.post('/', async (req, res, next) => {
       if (!['direct', 'website'].includes(r.provider)) deny('Provider approval is not configured.');
       try {
         await verifyArtifact(r);
-      } catch {
+      } catch (error) {
+        if (retryableVerification(error, op, r.status))
+          deny('The update download was interrupted. Distribution remains off. Retry to verify the file again.', 503);
         await save('fail', {
           id: r.id,
           revision: data.revision,
