@@ -105,11 +105,20 @@ app.get(
         db.auth.admin.listUsers({ page, perPage: 100 }),
         db
           .from('application_versions')
-          .select('platform,seen_at,health')
+          .select('actor,platform,provider,code,seen_at,health', { count: 'exact' })
           .order('seen_at', { ascending: false })
           .limit(1000),
       ]);
       if (error || devices.error) throw Error('Overview unavailable');
+      // Only report exact account totals when both lists are complete. Never expose actor IDs.
+      const verified = new Set(data.users.filter(u => u.email_confirmed_at).map(u => u.id));
+      const audience = page === 1 && data.users.length === data.total && devices.data.length === devices.count
+        ? {
+            verified: verified.size,
+            checks: devices.data.flatMap(({actor, platform, provider, code}) =>
+              verified.has(actor) || actor.startsWith('guest:')
+                ? [{ platform, provider, code, guest: actor.startsWith('guest:') }] : []),
+          } : null;
       await db.from('luminous_presence').delete().lt('expires_at', new Date().toISOString());
       const [flags, regions] = await Promise.all([
         db.from('luminous_switches').select('name,enabled,changed_at').order('name'),
@@ -117,6 +126,7 @@ app.get(
       ]);
       res.json({
         manual: manual(),
+        audience,
         flags: flags.data,
         countries: regions.data,
         total: data.total,

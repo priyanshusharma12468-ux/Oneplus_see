@@ -25,6 +25,7 @@ import version from '../shared/version.json';
 import './dashboard.css';
 import { visibleRefresh } from '../shared/visibleRefresh.js';
 import { Switches, Queue } from './Operations.jsx';
+import { audienceSummary, publicApk, unrestricted } from './audience.js';
 
 const pages = {
   Dashboard: Home,
@@ -169,45 +170,97 @@ function Overview({ info, data }) {
   );
 }
 
-function ReleaseActions({ release, busy, locked, save, signOut }) {
+function Audience({ release, summary, stale }) {
+  const [copy, setCopy] = useState('');
+  const url = !stale && publicApk(release);
+  const active = ['rolling', 'stable'].includes(release.status);
+  return <>
+    <strong>{unrestricted(release) ? 'All accounts on compatible builds' : 'Selected audience'}</strong>
+    {summary && <>
+      <div className="audience">
+        <span><b>{summary.verified}</b>Verified accounts</span>
+        <span><b>{summary.compatible}</b>Compatible older builds</span>
+        <span><b>{summary.current}</b>Current or newer</span>
+        <span><b>{summary.unknown}</b>No matching check-in</span>
+        {summary.incompatible > 0 && <span><b>{summary.incompatible}</b>Unsupported build</span>}
+      </div>
+      <small>Based on each account’s last check-in for this platform and source. Compatible guest check-ins: {summary.guests}.</small>
+    </>}
+    {release.status === 'paused' && <strong>Paused. Resume to restore update offers and downloads.</strong>}
+    {active && unrestricted(release) && <p>Available at the next compatible update check. The percentage shows who can update, not how many installed it.</p>}
+    {release.status === 'rolling' && release.percent === 100 && <small>Mark stable finishes the rollout and keeps the update available.</small>}
+    {url && <div>
+      <button type="button" onClick={async () => {
+        try { await navigator.clipboard.writeText(url); setCopy('Link copied'); }
+        catch { setCopy('manual'); }
+      }}>Copy public APK link</button>
+      {copy === 'manual' ? <input aria-label="Public APK link" readOnly value={url} onFocus={e => e.target.select()} />
+        : <small role="status"> {copy || 'For people without the app. Anyone with the link can download it.'}</small>}
+    </div>}
+  </>;
+}
+
+const reviews = {
+  approve: ['Approve', 'Approval won’t start distribution.'],
+  pause: ['Pause rollout for', 'Stop new offers and downloads. Installed copies stay on this version.'],
+  resume: ['Resume rollout for', 'Restore offers to the current audience.'],
+  expand: ['Expand rollout for', 'Increase the percentage of eligible users who can update.'],
+  complete: ['Mark stable', 'Finish rollout and keep this version available to eligible users.'],
+  recover: ['Request recovery for', 'Stop distribution and record the problem for review.'],
+};
+
+function ReleaseActions({ release, busy, locked, save, signOut, hideEstimate }) {
   const [review, setReview] = useState(false);
   const [error, setError] = useState('');
   const form = useRef(null);
   useEffect(() => {
     if (review) {
-      form.current.elements.evidence.focus({ preventScroll: true });
+      form.current.querySelector('textarea, input, button').focus({ preventScroll: true });
       form.current.scrollIntoView({ block: 'nearest' });
     }
   }, [review]);
   if (!review) return busy ? <p role="status">Refreshing…</p> : (
-    <Management ownerConsole r={release} locked={locked} save={save} onApprove={() => setReview(true)} />
+    <Management ownerConsole r={release} locked={locked} save={save} hideEstimate={hideEstimate}
+      onApprove={() => setReview('approve')} onReview={setReview} />
   );
-  const phrase = 'approve ' + release.version;
+  const phrase = review + ' ' + release.version;
+  const evidence = review === 'approve' || review === 'recover';
+  const blocked = locked && ['resume', 'expand', 'complete'].includes(review);
   async function submit(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || blocked) return;
     const fields = new FormData(event.currentTarget);
-    const reason = fields.get('evidence').trim();
-    const confirm = fields.get('confirmation').trim();
-    if (reason.length < 10) return setError('Describe your successful test in at least 10 characters.');
-    if (confirm !== phrase) return setError('Type “' + phrase + '” to confirm.');
+    const payload = { op: review, id: release.id, revision: release.revision };
+    if (evidence) {
+      payload.reason = fields.get('evidence').trim();
+      if (payload.reason.length < 10) return setError('Enter at least 10 characters.');
+    }
+    if (review !== 'pause') {
+      payload.confirm = fields.get('confirmation').trim();
+      if (payload.confirm !== phrase) return setError('Type “' + phrase + '” to confirm.');
+    }
+    if (review === 'expand') payload.percent = Number(fields.get('percent'));
     setError('');
-    const result = await save({ op: 'approve', id: release.id, revision: release.revision, reason, confirm });
+    const result = await save(payload);
     if (result) setError(result);
   }
   return (
     <form className="approval" ref={form} onSubmit={submit}>
-      <strong>Approve Build {release.code} · v{release.version}</strong>
-      <p>Approval won’t start distribution. Sign in with an email code within five minutes of approving.</p>
-      <label>What did you test successfully? (10–500 characters)
+      <strong>{reviews[review][0]} Build {release.code} · v{release.version}</strong>
+      <p>{reviews[review][1]} {review !== 'pause' && 'Requires email verification within the last five minutes.'}</p>
+      {review === 'expand' && <label>New rollout % (currently {release.percent}%)
+        <input name="percent" type="number" min={release.percent + 1} max={100} defaultValue={100} required disabled={busy} />
+      </label>}
+      {evidence && <label>{review === 'approve' ? 'What did you test successfully?' : 'What went wrong?'} (10–500 characters)
         <textarea name="evidence" maxLength={500} rows={3} required disabled={busy} />
-      </label>
-      <label>Type <strong>{phrase}</strong> to confirm
+      </label>}
+      {review !== 'pause' && <label>Type <strong>{phrase}</strong> to confirm
         <input name="confirmation" autoCapitalize="none" autoComplete="off" spellCheck={false} required disabled={busy} />
-      </label>
+      </label>}
+      {blocked && <div role="status">Waiting for live access. Refresh to retry.</div>}
       {error && <div role="alert">{error}</div>}
       <div className="actions">
-        <button className="primary" disabled={busy}>{busy ? 'Approving…' : 'Confirm approval'}</button>
+        <button className="primary" disabled={busy || blocked}>{busy ? 'Saving…' : 'Confirm ' + (review === 'approve' ? 'approval' : review)}</button>
         <button type="button" disabled={busy} onClick={() => { setError(''); setReview(false); }}>Go back</button>
         {error && <button type="button" disabled={busy} onClick={signOut}>Sign out to verify again</button>}
       </div>
@@ -246,7 +299,7 @@ export default function Dashboard({ signOut }) {
       if (controller.signal.aborted) return;
       if (!next?.releases) throw Error('Release service unavailable');
       set(next);
-      if (body && body.op !== 'approve') show('Updates');
+      if (body && page !== 'Rollout' && body.op !== 'approve') show('Updates');
       if (!background || !data) tell(body ? 'Change recorded.' : '');
       stamp(new Date());
       markStale(false);
@@ -313,6 +366,7 @@ export default function Dashboard({ signOut }) {
         (filter === 'All' || (filter === 'Active') === recent(u.last, 30)),
     ) || [];
   const go = (p) => {
+    if (number !== 1 && ['Rollout', 'Updates'].includes(p)) refresh(null, 1);
     show(p);
     choose('All');
     find('');
@@ -511,6 +565,7 @@ export default function Dashboard({ signOut }) {
                   </div>
                   <progress aria-label="Rollout percentage" value={r.percent} max="100" />
                   <small>{r.channel} · {r.rules.policy} · {r.provider} · Eligible builds {r.rules.minBuild}–{r.rules.maxBuild}</small>
+                  <Audience key={r.revision} release={r} summary={audienceSummary(r, info?.audience)} stale={stale || offline} />
                   {r.status === 'testing' && <p>Test this build before approval. Distribution starts only when you select Start.</p>}
                   {r.status === 'approved' && <p>Approved. Rollout has not started. {r.percent === 100
                     ? 'Starting immediately offers this update to all eligible users. Verify by email within five minutes of starting.'
@@ -528,6 +583,7 @@ export default function Dashboard({ signOut }) {
                   ))}
                 </details>
                 <ReleaseActions key={r.revision + '-' + r.status} release={r} busy={busy}
+                  hideEstimate={!!info?.audience && unrestricted(r)}
                   locked={!info?.manual || stale || offline} save={refresh} signOut={signOut} />
               </article>
             ))}

@@ -211,12 +211,12 @@ export function Draft({ save, candidate, allowUpload = false, releases = [] }) {
     </form>
   );
 }
-export function Management({ r, save, locked, ownerConsole = false, onApprove }) {
+export function Management({ r, save, locked, ownerConsole = false, onApprove, hideEstimate = false, onReview }) {
   const [estimate, set] = useState(null);
   async function estimateCount() {
     try {
       set(
-        (await apiFetch('/api/releases/' + r.id + '/estimate')).count + ' matched accounts at last check-in',
+        (await apiFetch('/api/releases/' + r.id + '/estimate')).count + ' verified accounts matched at last check-in. Guests and accounts without a compatible check-in are excluded.',
       );
     } catch {
       set('Estimate unavailable');
@@ -253,10 +253,10 @@ export function Management({ r, save, locked, ownerConsole = false, onApprove })
   }
   return (
     <>
-      <button onClick={estimateCount}>Estimate audience</button>
+      {!hideEstimate && <button onClick={estimateCount}>Estimate compatible accounts</button>}
       {estimate}
       <div className="actions">
-        {!locked && r.status === 'rolling' && r.percent < 100 && (
+        {!onReview && !locked && r.status === 'rolling' && r.percent < 100 && (
           <button className="primary" onClick={() => act('expand', 100)}>Expand to 100%</button>
         )}
         {actions[r.status]
@@ -264,10 +264,15 @@ export function Management({ r, save, locked, ownerConsole = false, onApprove })
           ?.filter((op) => op !== 'expand' || r.percent < 100)
           .filter((op) => op !== 'complete' || r.percent === 100)
           .map((op) => (
-            <button key={op} onClick={op === 'approve' && onApprove ? onApprove : () => act(op)}>
+            <button key={op} onClick={() => {
+              if (op === 'approve' && onApprove) return onApprove();
+              if (onReview && ['pause', 'resume', 'expand', 'complete', 'recover'].includes(op)) return onReview(op);
+              return act(op);
+            }}>
               {op === 'start' && ownerConsole && r.status === 'approved' && r.percent === 100
                 ? 'Start rollout to 100% of eligible users'
-                : op === 'recover' ? 'Request recovery' : op === 'test' ? 'Enter testing' : op}
+                : op === 'recover' ? 'Request recovery' : op === 'test' ? 'Enter testing'
+                : onReview && op === 'complete' ? 'Mark stable' : op}
             </button>
           ))}
       </div>
