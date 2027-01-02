@@ -6,6 +6,7 @@ import version from '../../shared/version.json';
 import { useAuth } from '../context/authContextValue.js';
 import { check, cached, installer } from './client.js';
 import './updates.css';
+import { visibleRefresh } from '../../shared/visibleRefresh.js';
 
 export default function SoftwareUpdate() {
   const { user } = useAuth();
@@ -18,10 +19,9 @@ export default function SoftwareUpdate() {
   const live = useRef(true);
   const r = data?.release;
   const last = cached().checked;
-  const checkOnOpen = useEffectEvent(() => run());
+  const checkOnOpen = useEffectEvent(() => { if (!busy) return run(); });
   useEffect(() => {
-    const timer = setTimeout(() => checkOnOpen(), 0);
-    return () => clearTimeout(timer);
+    return visibleRefresh(() => checkOnOpen(), 60000);
   }, [user?.id]);
   useEffect(() => {
     live.current = true;

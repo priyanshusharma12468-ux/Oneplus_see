@@ -6,16 +6,18 @@ import { apiFetch } from '../services/apiClient.js';
 import { scoped } from '../utils/identity.js';
 
 export const installer = registerPlugin('ReleaseInstaller');
-export async function check(options = {}) {
+export async function check(options = {}, signal) {
+  const key = scoped('updates');
   const android = Capacitor.getPlatform() === 'android';
   const provider = android ? (await installer.channel()).provider : 'website';
-  const key = scoped('updates');
+  if (signal?.aborted || key !== scoped('updates')) throw Error('Check cancelled');
   const health =
     (options.diagnostics ?? cached().diagnostics) && !loadUserPreferences().privateSession
       ? snapshotHealth()
       : undefined;
   const data = await apiFetch('/api/releases/check', {
     method: 'POST',
+    signal,
     body: JSON.stringify({
       platform: android ? 'android' : 'web',
       provider,

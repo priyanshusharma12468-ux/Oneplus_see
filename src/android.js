@@ -45,7 +45,8 @@ export function start(){
   Network.addListener('networkStatusChange',({connected})=>window.dispatchEvent(new Event(connected?'online':'offline')));
   App.addListener('appStateChange',({isActive})=>{
     if(!isActive)return;
-    Network.getStatus().then(({connected})=>{if(connected)window.dispatchEvent(new Event('online'));});
+    Network.getStatus().then(({connected})=>{if(connected)window.dispatchEvent(new Event('online'));})
+      .catch(()=>{if(navigator.onLine)window.dispatchEvent(new Event('online'));});
     window.dispatchEvent(new Event('focus'));
   });
   if(!navigator.share)navigator.share=({url,text,title})=>Share.share({url,text,title});

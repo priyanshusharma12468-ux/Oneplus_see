@@ -1,4 +1,3 @@
-import UpdateNotice from '../updates/UpdateNotice.jsx';
 import {readList,saveOrder} from './catalog.js';
 import {currentOwner} from '../utils/identity.js';
 import {profilePhoto} from '../utils/profilePhoto.js';
@@ -175,7 +174,6 @@ export default function Home({tools=false}){
   return <div className="osee-app-stage"><main className={'osee-app-frame personal-home nova'+(tools?'':' scan-home')}>
     <div className="nova-scroll" key={location.pathname} id="explorer-top">
     {tools?<Tools rows={rows}/>:<>
-    <UpdateNotice home/>
     <div className="scan-welcome">
       <ExplorerHeader/>
       <Intro/>

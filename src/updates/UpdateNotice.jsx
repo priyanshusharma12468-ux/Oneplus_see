@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowUp, ArrowRight, X, CircleArrowUp } from 'lucide-react';
-import { check, cached } from './client.js';
+import { check } from './client.js';
 import { useAuth } from '../context/authContextValue.js';
 import { visibleRefresh } from '../../shared/visibleRefresh.js';
 import './notice.css';
@@ -14,7 +14,8 @@ function Offer({ release, dismiss }) {
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} className="release-offer" aria-labelledby="offer-title" onCancel={dismiss}>
+    <dialog ref={ref} className="release-offer" aria-labelledby="offer-title" onCancel={dismiss}
+      onKeyDown={e => { if (e.key === 'Escape') dismiss(); }}>
       <button className="offer-close" aria-label="Dismiss update" onClick={dismiss}>
         <X size={20} />
       </button>
@@ -26,22 +27,29 @@ function Offer({ release, dismiss }) {
         Luminous {release.version} is {release.mandatory ? 'required' : 'available'}
       </strong>
       <p>{release.notes}</p>
-      <Link to="/settings/updates">
+      <Link to="/settings/updates" onClick={dismiss}>
         View update <ArrowRight size={18} />
       </Link>
     </dialog>
   );
 }
 
-export default function UpdateNotice({ home = false }) {
+const AvailableUpdate = createContext(null);
+
+export function UpdateMonitor({ children }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const reviewing = pathname.replace(/\/$/, '') === '/settings/updates';
   const [notice, set] = useState(null);
   useEffect(() => {
-    let live = true;
+    if (reviewing) return;
+    let live = true, request;
     const stop = visibleRefresh(
       async () => {
+        request = new AbortController();
+        const timeout = setTimeout(() => request.abort(), 15000);
         try {
-          const { release } = await check({ announce: home && cached().notifications !== false });
+          const { release, notifications } = await check({ announce: true }, request.signal);
           if (!live) return;
           set((old) =>
             release
@@ -49,7 +57,7 @@ export default function UpdateNotice({ home = false }) {
                   owner: user?.id,
                   release,
                   open:
-                    home &&
+                    notifications && (release.mandatory || !release.skipped) &&
                     (release.prompt ||
                       (old?.owner === user?.id && old?.release.id === release.id && old.open)),
                 }
@@ -57,18 +65,30 @@ export default function UpdateNotice({ home = false }) {
           );
         } catch {
           if (live) set(null);
+        } finally {
+          clearTimeout(timeout);
         }
       },
-      60000,
-      home ? 800 : 0,
+      60000, 300,
     );
     return () => {
       live = false;
+      request?.abort();
       stop();
     };
-  }, [user?.id, home]);
+  }, [user?.id, reviewing]);
   const current = notice?.owner === user?.id ? notice : null;
-  if (home) return current?.open ? <Offer release={current.release} dismiss={() => set(null)} /> : null;
+  return (
+    <AvailableUpdate.Provider value={current?.release}>
+      {children}
+      {!reviewing && current?.open && <Offer release={current.release}
+        dismiss={() => set(old => old && { ...old, open: false })} />}
+    </AvailableUpdate.Provider>
+  );
+}
+
+export default function UpdateNotice() {
+  const current = useContext(AvailableUpdate);
   return (
     <Link className="account-row account-glass" to="/settings/updates">
       <span className="account-badge offer-icon">
@@ -78,7 +98,7 @@ export default function UpdateNotice({ home = false }) {
         <strong>Software Update</strong>
         <small aria-live="polite">
           {current
-            ? 'Luminous ' + current.release.version + ' is available'
+            ? 'Luminous ' + current.version + ' is available'
             : 'Version, updates and reminders'}
         </small>
       </span>

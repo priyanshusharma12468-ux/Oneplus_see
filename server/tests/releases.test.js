@@ -77,9 +77,12 @@ test('isolated Supabase schema, cohorts, lifecycle, recovery, reminders and audi
     readFileSync(new URL('../../supabase/migrations/010_release_engine.sql', import.meta.url), 'utf8'),
   );
   const scalar = async (q, ...args) => (await db.query('select (select ' + q + ') as v', args)).rows[0].v;
+  await db.exec("insert into user_update_preferences(actor,notifications) values('guest:existing',false)");
+  await db.exec(readFileSync(new URL('../../supabase/migrations/012_update_notices.sql', import.meta.url), 'utf8'));
   await db.exec('set role authenticated');
   await assert.rejects(scalar("public.release_change(null,'create','{}')"), /permission denied/);
   await assert.rejects(db.exec('update public.app_releases set percent=100'), /permission denied/);
+  await assert.rejects(scalar("public.release_check('fake','{}')"), /permission denied/);
   await db.exec('reset role');
   const check = (opts = {}, actor = who) =>
     scalar('release_check($1,$2)', actor, {
@@ -89,7 +92,8 @@ test('isolated Supabase schema, cohorts, lifecycle, recovery, reminders and audi
       version: '2.5.0',
       ...opts,
     });
-  await check();
+  assert.equal((await check()).notifications, true);
+  assert.equal((await check({}, 'guest:existing')).notifications, false);
   await check({}, admin);
   let id, revision;
   const op = async (name, extra = {}) => {
@@ -127,6 +131,7 @@ test('isolated Supabase schema, cohorts, lifecycle, recovery, reminders and audi
   await op('pause');
   assert.equal((await check()).release, undefined);
   await op('resume', { verified: true });
+  assert.equal((await check({ announce: true })).release.prompt, false, 'skip survives resume');
   await op('recover', { reason: 'Corrective build requested' });
   assert.equal(await scalar('count(*) from rollback_history'), 1);
   await approved({ ...release, channel: 'beta' });
@@ -142,6 +147,17 @@ test('isolated Supabase schema, cohorts, lifecycle, recovery, reminders and audi
   const first = await check();
   assert.equal((await check()).release?.id, first.release?.id);
   await op('expand', { percent: 100, verified: true });
+  assert.equal((await check({ announce: true })).release.prompt, true);
+  assert.equal((await check({ announce: true })).release.prompt, false);
+  await check({id, action:'later'}, admin);
+  await op('pause');
+  assert.equal((await check({ announce: true })).release, undefined);
+  await op('resume', {verified: true});
+  assert.equal((await check({ announce: true })).release.prompt, true);
+  assert.equal((await check({ announce: true })).release.prompt, false);
+  assert.equal((await check({ announce: true }, admin)).release.prompt, false, 'reminder survives resume');
+  assert.equal((await check({ announce: true }, 'guest:existing')).release.prompt, false);
+  assert.equal((await check({ announce: true }, 'guest:new')).release.prompt, true);
   for (const actor of [who, admin]) {
     assert.equal((await check({ id, action: 'download' }, actor)).release.id, id);
     await check({ id, action: 'failed' }, actor);

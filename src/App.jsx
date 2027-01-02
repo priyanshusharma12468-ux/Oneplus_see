@@ -14,6 +14,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { NotificationProvider } from './context/NotificationContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { triggerFeedback } from './utils/feedback.js';
+import { UpdateMonitor } from './updates/UpdateNotice.jsx';
 
 
 function ResumeGuard({children}){
@@ -84,6 +85,7 @@ export default function App() {
       <AuthProvider>
         <ThemeProvider>
           <BrowserRouter>
+            <UpdateMonitor>
             <CountrySharing/>
             <Suspense fallback={<PageFallback />}>
               <ResumeGuard><Routes>
@@ -122,6 +124,7 @@ export default function App() {
             <GuestSheet/>
             <Offer/>
             <ToastContainer />
+            </UpdateMonitor>
           </BrowserRouter>
         </ThemeProvider>
       </AuthProvider>
