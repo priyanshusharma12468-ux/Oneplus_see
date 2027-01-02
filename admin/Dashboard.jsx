@@ -465,7 +465,9 @@ export default function Dashboard({ signOut }) {
                   <progress aria-label="Rollout percentage" value={r.percent} max="100" />
                   <small>{r.channel} · {r.rules.policy} · {r.provider} · Eligible builds {r.rules.minBuild}–{r.rules.maxBuild}</small>
                   {r.status === 'testing' && <p>Test this build before approval. Distribution starts only when you select Start.</p>}
-                  {r.status === 'approved' && <p>Start at {r.percent}%. {r.percent < 100 && 'You can then expand to all eligible users.'}</p>}
+                  {r.status === 'approved' && <p>{r.percent === 100
+                    ? 'Starting immediately offers this update to all eligible users. Verify by email within five minutes of starting.'
+                    : 'Start at ' + r.percent + '%. You can then expand to all eligible users.'}</p>}
                 </div>
                 <details>
                   <summary>Build and policy details</summary>
@@ -478,7 +480,7 @@ export default function Dashboard({ signOut }) {
                     </p>
                   ))}
                 </details>
-                {!busy && <Management r={r} locked={!info?.manual || stale || offline} save={refresh} />}
+                {!busy && <Management ownerConsole r={r} locked={!info?.manual || stale || offline} save={refresh} />}
               </article>
             ))}
           </>

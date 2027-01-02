@@ -33,7 +33,7 @@ const numbers = {
   protocol: ['API protocol', version.protocol],
   minBuild: ['First compatible build', 1],
   maxBuild: ['Last compatible build', version.code],
-  percent: ['Rollout %', 5],
+  percent: ['Rollout %', 100],
   minimum: ['Minimum supported code', 1],
   graceHours: ['Grace hours', 48],
   reminderHours: ['Reminder hours', 24],
@@ -211,7 +211,7 @@ export function Draft({ save, candidate, allowUpload = false, releases = [] }) {
     </form>
   );
 }
-export function Management({ r, save, locked }) {
+export function Management({ r, save, locked, ownerConsole = false }) {
   const [estimate, set] = useState(null);
   async function estimateCount() {
     try {
@@ -241,7 +241,10 @@ export function Management({ r, save, locked }) {
       data.percent = percent ?? Number(prompt('New rollout percentage'));
       if (!Number.isInteger(data.percent) || data.percent <= r.percent || data.percent > 100) return;
     }
-    if (!['build', 'test', 'pause', 'fail'].includes(op)) {
+    if (op === 'start' && ownerConsole && !locked && r.status === 'approved' && r.percent === 100) {
+      // The explicit audience button confirms this revision. The API still verifies fresh OTP and the APK.
+      data.confirm = 'start ' + r.version;
+    } else if (!['build', 'test', 'pause', 'fail'].includes(op)) {
       const audience = op === 'expand' ? 'Expand build ' + r.code + ' to ' + data.percent + '% of eligible users. ' : '';
       data.confirm = prompt(audience + 'Confirm with a recent OTP session. Type ' + op + ' ' + r.version);
       if (!data.confirm) return;
@@ -262,7 +265,9 @@ export function Management({ r, save, locked }) {
           .filter((op) => op !== 'complete' || r.percent === 100)
           .map((op) => (
             <button key={op} onClick={() => act(op)}>
-              {op === 'recover' ? 'Request recovery' : op === 'test' ? 'Enter testing' : op}
+              {op === 'start' && ownerConsole && r.status === 'approved' && r.percent === 100
+                ? 'Start rollout to 100% of eligible users'
+                : op === 'recover' ? 'Request recovery' : op === 'test' ? 'Enter testing' : op}
             </button>
           ))}
       </div>
