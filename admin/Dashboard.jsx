@@ -169,6 +169,52 @@ function Overview({ info, data }) {
   );
 }
 
+function ReleaseActions({ release, busy, locked, save, signOut }) {
+  const [review, setReview] = useState(false);
+  const [error, setError] = useState('');
+  const form = useRef(null);
+  useEffect(() => {
+    if (review) {
+      form.current.elements.evidence.focus({ preventScroll: true });
+      form.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [review]);
+  if (!review) return busy ? <p role="status">Refreshing…</p> : (
+    <Management ownerConsole r={release} locked={locked} save={save} onApprove={() => setReview(true)} />
+  );
+  const phrase = 'approve ' + release.version;
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    const reason = fields.get('evidence').trim();
+    const confirm = fields.get('confirmation').trim();
+    if (reason.length < 10) return setError('Describe your successful test in at least 10 characters.');
+    if (confirm !== phrase) return setError('Type “' + phrase + '” to confirm.');
+    setError('');
+    const result = await save({ op: 'approve', id: release.id, revision: release.revision, reason, confirm });
+    if (result) setError(result);
+  }
+  return (
+    <form className="approval" ref={form} onSubmit={submit}>
+      <strong>Approve Build {release.code} · v{release.version}</strong>
+      <p>Approval won’t start distribution. Sign in with an email code within five minutes of approving.</p>
+      <label>What did you test successfully? (10–500 characters)
+        <textarea name="evidence" maxLength={500} rows={3} required disabled={busy} />
+      </label>
+      <label>Type <strong>{phrase}</strong> to confirm
+        <input name="confirmation" autoCapitalize="none" autoComplete="off" spellCheck={false} required disabled={busy} />
+      </label>
+      {error && <div role="alert">{error}</div>}
+      <div className="actions">
+        <button className="primary" disabled={busy}>{busy ? 'Approving…' : 'Confirm approval'}</button>
+        <button type="button" disabled={busy} onClick={() => { setError(''); setReview(false); }}>Go back</button>
+        {error && <button type="button" disabled={busy} onClick={signOut}>Sign out to verify again</button>}
+      </div>
+    </form>
+  );
+}
+
 export default function Dashboard({ signOut }) {
   const [page, show] = useState('Dashboard'),
     [data, set] = useState(null),
@@ -184,7 +230,7 @@ export default function Dashboard({ signOut }) {
   const [offline, disconnect] = useState(!navigator.onLine);
   const [stale, markStale] = useState(false);
   async function refresh(body, index = 1, background = false) {
-    if (running.current && (background || running.current.foreground)) return;
+    if (running.current && (background || running.current.foreground)) return 'Wait for the current request to finish.';
     running.current?.abort();
     const controller = new AbortController();
     controller.foreground = !background;
@@ -200,7 +246,7 @@ export default function Dashboard({ signOut }) {
       if (controller.signal.aborted) return;
       if (!next?.releases) throw Error('Release service unavailable');
       set(next);
-      if (body) show('Updates');
+      if (body && body.op !== 'approve') show('Updates');
       if (!background || !data) tell(body ? 'Change recorded.' : '');
       stamp(new Date());
       markStale(false);
@@ -214,6 +260,7 @@ export default function Dashboard({ signOut }) {
         update(null);
       }
       if (!background || !data || [401, 403].includes(e.status)) tell(e.message);
+      return e.message;
     } finally {
       if (running.current === controller) running.current = null;
       if (!background) lock(false);
@@ -465,7 +512,7 @@ export default function Dashboard({ signOut }) {
                   <progress aria-label="Rollout percentage" value={r.percent} max="100" />
                   <small>{r.channel} · {r.rules.policy} · {r.provider} · Eligible builds {r.rules.minBuild}–{r.rules.maxBuild}</small>
                   {r.status === 'testing' && <p>Test this build before approval. Distribution starts only when you select Start.</p>}
-                  {r.status === 'approved' && <p>{r.percent === 100
+                  {r.status === 'approved' && <p>Approved. Rollout has not started. {r.percent === 100
                     ? 'Starting immediately offers this update to all eligible users. Verify by email within five minutes of starting.'
                     : 'Start at ' + r.percent + '%. You can then expand to all eligible users.'}</p>}
                 </div>
@@ -480,7 +527,8 @@ export default function Dashboard({ signOut }) {
                     </p>
                   ))}
                 </details>
-                {!busy && <Management ownerConsole r={r} locked={!info?.manual || stale || offline} save={refresh} />}
+                <ReleaseActions key={r.revision + '-' + r.status} release={r} busy={busy}
+                  locked={!info?.manual || stale || offline} save={refresh} signOut={signOut} />
               </article>
             ))}
           </>

@@ -211,7 +211,7 @@ export function Draft({ save, candidate, allowUpload = false, releases = [] }) {
     </form>
   );
 }
-export function Management({ r, save, locked, ownerConsole = false }) {
+export function Management({ r, save, locked, ownerConsole = false, onApprove }) {
   const [estimate, set] = useState(null);
   async function estimateCount() {
     try {
@@ -264,7 +264,7 @@ export function Management({ r, save, locked, ownerConsole = false }) {
           ?.filter((op) => op !== 'expand' || r.percent < 100)
           .filter((op) => op !== 'complete' || r.percent === 100)
           .map((op) => (
-            <button key={op} onClick={() => act(op)}>
+            <button key={op} onClick={op === 'approve' && onApprove ? onApprove : () => act(op)}>
               {op === 'start' && ownerConsole && r.status === 'approved' && r.percent === 100
                 ? 'Start rollout to 100% of eligible users'
                 : op === 'recover' ? 'Request recovery' : op === 'test' ? 'Enter testing' : op}

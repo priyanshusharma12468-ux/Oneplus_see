@@ -270,6 +270,20 @@
 .console details { padding: 12px 0; border-block: 1px solid #eceef5; }
 .console details p { padding: 5px 0; font-size: 13px; }
 .console .actions button { text-transform: capitalize; }
+.console form.approval { display: grid; gap: 14px; padding: 16px; background: #f7f7ff; }
+.console .approval label { display: block; color: #29284c; }
+.console .approval :is(input, textarea) {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #babbd4;
+  border-radius: 10px;
+  background: white;
+  color: #191b31;
+  font: inherit;
+}
+.console .approval [role="alert"] { color: #a01734; font-weight: 600; }
 .console .actions button:first-child { background: #5d43de; color: white; }
 .console form .fields { gap: 18px; }
 .console form label { font-weight: 600; }
